@@ -1,0 +1,51 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const elements=new Map(),ops=[];
+const ctx=new Proxy({globalAlpha:1},{get(o,k){return k in o?o[k]:(...v)=>ops.push([k,...v]);}});
+const el=()=>({dataset:{},style:{setProperty(){}},classList:{toggle(){}},hidden:true,value:'wave',children:[],focus(){},
+ addEventListener(){},replaceChildren(){this.children=[]},append(x){this.children.push(x)},setAttribute(){},getContext(){return ctx;}});
+const box={assert,ops,matchMedia:()=>({addEventListener(){}}),document:{
+ getElementById(k){if(!elements.has(k))elements.set(k,el());return elements.get(k)},querySelector:el,createElement:el,addEventListener(){}
+},addEventListener(){},requestAnimationFrame(){},performance:{now:()=>10000}};
+const page=fs.readFileSync('client/index.html','utf8');
+assert.match(page,/<script src="\.\/mob-frame-art\.js\?v=\d+" defer><\/script>/);
+vm.runInNewContext(page.split('<script>')[1].split('</script>')[0]+`
+const calls=[],warm=[],frozen=[],bossDraws=[];
+let loaded=true,oldAvailable=true;
+globalThis.NightmareFrameMobs={warm(kind){warm.push(kind)},draw(_ctx,art){calls.push(art);return loaded}};
+globalThis.NightmareEnemyRig={draw(_ctx,art){frozen.push(art);return oldAvailable}};
+globalThis.NightmareSchool={draw(_ctx,art){if(art.kind==='teacher')bossDraws.push(art);else frozen.push(art);return oldAvailable}};
+globalThis.NightmareBossArt={draw(_ctx,art){bossDraws.push(art);return true}};
+warmStageArt('spider');assert.equal(warm.join(','),'spider');
+warmStageArt('bat');assert.equal(warm.join(','),'spider,bat,hand');
+warmStageArt('school');assert.equal(warm.join(','),'spider,bat,hand,book,ghost');
+warmStageArt('unknown');assert.equal(warm.length,5);
+const all=['spider','bat','hand','vampire','snake','bone','zombie','mirror','alien','book','ghost'];
+const mob={id:444,x:180,y:210,phase:.91,hp:8,max:8,flash:2};
+all.forEach(theme=>paintDreamEnemy({...mob,theme}));
+assert.equal(calls.map(a=>a.kind).join(','),all.join(','));assert.equal(frozen.length,0);
+const runner={...mob,theme:'spider'};
+t=1;paintDreamEnemy(runner);const initial=calls.at(-1);
+t=1.1;runner.x+=4.5;paintDreamEnemy(runner);const step=calls.at(-1);
+assert.ok(Math.abs(step.stepPhase-Math.PI/2)<1e-8);assert.equal(initial.moving,false);
+assert.equal(step.dir,'right');assert.equal(step.flash,true);assert.equal(step.moving,true);
+runner.x+=.85;paintDreamEnemy(runner);assert.equal(calls.at(-1).stepPhase,step.stepPhase,'paused update does not keep walking');
+t=1.4;runner.x+=40;paintDreamEnemy(runner);
+assert.equal(calls.at(-1).stepPhase,step.stepPhase,'long skipped distance does not advance gait');
+assert.equal(calls.at(-1).moving,false);
+t=1.44;runner.artHit={x:runner.x,y:runner.y-20,end:t+.18};target=runner.id;
+loaded=false;const oldOps=ops.length;paintDreamEnemy(runner);
+assert.equal(calls.at(-1).dir,'up');assert.ok(calls.at(-1).attack>.8);
+let still=frozen.at(-1);assert.ok(!still.moving&&still.attack===0&&still.now===0&&still.phase===0&&still.stepPhase===0&&!still.flash);
+assert.ok(ops.slice(oldOps).some(([k])=>k==='arc'),'target ring remains on fallback');
+oldAvailable=false;paintDreamEnemy({...mob,theme:'book'});assert.equal(frozen.at(-1).now,0);
+loaded=true;const beforeClip=ops.length;t=1;const graveling={...mob,id:555,theme:'bone',emergeUntil:t+.425};
+paintRisingEnemy(graveling);
+assert.ok(Math.abs(calls.at(-1).rise-.5)<1e-8);assert.equal(calls.at(-1).moving,false);
+assert.ok(ops.slice(beforeClip).some(([op])=>op==='clip'));
+const beforeBoss=calls.length;
+paintDreamEnemy({...mob,boss:true,theme:'teacher',bossKind:'teacher'});
+paintDreamEnemy({...mob,boss:true,theme:'dragon',bossKind:'dragon'});
+assert.equal(calls.length,beforeBoss,'teacher and dragon never use ordinary renderer');
+assert.equal(bossDraws.map(a=>a.kind).join(','),'teacher,dragon');
+`,box);
+console.log('PASS: all 11 ordinary mobs use whole-frame-first; selective warming; real-travel pose, paused/stale guards, frozen fallback and grave clip; bosses untouched.');

@@ -319,6 +319,7 @@ main.focus-game #inventoryToggle{top:126px}
 <script src="./school-art.js?v=1" defer></script>
 <script src="./enemy-rig.js?v=2" defer></script>
 <script src="./enemy-image-art.js" defer></script>
+<script src="./mob-frame-art.js?v=1" defer></script>
 <script src="./town-rig.js" defer></script>
 <script>
 'use strict';
@@ -1145,10 +1146,51 @@ function paintSaucer(x,y,scale,phase,active=false){
 }
 const ART_ATTACK=.36;
 const directionArt=(dx,dy)=>Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
-const stageArt={spider:['spider'],bat:['bat','hand','vampire'],snake:['snake'],bone:['bone','zombie'],alien:['alien'],mirror:['mirror']};
+const stageArt={spider:['spider'],bat:['bat','hand'],snake:['snake'],bone:['bone','zombie'],alien:['alien'],mirror:['mirror'],school:['book','ghost']};
+const MOB_STRIDE={spider:18,hand:18,bat:18,book:18,ghost:22,snake:22,vampire:22,bone:22,zombie:22,mirror:22,alien:22};
 function warmStageArt(theme){
- const illustrated=globalThis.NightmareImageMobs, fallback=globalThis.NightmareEnemyRig;
- for(const k of stageArt[theme]||[])if(!illustrated?.warm?.(k))fallback?.warm?.(k);
+ const frames=globalThis.NightmareFrameMobs;
+ for(const k of stageArt[theme]||[])frames?.warm?.(k);
+}
+function paintOrdinaryFrame(m,kind){
+ if(kind==='skeleton')kind='bone';
+ const pose=m.art||(m.art={x:m.x,y:m.y,dir:'down',until:t});
+ const dx=m.x-pose.x,dy=m.y-pose.y,d=Math.hypot(dx,dy);
+ const rising=Number.isFinite(m.artRise)&&m.artRise<1;
+ // Positions here are the same solo/local or already-interpolated co-op
+ // positions shown this frame. Do not step forward on teleports, a frozen
+ // paused pose, or on the accumulated jump after an actor was offscreen.
+ const nearbyFrame=pose.seen==null||t-pose.seen<=.25&&t>=pose.seen;
+ if(!rising&&nearbyFrame&&(pose.seen==null||t>pose.seen)&&d>.025&&d<34){
+  pose.stepPhase=((pose.stepPhase||0)+d*2*Math.PI/(MOB_STRIDE[kind]||22))%(2*Math.PI);
+  if(d>.16){
+   const candidate=directionArt(dx,dy),horizontal=pose.dir==='left'||pose.dir==='right';
+   const decisive=horizontal?Math.abs(dy)>Math.abs(dx)*1.18:Math.abs(dx)>Math.abs(dy)*1.18;
+   if(decisive||horizontal===(candidate==='left'||candidate==='right'))pose.dir=candidate;
+  }
+  pose.until=t+.12;
+ }else if(rising||!nearbyFrame||d>=34)pose.until=t;
+ pose.x=m.x;pose.y=m.y;pose.seen=t;
+ const swing=m.artHit,p=swing&&swing.end>t?clamp(1-(swing.end-t)/ART_ATTACK,0,1):null;
+ const dir=p!==null&&!rising&&dist(m.x,m.y,swing.x,swing.y)>1?directionArt(swing.x-m.x,swing.y-m.y):pose.dir;
+ const art={kind,x:m.x,y:m.y,dir,now:t,moving:!rising&&pose.until>t,stepPhase:pose.stepPhase||0,
+  attack:p!==null&&!rising?Math.max(.03,Math.sin(p*Math.PI)):0,rise:rising?m.artRise:1,flash:m.flash>t,phase:m.phase||0};
+ const frames=globalThis.NightmareFrameMobs;
+ if(!frames?.draw?.(ctx,art)){
+  // Even on a slow network, never show the earlier stretching movement.
+  // Each fallback bake is drawn at a fixed pose; only the actor position or
+  // facing changes, never the internal limb pose while its new sheet loads.
+  const still={...art,now:0,moving:false,stepPhase:0,attack:0,rise:1,flash:false,phase:0};
+  const fallback=kind==='book'||kind==='ghost'?globalThis.NightmareSchool:globalThis.NightmareImageMobs;
+  if(!fallback?.draw?.(ctx,still)&&!globalThis.NightmareEnemyRig?.draw?.(ctx,still)){
+   if(kind==='book'||kind==='ghost')schoolFallback(m,kind,true);
+   else{oval(m.x,m.y+7,12,4,'#24213b77');oval(m.x,m.y-2,8,8,dreamInfo().tone);oval(m.x-2.7,m.y-4,1.15,1.25,'#26213b');oval(m.x+2.7,m.y-4,1.15,1.25,'#26213b');}
+  }
+ }
+ if(m.id===target){
+  ring(m.x,m.y+2,17,'#ffe7a5',2);
+  if(m.max>0)line(m.x-11,m.y-24,m.x-11+22*clamp(m.hp/m.max,0,1),m.y-24,'#ffd48b',2);
+ }
 }
 function paintEnemyRig(m,kind){
  const illustrated=kind==='book'||kind==='ghost'?globalThis.NightmareSchool:globalThis.NightmareImageMobs, fallback=globalThis.NightmareEnemyRig;
@@ -1175,8 +1217,8 @@ function paintEnemyRig(m,kind){
  if(painted&&m.id===target){ring(m.x,m.y+2,17,'#ffe7a5',2);line(m.x-11,m.y-24,m.x-11+22*Math.max(0,m.hp)/m.max,m.y-24,'#ffd48b',2);}
  return painted;
 }
-function schoolFallback(m,k){
- const phase=t*8+(m.phase||0),x=m.x,y=m.y;
+function schoolFallback(m,k,still=false){
+ const phase=still?0:t*8+(m.phase||0),x=m.x,y=m.y;
  ctx.save();ctx.translate(x,y);oval(0,6,k==='teacher'?24:12,4,'#15172f99');
  if(k==='book'){
   ctx.translate(0,-Math.abs(Math.sin(phase))*7);ctx.rotate(Math.sin(phase)*.15);
@@ -1192,7 +1234,7 @@ function schoolFallback(m,k){
   for(const i of [-4,4]){ring(i,-22,3.3,'#4e405a',1.3);oval(i,-22,1.3,1.2,'#7f375c');}
   line(14,-1,22,-23,'#dfbf8d',2.4);
  }
- ctx.restore();if(m.id===target||m.boss)ring(x,y+4,m.boss?28:17,'#ffe7a5',1.5)
+ ctx.restore();if(!still&&(m.id===target||m.boss))ring(x,y+4,m.boss?28:17,'#ffe7a5',1.5)
 }
 function paintDreamEnemy(m){
  if(m.boss){
@@ -1203,8 +1245,7 @@ function paintDreamEnemy(m){
   if(kind==='dragon'||kind==='iceking'){paintBossPlaceholder(m,kind);return}
  }
  const v=m.boss&&m.theme==='bat'?'vampire':m.theme||'spider';
- if(!m.boss&&paintEnemyRig(m,v))return;
- if(!m.boss&&(v==='book'||v==='ghost')){schoolFallback(m,v);return}
+ if(!m.boss){paintOrdinaryFrame(m,v);return}
  if(m.boss&&!bossKind(m)){
   ctx.save();ctx.translate(m.x,m.y);ctx.scale(2.38,2.38);ctx.translate(-m.x,-m.y);
   const lifted=paintEnemyRig(m,v);ctx.restore();
