@@ -338,7 +338,7 @@ const gameRoot=document.querySelector('main');
 for(const event of ['selectstart','contextmenu','dragstart'])gameRoot.addEventListener(event,e=>{if(!e.target.closest?.('select,option,input,textarea,[contenteditable]'))e.preventDefault()});
 const $=id=>document.getElementById(id), c=$('map'), field=$('field'), buttons=document.querySelector('.controls');
 let ctx=c.getContext('2d');
-const W=360,H=490, sp={ice:['❄','Лужа',6,'ground'],ray:['☀','Луч',1.2,'line'],wave:['✺','Волна',9,'self'],shield:['⬡','Щит',12,'self'],spark:['ϟ','Искра',2,'target'],fire:['♨','Огненный поток',4,'line'],earth:['✿','Корни',8,'ground'],shadow:['☾','Теневой луч',1.2,'line'],mist:['◌','Туман',9,'self'],veil:['◈','Покров',12,'self'],ember:['●','Огненный шар',5,'ground'],chain:['ϟ','Цепная молния',7,'target'],shards:['❅','Осколки льда',5,'line'],heal:['✚','Исцеление',10,'self'],dash:['➤','Теневой рывок',7,'line'],frostline:['❆','Морозная струя',4,'line'],voltline:['ϟ','Электрический луч',4.5,'line']};
+const W=360,H=490, sp={ice:['❄','Лужа',6,'ground'],ray:['☀','Луч',1.2,'line'],wave:['✺','Волна',9,'self'],shield:['⬡','Щит',12,'self'],spark:['ϟ','Искра',2,'target'],fire:['♨','Пламя',4,'line'],earth:['✿','Корни',8,'ground'],shadow:['☾','Теневой луч',1.2,'line'],mist:['◌','Туман',9,'self'],veil:['◈','Покров',12,'self'],ember:['●','Огненный шар',5,'ground'],chain:['ϟ','Цепная молния',7,'target'],shards:['❅','Осколки льда',5,'line'],heal:['✚','Исцеление',10,'self'],dash:['➤','Теневой рывок',7,'line'],frostline:['❆','Морозная струя',4,'line'],voltline:['ϟ','Электрический луч',4.5,'line']};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), dist=(x,y,a,b)=>Math.hypot(x-a,y-b), rand=(n)=>Math.random()*n;
 const academy={light:['ray','wave','shield','heal'],dark:['shadow','mist','veil','dash']}, shared=['ice','fire','earth','spark','ember','chain','shards','frostline','voltline'], sets={light:['ice','ray','wave','shield'],dark:['ice','shadow','mist','veil']};
 let mage='light';
@@ -741,7 +741,7 @@ buttons.append(b)}}
 function press(k,at=null){if(mode!=='play'||treeOpen||inventoryOpen||!k||!slots.includes(k))return;if(!twilight||rewardPhase()){if(!twilight)hint('Магия доступна только в кошмаре');return}const type=sp[k][3];if((type==='line'||type==='ground')&&!at){cast=cast===k?'':k;aim=null;tipUntil=0;return}if((cd[k]||0)>t){hint('Заклинание ещё отдыхает');return}fire(k,at||player)}
 function hit(m,damage,knock=0){if(emergeProgress(m)<1)return;m.hp-=damage;m.flash=t+.15;if(knock&&!m.boss){let a=Math.atan2(m.y-player.y,m.x-player.x);moveWorld(m,Math.cos(a)*knock,Math.sin(a)*knock,7)}if(m.hp<=0&&!m.gone){m.gone=true;kills++;if(progression)essence.push({x:m.x,y:m.y,ready:t+.42});fx.push({kind:'pop',x:m.x,y:m.y,end:t+.45});if(kills%10===0)drops.push({x:m.x,y:m.y,end:t+16});if(target===m.id)target=null}}
 function fire(k,q){if((cd[k]||0)>t)return;if(net){if(player.hp>0&&twilight){networkAction('cast',{spell:k,x:q.x,y:q.y,target,ally:allyTarget});aim=null;}return;}const spellStart=activateSustained(k,q),upgraded=spellStart===null?newMagic(k,q):spellStart,extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59&&k==='ice')hit(m,spellDirectDamage(k));aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
-if(['ray','shadow','fire','frostline','voltline'].includes(k)){const len=dist(q.x,q.y,player.x,player.y);if(len<10){hint('Покажи направление чуть дальше');return}const dx=(q.x-player.x)/len,dy=(q.y-player.y)/len;if(k!=='fire')fx.push({kind:'ray',color:k==='shadow'?'#c084fa':'#fff0a8',x:player.x,y:player.y,ex:player.x+dx*250,ey:player.y+dy*250,end:t+.32});elementalBeam(k,player.x,player.y,player.x+dx*250,player.y+dy*250);for(const m of mobs){const x=m.x-player.x,y=m.y-player.y;if(x*dx+y*dy>=0&&x*dx+y*dy<=250&&Math.abs(x*dy-y*dx)<(m.boss?34:21)&&sight(player.x,player.y,m.x,m.y)){if(k==='frostline')m.chill=t+2.6+bonus(k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,spellText[k][2],6,22)}sparkBurst(player.x,player.y,spellText[k][2],8,21)}}
+if(['ray','shadow','fire','frostline','voltline'].includes(k)){const len=dist(q.x,q.y,player.x,player.y);if(len<10){hint('Покажи направление чуть дальше');return}const dx=(q.x-player.x)/len,dy=(q.y-player.y)/len;if(k==='ray'||k==='shadow')fx.push({kind:'ray',color:k==='shadow'?'#c084fa':'#fff0a8',x:player.x,y:player.y,ex:player.x+dx*250,ey:player.y+dy*250,end:t+.32});elementalBeam(k,player.x,player.y,player.x+dx*250,player.y+dy*250);for(const m of mobs){const x=m.x-player.x,y=m.y-player.y;if(x*dx+y*dy>=0&&x*dx+y*dy<=250&&Math.abs(x*dy-y*dx)<(m.boss?34:21)&&sight(player.x,player.y,m.x,m.y)){if(k==='frostline')m.chill=t+2.6+bonus(k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,spellText[k][2],6,22)}sparkBurst(player.x,player.y,spellText[k][2],8,21)}}
 if(k==='wave'||k==='mist'){fx.push({kind:'wave',color:k==='mist'?'#ddabff':'#ffdc9f',x:player.x,y:player.y,end:t+.45});for(const m of mobs)if(dist(m.x,m.y,player.x,player.y)<95)hit(m,spellDirectDamage(k),38)}
 if(k==='shield'||k==='veil'){shield=t+3.5+bonus(k)*1.4;aura(player.x,player.y,spellText[k][2],35);sparkBurst(player.x,player.y,spellText[k][2],14,33)}
 if(k==='spark'){const m=closestTarget();if(!m){hint('Нет цели поблизости');return}if(dist(m.x,m.y,player.x,player.y)>180||!sight(player.x,player.y,m.x,m.y)){hint('Цель далеко или за укрытием');return}arcTrail(player.x,player.y-8,m.x,m.y,'#ffec9d');hit(m,spellDirectDamage(k))}
@@ -2122,14 +2122,14 @@ function glow(x,y,r,col,a){
 }
 function polygon(x,y,r,n,col,angle=0){ctx.fillStyle=col;ctx.beginPath();for(let i=0;i<n;i++){const a=angle+i/n*Math.PI*2;i?ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r):ctx.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}ctx.closePath();ctx.fill()}
 function elementalBeam(kind,x,y,ex,ey){
- const flame=kind==='fire'||kind==='inferno';
- if(flame){const dx=ex-x,dy=ey-y,L=Math.hypot(dx,dy)||1;x+=dx/L*10;y+=dy/L*10-11;ey-=11;}
- fx.push({kind:'element',elem:kind,x,y,ex,ey,start:t,end:t+(kind==='inferno'?.94:flame?.77:.47),seed:Math.random()*10});
+ const flame=kind==='fire'||kind==='inferno', elemental=flame||['frostline','glacier','voltline','thunder'].includes(kind);
+ if(elemental){const dx=ex-x,dy=ey-y,L=Math.hypot(dx,dy)||1;x+=dx/L*10;y+=dy/L*10-11;ey-=11;}
+ fx.push({kind:'element',elem:kind,x,y,ex,ey,start:t,end:t+({fire:.77*2/3,inferno:.94,frostline:.58,glacier:.72,voltline:.40,thunder:.52}[kind]??.47),seed:Math.random()*10});
 }
 function paintFireStream(f,u,L){
  const heavy=f.elem==='inferno',half=heavy?37:28;
  const front=L*(1-(1-clamp(u/.32,0,1))**2.25);
- const tail=L*.19*clamp((u-.61)/.39,0,1)**1.5;
+ const tail=L*(heavy?.19:.45)*clamp((u-.61)/.39,0,1)**1.5;
  const span=front-tail,fade=Math.min(1,u*19)*(1-clamp((u-.59)/.41,0,1)**1.35);
  if(span<1||fade<=0)return;
  const flow=f.seed-u*29;
@@ -2152,15 +2152,67 @@ function paintFireStream(f,u,L){
  ribbon(span*.81,.38,2.77,gradient(front,[[0,'#fffdf2'],[.32,'#ffeda1'],[.67,'#ffc035'],[1,'#ff692600']]),.97);
  ctx.globalAlpha=1;
 }
+function paintFrostStream(f,u,L){
+ const heavy=f.elem==='glacier',spread=heavy?35:25;
+ const front=L*(1-(1-clamp(u/.36,0,1))**2.25);
+ const tail=L*.18*clamp((u-.57)/.43,0,1)**1.4,span=front-tail;
+ const a=Math.min(1,u*19)*(1-clamp((u-.53)/.47,0,1)**1.2);if(span<2||a<=0)return;
+ const wave=(z,phase)=>Math.sin(z*12-u*15+f.seed+phase);
+ const fog=ctx.createLinearGradient(tail,0,front,0);
+ fog.addColorStop(0,'#dcfaff');fog.addColorStop(.24,'#81defd');fog.addColorStop(.74,'#5097ff');fog.addColorStop(1,'#476bf500');
+ ctx.beginPath();
+ for(let j=0;j<=32;j++){const v=j/32,w=(4+spread*v)*Math.sqrt(1-v**4),y=w*(1+wave(v,0)*.20);if(j)ctx.lineTo(tail+v*span,y);else ctx.moveTo(tail,y);}
+ for(let j=32;j>=0;j--){const v=j/32,w=(4+spread*v)*Math.sqrt(1-v**4),y=-w*(1+wave(v,1.9)*.22);ctx.lineTo(tail+v*span,y);}
+ ctx.closePath();ctx.fillStyle=fog;ctx.globalAlpha=a*.64;ctx.fill();
+ const glint=ctx.createLinearGradient(tail,0,front,0);glint.addColorStop(0,'#f8ffff');glint.addColorStop(.34,'#c9ffff');glint.addColorStop(.86,'#75d9ff');glint.addColorStop(1,'#75d9ff00');
+ ctx.lineCap='round';
+ for(let k=0;k<3;k++){ctx.beginPath();
+  for(let j=0;j<=26;j++){const v=j/26,x=tail+span*v*(1-k*.09),w=(3+spread*v)*Math.sqrt(1-v**4),y=w*(k===0? .1+.26*wave(v,0):k===1?-.42+.20*wave(v,2):.46+.18*wave(v,4));if(j)ctx.lineTo(x,y);else ctx.moveTo(x,y);}
+  ctx.strokeStyle=glint;ctx.lineWidth=k===0?6:2.4;ctx.globalAlpha=a*(k===0?.85:.58);ctx.stroke();
+ }
+ for(let j=0;j<(heavy?12:9);j++){
+  const v=(j+.75+u*5.2)%(heavy?13:10)/(heavy?13:10),x=tail+span*v,side=j%2===0?1:-1;
+  if(v<.09||v>.96)continue;
+  const y=side*(5+spread*v*.68)*(.75+.25*Math.sin(j*3.4+f.seed)),rr=(3.1+(heavy?3.5:2.5)*v)*(1-v*.25);
+  ctx.globalAlpha=a*(.59+.30*Math.sin(v*Math.PI));ctx.save();ctx.translate(x,y);ctx.rotate(side*(.34+u*.36));
+  ctx.beginPath();ctx.moveTo(-rr*1.7,-rr*.1);ctx.lineTo(-rr*.1,-rr*.84);ctx.lineTo(rr*1.66,0);ctx.lineTo(rr*.13,rr*.8);ctx.closePath();ctx.fillStyle=j%3?'#a6efff':'#eaffff';ctx.fill();
+  ctx.globalAlpha=a*.86;line(-rr*1.2,-rr*.12,rr*1.25,0,'#f0ffff',1);
+  line(-rr*.1,-rr*.52,rr*.55,-rr*.08,'#f0ffff',.8);ctx.restore();
+ }
+ ctx.globalAlpha=1;
+}
+function paintElectricStream(f,u,L){
+ const heavy=f.elem==='thunder',amp=heavy?16:11;
+ const reach=L*(1-(1-clamp(u/.21,0,1))**2.4);
+ const fade=Math.min(1,u*31)*(1-clamp((u-.49)/.51,0,1)**1.15);if(reach<1||fade<=0)return;
+ const n=14,points=[],bz=f.seed*1.7+u*25;
+ for(let j=0;j<=n;j++){const v=j/n;
+  points.push([reach*v+(j&&j<n?Math.sin(j*3.2+bz)*reach*.015:0),j&&j<n?((j%2?1:-1)*.52+Math.sin(j*3.1+bz)*.49)*amp*Math.sin(v*Math.PI)**.38:0]);
+ }
+ function stroke(arr,color,width,alpha){
+  ctx.globalAlpha=alpha*fade;ctx.lineWidth=width;ctx.strokeStyle=color;ctx.beginPath();
+  for(const [i,[x,y]] of arr.entries())i?ctx.lineTo(x,y):ctx.moveTo(x,y);ctx.stroke();
+ }
+ ctx.lineJoin='round';ctx.lineCap='round';
+ stroke(points,'#5348ff',heavy?24:19,.16);stroke(points,'#7972ff',heavy?12:9,.46);
+ for(let i=2;i<n-1;i+=heavy?2:3){
+  const [x,y]=points[i],end=points[Math.min(n,i+3)],sign=i%4<2?1:-1;
+  const branch=[[x,y],[x+(end[0]-x)*.37,y+sign*amp*1.10],[x+(end[0]-x)*.57,y+sign*amp*.74],[end[0],end[1]+sign*amp*(.92+.19*Math.sin(i+bz))]];
+  stroke(branch,'#8077fe',6,.35);stroke(branch,'#a8c9ff',2.2,.82);
+  if(heavy&&i%4===0)stroke([branch[1],[branch[1][0]+amp*.7,branch[1][1]+sign*amp*.6],[branch[2][0]+amp*.8,branch[1][1]+sign*amp*.84]],'#b2b7ff',1.8,.72);
+ }
+ stroke(points,'#72d6ff',heavy?6:4.7,.95);stroke(points,'#f4fcff',heavy?3:2.25,1);
+ if(u<.52){const fz=(.52-u)/.52;ctx.globalAlpha=fade*.9;polygon(reach,0,heavy?11:8,4,'#c9f4ff',Math.PI*.25);ctx.globalAlpha=1;glow(reach,0,(heavy?33:25)*(fz*.5+.5),'#999bff',fade*.59)}
+ ctx.globalAlpha=1;
+}
 function paintElement(f){
  const u=clamp((t-f.start)/(f.end-f.start),0,1),p=1-u,dx=f.ex-f.x,dy=f.ey-f.y,L=Math.hypot(dx,dy)||1;
  ctx.save();ctx.translate(f.x,f.y);ctx.rotate(Math.atan2(dy,dx));
  if(f.elem==='fire'||f.elem==='inferno'){paintFireStream(f,u,L);
- }else if(f.elem==='frostline'){
-  ctx.globalAlpha=p*.68;line(0,0,L,0,'#62bffe',15*p+2);ctx.globalAlpha=p;line(0,0,L,0,'#d7faff',4);
-  for(let i=0;i<18;i++){const a=((i/18+u*.7)%1)*L,v=Math.sin(i*2.2+u*6)*(6+u*11);polygon(a,v,2+3*p,4,'#b8eeff',i+u);if(i%3===0){line(a-4,v,a+4,v,'#eafaff',1);line(a,v-4,a,v+4,'#eafaff',1)}}
- }else if(f.elem==='voltline'){
-  let x=0,y=0;for(let i=1;i<=13;i++){const a=i*L/13,b=i===13?0:Math.sin(i*3.3+u*12+f.seed)*(5+6*p);ctx.globalAlpha=p*.45;line(x,y,a,b,'#ae7bff',10);ctx.globalAlpha=p;line(x,y,a,b,i%2?'#fff0a5':'#e9d9ff',3);x=a;y=b}
+ }else if(f.elem==='frostline'||f.elem==='glacier'){
+  paintFrostStream(f,u,L);
+ }else if(f.elem==='voltline'||f.elem==='thunder'){
+  paintElectricStream(f,u,L);
  }else if(f.elem==='shadow'){
   ctx.globalAlpha=p*.74;line(0,0,L,0,'#a85bff',15*p+2);ctx.globalAlpha=p;line(0,0,L,0,'#352050',7*p+1);
   for(let i=0;i<13;i++){const a=((i/13+u*.45)%1)*L;polygon(a,Math.sin(i*4+u*10)*(4+u*12),3.5*p,4,'#dcafff',i)}
@@ -2594,7 +2646,7 @@ function newMagic(k,q){
  }else if(mode==='line'){
   if(d<9){hint('Покажи направление чуть дальше');return false}
   const dx=(q.x-x)/d,dy=(q.y-y)/d;
-  elementalBeam(({inferno:'inferno',glacier:'frostline',thunder:'voltline',sunbeam:'ray',dusk:'shadow'})[k]||'ray',x,y,x+dx*v.range,y+dy*v.range);
+  elementalBeam(({inferno:'inferno',glacier:'glacier',thunder:'thunder',sunbeam:'ray',dusk:'shadow'})[k]||'ray',x,y,x+dx*v.range,y+dy*v.range);
   for(const m of mobs){const a=m.x-x,b=m.y-y;if(near(m,x,y,v.range+18)&&a*dx+b*dy>0&&a*dx+b*dy<=v.range&&Math.abs(a*dy-b*dx)<v.width+(m.boss?13:0))strike(m)}
  }else if(mode==='selfArea'||mode==='point'){
   const self=mode==='selfArea',a=self?x:q.x,b=self?y:q.y;
@@ -3037,7 +3089,7 @@ function showOnlineSpell(f){
  }
  const col=spellText[k][2], origin={x:f.ox,y:f.oy};
  if(catalog[k]?.mode){const entry=catalog[k],r=f.radius||entry.radius||32;
-   if(entry.mode==='line'){const a=Math.atan2(f.y-f.oy,f.x-f.ox),d=f.range||entry.range;return elementalBeam(({inferno:'inferno',glacier:'frostline',thunder:'voltline',sunbeam:'ray',dusk:'shadow'})[k]||'ray',f.ox,f.oy,f.ox+Math.cos(a)*d,f.oy+Math.sin(a)*d)}
+   if(entry.mode==='line'){const a=Math.atan2(f.y-f.oy,f.x-f.ox),d=f.range||entry.range;return elementalBeam(({inferno:'inferno',glacier:'glacier',thunder:'thunder',sunbeam:'ray',dusk:'shadow'})[k]||'ray',f.ox,f.oy,f.ox+Math.cos(a)*d,f.oy+Math.sin(a)*d)}
    if(f.lifesteal>0){
     const q=f.caster===net?.s?.me.id?player:net?.peers.get(f.caster);
     if(q)aura(q.sx??q.x,q.sy??q.y,'#e6a1ff',30,'heal');

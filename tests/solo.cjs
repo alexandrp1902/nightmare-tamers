@@ -87,7 +87,10 @@ sets.light=['spark','fire','frostline','voltline'];begin(45);testEnter();const b
 mobs=[{id:922,x:bx+36,y:by,hp:10},{id:923,x:bx+54,y:by,hp:10}];target=null;press('spark');assert.equal(target,922);assert.equal(mobs[0].hp,7);assert.equal(mobs[1].hp,10);
 t+=2.1;target=923;press('spark');assert.equal(mobs[1].hp,7);
 for(const k of ['fire','frostline','voltline']){fire(k,{x:player.x+105,y:player.y});assert.ok(fx.some(f=>f.kind==='element'&&f.elem===k))}
-assert.equal(sp.fire[1],'Огненный поток');assert.equal(sp.firefly[1],'Огонёк');
+assert.equal(sp.fire[1],'Пламя');assert.equal(sp.firefly[1],'Огонёк');
+const flame=fx.find(f=>f.elem==='fire');assert.ok(Math.abs((flame.end-flame.start)-.77*2/3)<1e-8);
+fx=[];for(const spell of ['frostline','glacier','voltline','thunder'])showOnlineSpell({spell,ox:180,oy:245,x:250,y:245});
+assert.equal(fx.map(f=>f.elem).join('|'),'frostline|glacier|voltline|thunder');
 fx=[];cd={};fire('fire',{x:player.x+80,y:player.y});fire('inferno',{x:player.x+80,y:player.y});
 assert.ok(fx.some(f=>f.elem==='fire')&&fx.some(f=>f.elem==='inferno'));assert.ok(!fx.some(f=>f.kind==='ray'||f.kind==='dart'));
 fx=[];showOnlineSpell({spell:'firefly',ox:180,oy:245,x:230,y:245});showOnlineSpell({spell:'fire',ox:180,oy:245,x:230,y:245});showOnlineSpell({spell:'inferno',ox:180,oy:245,x:230,y:245});
