@@ -25,6 +25,9 @@ DURATION = 300
 LEASE = 30
 STALE_INPUT = .55
 MAX_USERS = 40
+# Option counts from the character creator's pickDefs. Only these integer
+# indexes cross the network; text, markup and arbitrary fields are discarded.
+LOOK_OPTIONS = dict(face=7,skin=6,hair=4,dye=5,hat=5,top=8,fit=3,pants=7,lower=3)
 GRID = defaultdict(list)
 for rect in WORLD['solid']:
     x,y,w,h = rect
@@ -53,6 +56,23 @@ def move(p, dx, dy, r=10, walls=()):
             p['x']+=dx/n
         if not blocked(p['x'],p['y']+dy/n,r,walls):
             p['y']+=dy/n
+
+def sanitize_look(value):
+    if not isinstance(value,dict):
+        return None
+    look={}
+    for key,count in LOOK_OPTIONS.items():
+        choice=value.get(key)
+        look[key]=max(0,min(choice,count-1)) if type(choice) is int else 0
+    return look
+
+def player_snapshot(p,*extras):
+    out={k:p[k] for k in ('id','x','y','hp','face',*extras)}
+    out['vx']=p['vx'] if p['hp']>0 else 0
+    out['vy']=p['vy'] if p['hp']>0 else 0
+    if p['look'] is not None:
+        out['look']=p['look'].copy()
+    return out
 
 def distance(p,q):
     return math.hypot(p['x']-q['x'],p['y']-q['y'])
@@ -117,7 +137,7 @@ class Game:
         self.rng=rng or random.Random()
         self.players={}
         self.rooms={}
-        self.last=clock()
+        self.started_at=self.last=clock()
         self.sequence=0
         self.cond=threading.Condition()
 
@@ -144,10 +164,14 @@ class Game:
         if not self.players:
             return
         for p in self.players.values():
-            if now-p['input_at']<=STALE_INPUT and p['hp']>0:
+            if now-p['input_at']<=STALE_INPUT and p['hp']>0 and dt>0:
+                x,y=p['x'],p['y']
                 move(p,p['mx']*136*dt,p['my']*136*dt)
+                p.update(vx=round((p['x']-x)/dt,2),vy=round((p['y']-y)/dt,2))
                 if abs(p['mx'])>.06:
                     p['face']=1 if p['mx']>0 else -1
+            elif now-p['input_at']>STALE_INPUT or p['hp']<=0:
+                p.update(vx=0,vy=0)
         for r in list(self.rooms.values()):
             self.combat(r,now,dt)
 
@@ -172,6 +196,7 @@ class Game:
         elif not deck:
             deck=['shadow','mist','veil','ice'] if shade else ['ray','wave','shield','ice']
         p=dict(id=self.next_id(),x=SPAWN[0],y=SPAWN[1],hp=100,face=1,color=self.rng.randrange(6),mx=0,my=0,seen=now,input_at=now,seq=0,room=None,origin=SPAWN,deck=deck,cd={},inv=0,shield=0,message=None,kills=0,side='dark' if shade else 'light',progression=progression,xp=0,level=1,points=0,ranks={starter:{'power':1,'haste':0}} if progression else {})
+        p.update(vx=0,vy=0,look=sanitize_look(data.get('look')))
         self.players[token]=p
         self.cond.notify_all()
         return 200, dict(self.state(p), token=token)
@@ -241,7 +266,9 @@ class Game:
         if not p:
             return 401, {'error':'expired'}
         seq=data.get('seq',0)
-        if type(seq) is not int or seq<=p['seq'] or seq>p['seq']+100:
+        # A timeout can leave an arbitrary gap in the client's increasing
+        # input counter. Only its ordering and safe integer range matter.
+        if type(seq) is not int or not p['seq']<seq<=2**31-1:
             return 400, {'error':'sequence'}
         if now-p['seen']<.065:
             return 429, {'error':'rate'}
@@ -249,6 +276,8 @@ class Game:
         mx,my=number(data,'mx',-1,1),number(data,'my',-1,1)
         d=max(1,math.hypot(mx,my))
         p.update(mx=mx/d,my=my/d)
+        if mx==my==0:
+            p.update(vx=0,vy=0)
         action=data.get('action')
         # Match the old snapshot the client acted in; a delayed quit/cast must
         # not affect a new dream auto-entered by this guest in the meantime.
@@ -281,19 +310,19 @@ class Game:
         r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0,walls=[],orbs=[])
         self.rooms[rid]=r
         for q in peers:
-            q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,cd={},inv=0,shield=0,message='entered',kills=0)
+            q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,message='entered',kills=0)
 
     def finish(self,r,reason):
         for p in self.members(r):
             x,y=p['origin']
-            p.update(x=x,y=y,room=None,hp=100,mx=0,my=0,cd={},shield=0,inv=0,message=reason)
+            p.update(x=x,y=y,room=None,hp=100,mx=0,my=0,vx=0,vy=0,cd={},shield=0,inv=0,message=reason)
         self.rooms.pop(r['id'],None)
 
     def state(self,p):
         now=self.now()
         r=self.rooms.get(p['room'])
-        players=[{k:q[k] for k in ('id','x','y','hp','color','face')} for q in self.players.values() if q is not p and q['room']==p['room']]
-        snap=dict(me={k:p[k] for k in ('id','x','y','hp','face','kills','xp','level')},players=players,room=None,slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
+        players=[player_snapshot(q,'color') for q in self.players.values() if q is not p and q['room']==p['room']]
+        snap=dict(me=player_snapshot(p,'kills','xp','level'),players=players,room=None,simTime=round(now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         p['message']=None
         if r:
             snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=max(0,DURATION-(now-r['start'])),kills=r['kills'],
@@ -558,7 +587,7 @@ class Game:
             # entire path at player radius before applying the endpoint.
             if not line_of_sight(ox,oy,x,y,radius=10):
                 return
-            p.update(x=x,y=y,inv=max(p['inv'],now+.25))
+            p.update(x=x,y=y,vx=0,vy=0,inv=max(p['inv'],now+.25))
         else:
             return
         if mode!='line':
@@ -608,6 +637,8 @@ def make_http(host,port,origin,g):
                 self.send_header('Access-Control-Allow-Methods','GET, POST, OPTIONS')
                 self.send_header('Access-Control-Allow-Headers','Content-Type')
                 self.send_header('Vary','Origin')
+                if self.command=='OPTIONS' and status==204:
+                    self.send_header('Access-Control-Max-Age','600')
             data=json.dumps(body,separators=(',',':'),allow_nan=False).encode() if body is not None else b''
             self.send_header('Content-Type','application/json')
             self.send_header('Cache-Control','no-store')
@@ -631,7 +662,9 @@ def make_http(host,port,origin,g):
                 return self.respond(404,{'error':'not_found'})
             if self.headers.get('Origin')!=origin:
                 return self.respond(403,{'error':'origin'})
-            if self.headers.get_content_type()!='application/json':
+            # /step accepts a CORS-simple content type, still requiring exact Origin, JSON, and valid token.
+            types=('application/json','text/plain') if self.path=='/api/step' else ('application/json',)
+            if self.headers.get_content_type() not in types:
                 return self.respond(415,{'error':'format'})
             try:
                 n=int(self.headers.get('Content-Length',0))

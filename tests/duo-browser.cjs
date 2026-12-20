@@ -1,0 +1,73 @@
+const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nightmare-duo-'));
+const edge=process.env.NIGHTMARE_EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const browser=spawn(edge,['--headless=new','--disable-gpu','--remote-debugging-port=0','--no-first-run','--disable-extensions','--disable-renderer-backgrounding','--disable-background-timer-throttling','--user-data-dir='+dir,'about:blank'],{stdio:'ignore',windowsHide:true});
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+const awaitFor=async fn=>{for(let i=0;i<90;i++){const v=await fn();if(v)return v;await delay(135)}throw Error('Condition timed out');};
+let proc,web,clients=[],otherBrowser;
+async function localPage(){
+ web=http.createServer((req,res)=>{const p=new URL(req.url,'http://localhost').pathname;if(p==='/'){res.setHeader('content-type','text/html;charset=utf-8');return res.end(fs.readFileSync('client/index.html'));}res.statusCode=404;res.end()});
+ await new Promise(r=>web.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+web.address().port;
+ const api='http://127.0.0.1:5195';
+ proc=spawn('py',['-3','server/game.py','--host','127.0.0.1','--port','5195','--origin',origin],{windowsHide:true,stdio:'ignore'});
+ await awaitFor(()=>fetch(api+'/api/health').then(r=>r.ok).catch(()=>false));
+ return origin+'/?server='+encodeURIComponent(api);
+}
+async function tab(debug,url,delayMs){
+ const target=await (await fetch(debug+'/json/new?about:blank',{method:'PUT'})).json();
+ const ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.addEventListener('open',r);ws.addEventListener('error',j)});
+ let seq=0;const wait=new Map(),errors=[],rates=[],preflights=[];
+ ws.addEventListener('message',e=>{const o=JSON.parse(e.data);if(o.id&&wait.has(o.id)){wait.get(o.id)(o);wait.delete(o.id);}
+ if(o.method==='Runtime.exceptionThrown')errors.push(o.params.exceptionDetails.exception?.description||o.params.exceptionDetails.text);
+ if(o.method==='Network.responseReceived'&&o.params.response.status===429)rates.push(o.params.response.url);
+ if(o.method==='Network.requestWillBeSent'&&o.params.request.method==='OPTIONS')preflights.push(o.params.request.url);
+ });
+ const cmd=async(method,params={})=>{const id=++seq,r=await new Promise(resolve=>{wait.set(id,resolve);ws.send(JSON.stringify({id,method,params}));});if(r.error)throw Error(JSON.stringify(r.error));return r.result};
+ const ev=async(expression)=>{const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
+ await cmd('Page.enable');await cmd('Runtime.enable');await cmd('Network.enable');
+ await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:650,deviceScaleFactor:2,mobile:true});
+ await cmd('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
+ await cmd('Network.emulateNetworkConditions',{offline:false,latency:delayMs,downloadThroughput:245000,uploadThroughput:110000,connectionType:'cellular4g'});
+ await cmd('Page.navigate',{url});await awaitFor(()=>ev("document.readyState==='complete' && !!document.getElementById('homePlay')"));
+ const t={ev,cmd,errors,rates,preflights,ws};clients.push(t);return t;
+}
+const aLook={face:1,skin:4,hair:2,dye:1,hat:2,top:7,fit:0,pants:3,lower:1};
+const bLook={face:5,skin:1,hair:3,dye:4,hat:3,top:2,fit:2,pants:6,lower:2};
+async function enter(t,look){
+ await t.ev("document.querySelector('#homePlay').click();creation="+JSON.stringify(look)+";document.querySelector('#launchOnline').click()");
+ return await awaitFor(()=>t.ev("net && net.s?.me.id"));
+}
+function assertMotion(data,sign){
+ const frames=data.slice(1,-2);assert.ok(frames.length>35);
+ const deltas=frames.map((r,i)=>i?[(r[1]-frames[i-1][1])*sign,r[0]-frames[i-1][0]]:[0,1]);
+ const reversing=deltas.filter(([x,dt],i)=>frames[i][0]-data[0][0]<880&&x<-Math.max(.65,dt*.032)).length;
+ assert.ok(reversing<=2,'local rollback frames '+reversing);
+ const maxStop=Math.max(...deltas.slice(-24).map(([x,dt])=>Math.abs(x)/Math.max(.012,dt/1000)));
+ assert.ok(maxStop<52,'abrupt correction after release '+maxStop);
+ const maxRemote=Math.max(...frames.map((r,i)=>i?Math.abs(r[2]-frames[i-1][2]):0));
+ assert.ok(maxRemote<24,'remote jump '+maxRemote);
+ assert.ok(Math.abs(frames.at(-1)[2]-frames[0][2])>40,'remote actor did not move');
+ console.log('frames='+frames.length+' local rollback='+reversing+' max peer step='+maxRemote.toFixed(1));
+}
+(async()=>{
+ const url=process.argv[2]||await localPage();
+ const port=await awaitFor(()=>{try{return fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
+ const debug='http://127.0.0.1:'+port;
+ const second=fs.mkdtempSync(path.join(os.tmpdir(),'nightmare-duo-'));
+ otherBrowser=spawn(edge,['--headless=new','--disable-gpu','--remote-debugging-port=0','--no-first-run','--disable-extensions','--disable-renderer-backgrounding','--disable-background-timer-throttling','--user-data-dir='+second,'about:blank'],{stdio:'ignore',windowsHide:true});
+ const port2=await awaitFor(()=>{try{return fs.readFileSync(path.join(second,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
+ const a=await tab(debug,url,135),b=await tab('http://127.0.0.1:'+port2,url,215);
+ const [idA,idB]=await Promise.all([enter(a,aLook),enter(b,bLook)]);
+ for(const [t,id,look] of [[a,idB,bLook],[b,idA,aLook]]){
+  const p=await awaitFor(()=>t.ev("(()=>{let p=net.peers.get("+id+");return p?.rig.parts.length===6 ? p.look:null})()"));
+  assert.deepEqual(p,look);
+ }
+ const run=(tab,id,key)=>tab.ev("new Promise(resolve=>{const out=[];const start=performance.now();key."+key+"=true;const f=now=>{if(now-start>890)delete key."+key+";out.push([now,player.x,net.peers.get("+id+")?.sx]);if(now-start<1360)requestAnimationFrame(f);else resolve(out)};requestAnimationFrame(f);})");
+ const [pa,pb]=await Promise.all([run(a,idB,'KeyA'),run(b,idA,'KeyD')]);assertMotion(pa,-1);assertMotion(pb,1);
+ await delay(1500);
+ for(const [t,peer] of [[a,idB],[b,idA]]){const p=await t.ev("(()=>{const p=net.peers.get("+peer+");const end=p.samples.at(-1);return [Math.abs(p.sx-end.x),Math.abs(player.x-net.s.me.x)]})()");assert.ok(p[0]<4&&p[1]<8,'standstill convergence '+p);assert.deepEqual(t.errors,[]);assert.deepEqual(t.rates,[]);assert.ok(!t.preflights.some(url=>url.endsWith('/step')),'unexpected gameplay preflight '+t.preflights);}
+ console.log('PASS two live browsers: matching avatar parts, LTE-style latency, movement, stops, no snapshot throttles');
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
+ for(const t of clients){await t.ev('typeof net!=="undefined"&&net&&stopOnline()').catch(()=>{});}
+ await delay(400);clients.forEach(t=>t.ws.close());browser.kill();if(otherBrowser)otherBrowser.kill();if(proc)proc.kill();if(web)web.close();
+});
