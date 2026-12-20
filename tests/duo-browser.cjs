@@ -23,7 +23,7 @@ async function localPage(){
  web=http.createServer((req,res)=>{const p=new URL(req.url,'http://localhost').pathname;if(p==='/'){res.setHeader('content-type','text/html;charset=utf-8');return res.end(fs.readFileSync('client/index.html'));}res.statusCode=404;res.end()});
  await new Promise(r=>web.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+web.address().port;
  const api='http://127.0.0.1:5195';
- proc=spawn('py',['-3','server/game.py','--host','127.0.0.1','--port','5195','--origin',origin],{windowsHide:true,stdio:'ignore'});
+ proc=spawn('py',['-3','server/game.py','--host','127.0.0.1','--port','5195','--origin',origin],{windowsHide:true,stdio:'ignore',env:{...process.env,NIGHTMARES_DB_PATH:path.join(dir,'profiles.sqlite3')}});
  await awaitFor(()=>fetch(api+'/api/health').then(r=>r.ok).catch(()=>false));
  const tcp=require('node:net');
  proxy=tcp.createServer(c=>{const upstream=tcp.connect(5195,'127.0.0.1');jitterPipe(c,upstream,0);jitterPipe(upstream,c,1);});
@@ -50,8 +50,30 @@ async function tab(debug,url,delayMs){
 }
 const aLook={face:1,skin:4,hair:2,dye:1,hat:2,top:7,fit:0,pants:3,lower:1};
 const bLook={face:5,skin:1,hair:3,dye:4,hat:3,top:2,fit:2,pants:6,lower:2};
-async function enter(t,look){
- await t.ev("document.querySelector('#homePlay').click();creation="+JSON.stringify(look)+";document.querySelector('#launchOnline').click()");
+async function createThroughUI(t,look,name,school='light'){
+ await t.ev("document.querySelector('#newHero').click();creation="+JSON.stringify(look)+";document.querySelector('#heroName').value="+JSON.stringify(name)+";document.querySelector('#creatorSchool').value="+JSON.stringify(school)+";document.querySelector('#saveHero').click()");
+ return await awaitFor(()=>t.ev("mode==='roster' && savedProfile?.characters.find(h=>h.name==="+JSON.stringify(name)+")?.id"));
+}
+async function enter(t,look,extra=false){
+ if(process.argv.includes('--legacy')){
+  await t.ev("document.querySelector('#homePlay').click();creation="+JSON.stringify(look)+";onlineJoin();");
+  return await awaitFor(()=>t.ev("net && net.s?.me.id"));
+ }
+ await t.ev("document.querySelector('#homeOnline').click()");
+ await awaitFor(()=>t.ev("mode==='roster' && !profileBusy && !!savedProfile"));
+ const first=await createThroughUI(t,look,'Тест Первый');
+ if(extra){
+  const sec=await createThroughUI(t,bLook,'Тест Второй','dark');
+  assert.notEqual(first,sec);
+  assert.deepEqual(await t.ev("savedProfile.characters.map(h=>[h.name,h.level,h.school])"),[['Тест Первый',1,'light'],['Тест Второй',1,'dark']]);
+  assert.equal(await t.ev("savedProfileKey()===savedProfile.profileKey"),true);
+  await t.cmd('Page.reload');
+  await awaitFor(()=>t.ev("typeof openRoster==='function'&&document.readyState==='complete'&&!document.querySelector('#home').hidden"));
+  await t.ev("document.querySelector('#homeOnline').click()");
+  await awaitFor(()=>t.ev("mode==='roster'&&!profileBusy&&savedProfile?.characters.length===2"));
+  assert.equal(await t.ev("document.querySelectorAll('.character-tile').length"),2);
+ }
+ await t.ev("document.querySelector('[data-character-id="+JSON.stringify(first)+"]').click()");
  return await awaitFor(()=>t.ev("net && net.s?.me.id"));
 }
 function assertMotion(data,sign){
@@ -75,7 +97,7 @@ function assertMotion(data,sign){
  const port2=await awaitFor(()=>{try{return fs.readFileSync(path.join(second,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
  const hosted=!!process.argv[2];
  const a=await tab(debug,url,hosted?110:40),b=await tab('http://127.0.0.1:'+port2,url,hosted?175:65);
- const [idA,idB]=await Promise.all([enter(a,aLook),enter(b,bLook)]);
+ const [idA,idB]=await Promise.all([enter(a,aLook,true),enter(b,bLook)]);
  await Promise.all([a,b].map(t=>awaitFor(()=>t.ev("!!net?.live"))));
  await Promise.all([a,b].map(t=>t.cmd('Emulation.setCPUThrottlingRate',{rate:2})));
  for(const [t,id,look] of [[a,idB,bLook],[b,idA,aLook]]){

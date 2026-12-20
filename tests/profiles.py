@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Exercise ownership, multi-character roles, and state across an unclean kill."""
+from contextlib import closing
+import json
+import multiprocessing
+import sqlite3
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request,urlopen
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
+from game import Game,DREAMS,MAX_CHARACTERS,make_http
+
+ORIGIN='https://example.test'
+
+def backend(path,pipe):
+    g=Game(db_path=path)
+    http=make_http('127.0.0.1',0,ORIGIN,g)
+    threading.Thread(target=g.serve_ticks,daemon=True).start()
+    threading.Thread(target=http.serve_forever,daemon=True).start()
+    pipe.send(http.server_port)
+    while True:
+        command,token=pipe.recv()
+        with g.cond:
+            p=g.players[token]
+            if command=='portal':
+                p.update(x=DREAMS[0]['x'],y=DREAMS[0]['y'])
+            elif command=='orbs':
+                r=g.rooms[p['room']]
+                for _ in range(5):
+                    r['orbs'].append(dict(id=g.next_id(),x=p['x'],y=p['y'],end=g.now()+20))
+        pipe.send('ok')
+
+class Running:
+    def __init__(self,path):
+        ctx=multiprocessing.get_context('spawn')
+        self.pipe,child=ctx.Pipe()
+        self.p=ctx.Process(target=backend,args=(path,child),daemon=True)
+        self.p.start()
+        child.close()
+        assert self.pipe.poll(8),'game backend did not start'
+        self.port=self.pipe.recv()
+    def fixture(self,command,token):
+        self.pipe.send((command,token))
+        assert self.pipe.poll(5) and self.pipe.recv()=='ok'
+    def close(self):
+        if self.p.is_alive():
+            self.p.terminate()
+        self.p.join(8)
+        self.pipe.close()
+    def api(self,path,want=200,origin=ORIGIN,**data):
+        req=Request(f'http://127.0.0.1:{self.port}/api/{path}',json.dumps(data).encode(),
+            {'Origin':origin,'Content-Type':'application/json'})
+        try:
+            with urlopen(req,timeout=4) as response:
+                status,result=response.status,json.load(response)
+        except HTTPError as err:
+            status,result=err.code,json.load(err)
+        assert status==want,(path,status,result,want)
+        return result
+    def step(self,token,seq,want=200,**data):
+        time.sleep(.07)
+        return self.api('step',want,token=token,seq=seq,**data)
+
+def main(path):
+    first=Running(path)
+    try:
+        assert first.api('profile',403,origin='https://different.test')['error']=='origin'
+        a=first.api('profile')['profileKey']
+        b=first.api('profile')['profileKey']
+        assert a!=b and len(a)==len(b)==43
+        assert first.api('profile',401,profileKey='z'*43)['error']=='profile'
+        assert first.api('character',400,profileKey=a,name='<hero>',school='light')['error']=='name'
+        for f in ('x'*25,'\u202eAlice','--',''):
+            assert first.api('character',400,profileKey=a,name=f,school='light')['error']=='name'
+        one=first.api('character',201,profileKey=a,name='\u0401\u0436 \u041d\u043e\u0447\u0438',school='dark',look={'top':7,'hat':2})['character']
+        two=first.api('character',201,profileKey=a,name='Dawn',school='light',look={'hair':3})['character']
+        first.api('character',201,profileKey=b,name='Dawn',school='light')
+        assert first.api('character',409,profileKey=a,name='dAwN',school='light')['error']=='name_taken'
+        for i in range(MAX_CHARACTERS-2):
+            first.api('character',201,profileKey=a,name=f'Hero {i}',school='light')
+        assert first.api('character',409,profileKey=a,name='Too many',school='dark')['error']=='character_limit'
+        assert first.api('join',404,profileKey=b,characterId=one['id'])['error']=='character'
+        # Persistent selection disregards forged progression/faction/looks.
+        j=first.api('join',profileKey=a,characterId=one['id'],school='light',
+                    ranks={'ray':{'power':5}},slots=['ray'],xp=123,look={'top':0})
+        assert j['slots']==['shadow'] and j['me']['school']=='dark' and j['me']['look']['top']==7
+        assert j['me']['xp']==0 and 'profileKey' not in j and 'owner_hash' not in j['me']
+        assert first.api('join',409,profileKey=a,characterId=one['id'])['error']=='character_active'
+        assert first.api('join',404,profileKey=b,characterId=one['id'],resume=True)['error']=='character'
+        newer=first.api('join',profileKey=a,characterId=one['id'],resume=True)
+        old=j['token']; token=newer['token']
+        assert old!=token and first.step(old,1,401)['error']=='expired'
+        peer=first.api('join',progression=True)
+        first.fixture('portal',token)
+        room=first.step(token,1,action='enter')['room']['id']
+        first.fixture('orbs',token)
+        time.sleep(.20)
+        gained=first.step(token,2)
+        assert gained['me']['level']==2 and gained['me']['xp']==1 and gained['skillPoints']==1
+        assert first.step(peer['token'],1)['me']['xp']==0
+        first.step(token,3,action='exit',room=room)
+        assert first.step(token,4,action='upgrade',spell='shadow',upgrade='power')['ranks']['shadow']['power']==2
+        assert first.step(token,5,action='loadout',slots=[None,'shadow'])['slots']==[None,'shadow']
+        latest=first.api('profile',profileKey=a)['characters']
+        assert latest[0]['xp']==1 and latest[0]['skillPoints']==0 and latest[0]['slots']==[None,'shadow']
+        assert latest[1]==two
+    finally:
+        # No disconnect or SQLite close: simulate an unclean service restart.
+        first.close()
+
+    with closing(sqlite3.connect(path)) as con:
+        assert all(a not in key and b not in key for key, in con.execute('SELECT key_hash FROM profiles'))
+
+    second=Running(path)
+    try:
+        restored=second.api('profile',profileKey=a)['characters']
+        assert restored==latest
+        assert second.step(token,6,401)['error']=='expired'
+        again=second.api('join',profileKey=a,characterId=one['id'])
+        assert again['slots']==[None,'shadow'] and again['ranks']['shadow']['power']==2
+        assert again['me']['xp']==1 and again['me']['level']==2
+        assert second.step(again['token'],1,action='disconnect')['ok']
+        alternative=second.api('join',profileKey=a,characterId=two['id'])
+        assert alternative['me']['school']=='light' and alternative['me']['xp']==0
+        assert alternative['slots']==['ray'] and alternative['me']['look']['hair']==3
+        legacy=second.api('join',school='dark')
+        assert 'characterId' not in legacy['me'] and legacy['slots']==['shadow','mist','veil','ice']
+    finally:
+        second.close()
+
+if __name__=='__main__':
+    with tempfile.TemporaryDirectory(prefix='nightmare-profile-test-') as tmp:
+        main(str(Path(tmp)/'profiles.sqlite3'))
+    print('PASS: profile isolation, disputed name, cap, explicit takeover, distinct roster, persisted XP/points/skills/deck after backend termination, legacy guests')
+

@@ -138,6 +138,23 @@ main.focus-game #bossBar{top:104px}
 @media(orientation:landscape) and (max-height:480px){.tree-top{padding-top:5px;padding-bottom:5px}.tree-top .kicker{display:none}#treeTabs .mini{min-height:28px}#treeStatus{margin:1px 0 3px}}
 #netDebug{position:absolute;z-index:8;left:8px;right:8px;top:80px;padding:5px;color:#e7fff1;background:#15243eee;font:11px system-ui;pointer-events:none}
 #round{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#roster{background:#141932ed;touch-action:pan-y}
+#creator,#roster{-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#characterList{display:grid;gap:8px;max-height:none}
+.character-tile{width:100%;display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:10px;text-align:left;background:#242d4a;border:1px solid #806d9e;color:#fff0ca;border-radius:12px;padding:3px 10px;font-size:15px;min-height:66px}
+.character-tile svg{display:block;width:46px;height:56px}
+.character-tile small{display:block;color:#cbd8f0;font-size:12px;line-height:1.35}
+.character-tile strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.character-go{font-size:20px;color:#9ce9df}.character-tile:disabled{opacity:.55}
+#rosterStatus{min-height:1em;color:#ffe6a1;font-size:13px}
+.roster-explain{font-size:13px;margin:4px 0}.roster-tools{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:10px}.roster-tools .mini{font-size:11px}
+#profileCount{margin-left:auto;color:#bad0eb}
+.profile-extra,.hero-profile-fields{margin-top:8px;border:1px solid #71658e;background:#222943;border-radius:10px;padding:8px}
+.profile-extra p{font-size:12px;margin:0}
+.profile-extra input,.hero-profile-fields input{color:#f7e8c9;font:inherit;width:100%;min-height:39px;border:1px solid #807ca4;border-radius:7px;background:#282e50;padding:6px 8px;margin:3px 0 6px;touch-action:manipulation;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;font-size:16px}
+.hero-profile-fields{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.hero-profile-fields label,.profile-extra label{margin:2px 0;font-size:12px}.hero-profile-fields select{margin-top:3px;min-height:39px;font-size:16px}
 </style>
 <main><header><div><b id="hp">♥ 100 / 100</b><meter id="life" min="0" max="100" value="100"></meter></div><div id="clock">05:00</div><div><b id="round">Волна 1</b><small id="score">Паучков: 0</small></div><button id="pause" aria-label="Пауза">Ⅱ</button><button id="screen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">⛶</button></header><div id="field"><span id="onlineTag" hidden>Сеть</span><div id="bossBar" hidden><b id="bossName">Паук-кошмар</b><progress id="bossHp" max="36" value="36" aria-label="Здоровье паука-кошмара"></progress></div><button id="veil" hidden>☾ Войти в Сумрак</button><button id="skillsToggle" class="mini" hidden>✦ Навыки</button><canvas id="map" aria-label="Игровое поле"></canvas><div id="cue"><span>Укротители кошмаров</span></div></div>
 <footer><div id="stick" aria-label="Джойстик"><span>✦</span><div id="knob"></div></div><div class="controls"></div></footer>
@@ -147,20 +164,32 @@ main.focus-game #bossBar{top:104px}
   <div class="moon-icon" aria-hidden="true">☾</div>
   <h1 id="gameName">Укротители<br><em>кошмаров</em></h1>
   <p>Город уснул. Пять детей застряли в кошмарах. Начни с дома у перекрёстка: Лёве снятся пауки.</p>
-  <div class="home-actions"><button class="action" id="homePlay">Начать игру <span>→</span></button><button class="action secondary" id="homeCreate">Создать персонажа</button></div>
+  <div class="home-actions"><button class="action" id="homePlay">Начать игру <span>→</span></button><button class="action secondary" id="homeCreate">Создать персонажа</button><button class="action" id="homeOnline">Общий город · онлайн</button></div>
  </section>
 </div>
+<div id="roster" class="front" hidden><section class="creator-card roster-card" aria-labelledby="rosterTitle">
+ <div class="creator-head"><div><div class="kicker">ОБЩИЙ ГОРОД</div><h2 id="rosterTitle">Твои герои</h2></div><button id="rosterBack" type="button" class="mini">← Меню</button></div>
+ <p class="roster-explain">У каждого героя свой уровень, навыки и четыре боевых слота.</p>
+ <p id="rosterStatus" role="status"></p><button class="mini" id="rosterRetry" type="button" hidden>↻ Повторить</button>
+ <div id="characterList"></div><p id="rosterEmpty" hidden>Пока здесь никого нет. Создай первого героя для общего города.</p>
+ <button id="switchDevice" type="button" class="action secondary" hidden>Войти этим героем здесь</button>
+ <button id="newHero" type="button" class="action">+ Создать героя</button>
+ <div class="roster-tools"><button class="mini" type="button" id="showRecovery" hidden>Код восстановления</button><button class="mini" type="button" id="showRestore">Есть код?</button><small id="profileCount"></small></div>
+ <div id="recovery" class="profile-extra" hidden><p>Этот код даёт доступ ко всем твоим героям. Сохрани его у себя, чтобы продолжить на другом устройстве. Не делись им.</p><label>Твой код<input id="recoveryCode" type="text" readonly spellcheck="false" autocomplete="off"></label><button class="mini" id="copyRecovery" type="button">Скопировать код</button></div>
+ <div id="restore" class="profile-extra" hidden><label>Код с другого устройства<input id="restoreCode" type="text" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="128"></label><button class="mini" id="restoreApply" type="button">Восстановить профиль</button></div>
+</section></div>
 <div id="creator" class="front" hidden>
  <section class="creator-card" aria-labelledby="creatorTitle">
   <div class="creator-head"><div><div class="kicker">УКРОТИТЕЛИ КОШМАРОВ</div><h2 id="creatorTitle">Создай героя</h2></div><button id="creatorBack" type="button" class="mini">← Меню</button></div>
-  <div class="creator-tabs" aria-label="Настройки героя"><button id="looksTab" class="mini" type="button" aria-pressed="true">Внешность</button><button id="magicTab" class="mini" type="button" aria-pressed="false">Заклинания · 4 слота</button></div><div class="creator-content" id="looksPane">
+  <div id="heroProfileFields" class="hero-profile-fields" hidden><label>Псевдоним<input id="heroName" type="text" maxlength="24" autocomplete="off" placeholder="Имя героя"></label><label>Школа магии<select id="creatorSchool"><option value="light">☀ Свет</option><option value="dark">☾ Тьма</option></select></label></div>
+  <div class="creator-tabs" id="creatorTabs" aria-label="Настройки героя"><button id="looksTab" class="mini" type="button" aria-pressed="true">Внешность</button><button id="magicTab" class="mini" type="button" aria-pressed="false">Заклинания · 4 слота</button></div><div class="creator-content" id="looksPane">
    <div class="avatar-stage"><svg id="avatarPreview" viewBox="0 0 240 250" role="img" aria-label="Собранный персонаж"></svg><button id="roll" type="button" class="mini">⟳ Случайный образ</button></div>
    <div class="custom-options" id="customOptions"></div>
   </div>
   <div id="magicPane" class="magic-details" hidden><label>Выбери мага<select id="mage"><option value="light">☀ Светлый маг</option><option value="dark">☾ Тёмный маг</option></select></label><div class="deck-note">На полигоне можно выбрать любые 4 доступных магу заклинания. В обычной игре начнёшь с одного и откроешь остальные за опыт.</div><div class="presets"><button class="mini" id="preset-balance">Баланс</button><button class="mini" id="preset-control">Контроль</button><button class="mini" id="preset-combo">Лёд + огонь</button><button class="mini" id="preset-mobile">Подвижность</button></div><div class="spell-grid" id="loadout"></div></div>
-<div class="creator-actions"><button class="action" id="launch">Играть одному <span>→</span></button><button class="action secondary" id="launchQuick">Полигон · 45 сек</button></div>
-<button class="action" id="launchOnline">Войти в общий город</button><p class="note">В одиночной и сетевой игре навыки открываются за опыт. На полигоне можно сразу собрать любые четыре заклинания своего мага.</p><p id="onlineStatus" role="status"></p>
-<label class="quick-select" for="quickDream">Кошмар для полигона</label>
+<div class="creator-actions" id="soloActions"><button class="action" id="launch">Играть одному <span>→</span></button><button class="action secondary" id="launchQuick">Полигон · 45 сек</button></div>
+<button class="action" id="launchOnline">Твои герои · онлайн</button><button class="action" id="saveHero" type="button" hidden>Сохранить героя</button><p class="note" id="creatorPractice">В одиночной и сетевой игре навыки открываются за опыт. На полигоне можно сразу собрать любые четыре заклинания своего мага.</p><p id="onlineStatus" role="status"></p>
+<label class="quick-select" id="quickLabel" for="quickDream">Кошмар для полигона</label>
 <select id="quickDream" aria-label="Кошмар для полигона">
 <option value="0">1 · Паучий двор</option><option value="1">2 · Лунные крыши</option><option value="2">3 · Змеиный сад</option><option value="3">4 · Город костяных фонарей</option><option value="4">5 · Зеркальный квартал</option>
 </select>
@@ -321,7 +350,7 @@ cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone)}
 function begin(seconds){walls=[];fields.clear();allyTarget=null;dreamWins.clear();quickDreamIndex=0;clearBoss();activeDream=null;stepPhase=0;moved=false;twilight=0;total=seconds;t=0;clock=seconds;last=0;cast='';aim=null;finger=null;target=null;kills=0;wave=1;spawnAt=3;pending=null;tip='';tipUntil=0;shield=0;inv=0;nearMed=18;cd={};mobs=[];marks=[];drops=[];fx=[];orbs=[];player.x=180;player.y=245;player.hp=100;mage=$('mage').value==='dark'?'dark':'light';slots=progression?[...learnedSlots]:[...sets[mage]];bindSlots();mode='play';resetInput();$('modal').hidden=true;$('pause').disabled=false;hint('Найди дом Лёвы под знаком ☾. Встань в большой круг на улице.',4)}
 function pause(){if(mode!=='play'||treeOpen)return;mode='paused';resetInput();finger=null;aim=null;panel()}
 function finish(win){if(win&&total===300&&activeDream)dreamWins.add(activeDream.id);clearBoss();if(activeDream){player.x=activeDream.origin.x;player.y=activeDream.origin.y;twilight=0}if(win)twilight=0;mode=win?'win':'lose';resetInput();finger=null;cast='';aim=null;if(win){mobs=[];marks=[];fx=[];orbs=[]}panel()}
-function panel(){if(mode==='menu'){displayFront('home');return}const paused=mode==='paused',menu=mode==='menu',win=mode==='win';$('pause').disabled=mode!=='play';$('modal').hidden=false;$('title').innerHTML=menu?'Пять минут<br>до рассвета':paused?'Пауза':win?'Сон спасён!':'Ты проснулся';$('intro').textContent=menu?'Найди дом Лёвы у перекрёстка. Встань в светящийся круг на улице и войди в сон.':paused?(net?'В общем городе и кошмаре время не останавливается.':'Время остановлено.'):win?dreamInfo().boss+' побеждён! '+(total===300?(nextDream()?'Открыт кошмар «'+nextDream().trial+'».':'Все пять кошмаров рассеялись.'):'Испытание пройдено.'):'Продержался: '+fmt(t)+'. Отогнано: '+kills+'.';$('how').hidden=!menu;$('desktop').hidden=!menu;$('start').textContent=paused?'Продолжить':activeDream?'Вернуться к дому':progression?'Вернуться в город':'В конструктор';$('quick').textContent=paused?(net?'Отключиться от сети':'В главное меню'):activeDream?'В конструктор':'Быстрый тест · 45 секунд'}
+function panel(){if(mode==='menu'){displayFront('home');return}const paused=mode==='paused',menu=mode==='menu',win=mode==='win';$('pause').disabled=mode!=='play';$('modal').hidden=false;$('title').innerHTML=menu?'Пять минут<br>до рассвета':paused?'Пауза':win?'Сон спасён!':'Ты проснулся';$('intro').textContent=menu?'Найди дом Лёвы у перекрёстка. Встань в светящийся круг на улице и войди в сон.':paused?(net?'В общем городе и кошмаре время не останавливается.':'Время остановлено.'):win?dreamInfo().boss+' побеждён! '+(total===300?(nextDream()?'Открыт кошмар «'+nextDream().trial+'».':'Все пять кошмаров рассеялись.'):'Испытание пройдено.'):'Продержался: '+fmt(t)+'. Отогнано: '+kills+'.';$('how').hidden=!menu;$('desktop').hidden=!menu;$('start').textContent=paused?'Продолжить':activeDream?'Вернуться к дому':progression?'Вернуться в город':'В конструктор';$('quick').textContent=paused?(net?.savedHero?'Сменить героя':net?'Отключиться от сети':'В главное меню'):activeDream?'В конструктор':'Быстрый тест · 45 секунд'}
 $('start').onclick=()=>{if(mode==='paused'){mode='play';last=0;$('modal').hidden=true;$('pause').disabled=false}else if(activeDream)leaveNightmare(mode==='win');else if(progression)returnCareer();else openCreator()};$('quick').onclick=()=>{if(mode==='paused'){if(net){stopOnline();return;}mode='menu';panel()}else if(activeDream){activeDream=null;openCreator()}else launchCreator(45)};$('pause').onclick=pause;
 $('veil').onclick=()=>{if(mode==='play'){if(twilight)leaveNightmare();else startNightmare()}};
 function fmt(s){s=Math.ceil(s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
@@ -1060,11 +1089,16 @@ function maker(){
  updateCreator(true);
 }
 function displayFront(view){
- $('home').hidden=view!=='home';$('creator').hidden=view!=='creator';$('modal').hidden=true;$('pause').disabled=true;
+ $('home').hidden=view!=='home';$('roster').hidden=view!=='roster';$('creator').hidden=view!=='creator';$('modal').hidden=true;$('pause').disabled=true;
 }
-function openCreator(){mode='creator';displayFront('creator');selectCreatorView('looks');}
+function openCreator(forProfile=false){
+ makingHero=forProfile===true;mode='creator';displayFront('creator');selectCreatorView('looks');
+ for(const k of ['creatorTabs','soloActions','launchOnline','creatorPractice','quickDream','quickLabel'])$(k).hidden=makingHero;
+ $('heroProfileFields').hidden=!makingHero;$('saveHero').hidden=!makingHero;
+ $('creatorBack').textContent=makingHero?'← Герои':'← Меню';onlineLabels('');
+}
 function launchCreator(seconds){if(seconds===300)resetProgress(mageSide());else{progression=false;essence=[]}activeLook={...creation};displayFront('play');begin(seconds)}
-$('homePlay').onclick=openCreator;$('homeCreate').onclick=openCreator;$('creatorBack').onclick=()=>{mode='menu';panel()};
+$('homePlay').onclick=openCreator;$('homeCreate').onclick=openCreator;$('creatorBack').onclick=()=>{if(profileBusy)return;if(makingHero){openRoster();return}mode='menu';panel()};
 $('roll').onclick=()=>updateCreator(true);$('launch').onclick=()=>launchCreator(300);$('launchQuick').onclick=()=>{const j=Number($('quickDream').value)||0;launchCreator(45);quickDreamIndex=clamp(j,0,dreamSites.length-1);const d=dreamSites[quickDreamIndex];player.x=d.x;player.y=d.y;hint(d.trial+' · нажми «Войти в сон»',4);};
 
 function drawHeroRig(x,y,face,parts=liveSprites,phase=stepPhase,pace=moved?1:0){
@@ -1219,31 +1253,133 @@ async function apiPost(api,path,body,keepalive=false){
   const payload=JSON.stringify(body), request=type=>fetch(api+'/api/'+path,{method:'POST',headers:{'Content-Type':type},body:payload,signal:abort.signal,keepalive});
   let resp=await request(path==='step'?'text/plain;charset=UTF-8':'application/json');
   if(resp.status===415&&path==='step')resp=await request('application/json');
-  if(!resp.ok)throw Object.assign(new Error('HTTP '+resp.status),{status:resp.status});
+  if(!resp.ok){const body=await resp.json().catch(()=>null);throw Object.assign(new Error('HTTP '+resp.status),{status:resp.status,code:body?.error});}
   return await resp.json();
  }finally{clearTimeout(id)}
 }
 function onlineLabels(message){
  $('onlineStatus').textContent=message;
 }
-async function onlineJoin(){
- if(joining||net)return;
- joining=true;$('launchOnline').disabled=true;onlineLabels('Подключаемся к городу…');
- const api=apiRoot(), side=mageSide(), look=characterLook(creation);
+
+const PROFILE_LIMIT=6;
+let savedProfile=null, profileSerial=0, makingHero=false, profileBusy=false, changingHero=null, profileKeyNotice=false;
+function profileStorage(){return 'nightmare-profile:v1:'+apiRoot()}
+function savedProfileKey(){try{return localStorage.getItem(profileStorage())||''}catch(_){return ''}}
+function refreshProfileState(p){
+ savedProfile=p;
+ try{localStorage.setItem(profileStorage(),p.profileKey);profileKeyNotice=localStorage.getItem(profileStorage())!==p.profileKey}catch(_){profileKeyNotice=true}
+ if(!$('recovery').hidden)$('recoveryCode').value=savedProfile.profileKey;
+}
+function profileStatus(msg){$('rosterStatus').textContent=msg}
+function profileError(e){
+ const messages={name_taken:'Уже есть герой с таким именем.',name:'Нужен псевдоним: 1–24 буквы или цифры. Можно пробел и дефис.',character_limit:'Уже создано шесть героев.',profile:'Код профиля не найден. Проверь, что он скопирован целиком.',character:'Герой больше не найден.',character_active:'Этот герой уже в игре. Можно продолжить здесь.',full:'Город заполнен. Попробуй чуть позже.'};
+ return messages[e.code]||(e.status===503?'Сохранения временно недоступны. Попробуй позже.':'Не удалось связаться с сервером. Попробуй ещё раз.');
+}
+function renderRoster(){
+ const list=$('characterList');list.replaceChildren();
+ const chars=savedProfile?.characters||[];
+ $('rosterEmpty').hidden=!!chars.length||!savedProfile;
+ $('newHero').disabled=!savedProfile||chars.length>=PROFILE_LIMIT||profileBusy||joining;
+ $('newHero').textContent=chars.length>=PROFILE_LIMIT?'Все 6 мест заняты':'+ Создать героя';
+ $('profileCount').textContent=savedProfile?chars.length+' из '+PROFILE_LIMIT:'';
+ $('showRecovery').hidden=!savedProfile;
+ $('switchDevice').hidden=!changingHero||joining;
+ for(const hero of chars){
+  const tile=document.createElement('button');tile.type='button';tile.className='character-tile';tile.dataset.characterId=hero.id;tile.disabled=joining||profileBusy;
+  const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','52 5 136 233');icon.setAttribute('aria-hidden','true');
+  icon.innerHTML=avatarLayers(characterLook(hero.look)).map(x=>x[0]).join('');
+  const info=document.createElement('div'), title=document.createElement('strong'), school=document.createElement('small'), extra=document.createElement('small');
+  title.textContent=hero.name;
+  school.textContent=(hero.school==='dark'?'☾ Тёмный маг':'☀ Светлый маг')+' · Ур. '+hero.level;
+  extra.textContent='Опыт '+hero.xp+'/'+(4+(hero.level-1)*3)+' · Очки '+hero.skillPoints;
+  info.append(title,school,extra);
+  const go=document.createElement('span');go.textContent='→';go.className='character-go';go.setAttribute('aria-hidden','true');
+  tile.append(icon,info,go);tile.onclick=()=>onlineJoin(hero);list.append(tile);
+ }
+}
+async function openRoster(msg=''){
+ const attempt=++profileSerial;
+ if(net)return;
+ makingHero=false;changingHero=null;mode='roster';displayFront('roster');$('roster').scrollTop=0;profileBusy=true;
+ $('recovery').hidden=true;$('restore').hidden=true;$('recoveryCode').value='';$('restoreCode').value='';
+ $('rosterRetry').hidden=true;profileStatus(msg||'Загружаем героев…');renderRoster();
+ const key=savedProfile?.profileKey||savedProfileKey();
  try{
-  const s=await apiPost(api,'join',{school:side,look,progression:true,slots:sets[side].filter(k=>!catalog[k].mode)});
-  if(mode!=='creator'){
+  const p=await apiPost(apiRoot(),'profile',key?{profileKey:key}:{});
+  if(attempt!==profileSerial||mode!=='roster')return;
+  refreshProfileState(p);profileStatus(msg||(profileKeyNotice?'Браузер не запоминает профиль. Сохрани код восстановления.':''));
+ }catch(e){if(attempt===profileSerial&&mode==='roster'){profileStatus(profileError(e));$('rosterRetry').hidden=false;}}
+ finally{if(attempt===profileSerial&&mode==='roster'){profileBusy=false;renderRoster()}}
+}
+function resetRosterPane(){
+ ++profileSerial;profileBusy=false;changingHero=null;mode='menu';panel();
+}
+function openHeroCreator(){
+ if(profileBusy||joining||!savedProfile||savedProfile.characters.length>=PROFILE_LIMIT)return;
+ openCreator(true);$('heroName').value='';$('creatorSchool').value='light';$('mage').value='light';loadout();updateCreator(true);onlineLabels('');
+}
+async function saveHero(){
+ if(!makingHero||profileBusy||!savedProfile)return;
+ const name=$('heroName').value.trim();
+ if(!name||name.length>24){onlineLabels('Придумай псевдоним от 1 до 24 символов.');return}
+ profileBusy=true;$('saveHero').disabled=true;onlineLabels('Сохраняем героя…');
+ try{
+  await apiPost(apiRoot(),'character',{profileKey:savedProfile.profileKey,name,school:$('creatorSchool').value,look:characterLook(creation)});
+  if(mode==='creator'&&makingHero)await openRoster('Герой сохранён. Нажми на его карточку, чтобы войти.');
+ }catch(e){if(mode==='creator'&&makingHero)onlineLabels(profileError(e))}
+ finally{profileBusy=false;$('saveHero').disabled=false;renderRoster()}
+}
+async function restoreProfile(){
+ if(profileBusy||joining)return;
+ const code=$('restoreCode').value.trim();
+ if(!/^[A-Za-z0-9_-]{24,128}$/.test(code)){profileStatus('Вставь полный код восстановления.');return}
+ const attempt=++profileSerial;profileBusy=true;$('restoreApply').disabled=true;profileStatus('Проверяем код…');renderRoster();
+ try{
+  const p=await apiPost(apiRoot(),'profile',{profileKey:code});
+  if(mode!=='roster'||attempt!==profileSerial)return;
+  refreshProfileState(p);$('restore').hidden=true;$('restoreCode').value='';$('rosterRetry').hidden=true;profileStatus('Профиль восстановлен.');
+ }catch(e){if(mode==='roster'&&attempt===profileSerial)profileStatus(profileError(e));}
+ finally{$('restoreApply').disabled=false;if(attempt===profileSerial){profileBusy=false;renderRoster()}}
+}
+function setupProfile(){
+ $('homeOnline').onclick=()=>openRoster();$('launchOnline').onclick=()=>openRoster();$('rosterBack').onclick=resetRosterPane;
+ $('newHero').onclick=openHeroCreator;$('saveHero').onclick=saveHero;
+ $('heroName').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();saveHero();}};
+ $('rosterRetry').onclick=()=>openRoster();
+ $('switchDevice').onclick=()=>{if(changingHero)onlineJoin(changingHero,true)};
+ $('showRecovery').onclick=()=>{
+  if(!savedProfile)return;
+  const p=$('recovery');p.hidden=!p.hidden;$('recoveryCode').value=p.hidden?'':savedProfile.profileKey;
+ };
+ $('copyRecovery').onclick=async()=>{
+  const p=$('recoveryCode');
+  try{await navigator.clipboard.writeText(p.value);profileStatus('Код скопирован. Храни его у себя.')}
+  catch(_){p.focus();p.select();profileStatus('Код выделен. Скопируй его и храни у себя.')}
+ };
+ $('showRestore').onclick=()=>{$('restore').hidden=!$('restore').hidden;if(!$('restore').hidden)$('restoreCode').focus();};
+ $('restoreApply').onclick=restoreProfile;
+}
+async function onlineJoin(hero=null,resume=false){
+ if(joining||net||hero&&(!savedProfile||mode!=='roster'))return;
+ joining=true;changingHero=null;renderRoster();
+ const expected=hero?'roster':'creator', report=hero?profileStatus:onlineLabels;
+ report('Подключаемся к городу…');
+ const api=apiRoot(), side=hero?.school||mageSide(), look=characterLook(hero?.look||creation);
+ try{
+  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume}:{school:side,look,progression:true,slots:sets[side].filter(k=>!catalog[k].mode)};
+  const s=await apiPost(api,'join',body);
+  if(mode!==expected){
    await apiPost(api,'step',{token:s.token,seq:1,mx:0,my:0,action:'disconnect'},true).catch(()=>{});
    return;
   }
   if(s.ranks)resetProgress(side);else progression=false;essence=[];activeLook=look;displayFront('play');begin(300);mage=side;
-  net={api,token:s.token,seq:0,s:null,peers:new Map(),q:null,busy:false,alive:true,timer:0,seen:performance.now(),fxId:0,room:null,avatar:decodedRig(look),actors:new Map(),inputs:[],offsets:[],correctX:0,correctY:0,failures:0,reopen:0,cameraX:player.x,cameraY:player.y};
+  net={api,token:s.token,savedHero:hero,seq:0,s:null,peers:new Map(),q:null,busy:false,alive:true,timer:0,seen:performance.now(),fxId:0,room:null,avatar:decodedRig(look),actors:new Map(),inputs:[],offsets:[],correctX:0,correctY:0,failures:0,reopen:0,cameraX:player.x,cameraY:player.y};
   slots=[...s.slots];while(slots.length<4)slots.push(null);bindSlots();
   applySnapshot(s);hint('Общий город · встань в круг и войди в сон.',4);
   quality=1.55;slowFrames=0;frameMs=16.7;
   if(!openLive(net))schedulePoll(net,95);
- }catch(e){onlineLabels(e.status===503?'Город заполнен. Можно сыграть одному.':'Сеть недоступна. Одиночная игра работает.');}
- finally{joining=false;$('launchOnline').disabled=false;}
+ }catch(e){if(hero&&(e.code==='character_active'||e.status===409)){changingHero=hero;report('Этот герой уже в игре. Нажми «Войти этим героем здесь», чтобы переключиться.');}else report(profileError(e));}
+ finally{joining=false;renderRoster();}
 }
 function networkInput(){
  if(mode!=='play'||treeOpen||document.hidden||!$('screenHelp').hidden)return [0,0];
@@ -1327,13 +1463,15 @@ async function poll(){
   if(net===n&&performance.now()-n.seen>1200)hint('Восстанавливаем связь с городом…',2);
  }finally{n.busy=false;if(['upgrade','loadout'].includes(act?.action)&&n.training){n.training=false;if(treeOpen)renderTree()}schedulePoll(n,n.failures?Math.min(450,100*n.failures):Math.max(0,95-(performance.now()-sent)))}
 }
-function stopOnline(send=true,msg=''){
+async function stopOnline(send=true,msg=''){
  const n=net;
  if(n){
   n.alive=false;disposeLive(n);net=null;$('netDebug').hidden=true;
-  if(send)apiPost(n.api,'step',{token:n.token,seq:n.seq+2,mx:0,my:0,action:'disconnect'},true).catch(()=>{});
+  if(send)await apiPost(n.api,'step',{token:n.token,seq:n.seq+2,mx:0,my:0,action:'disconnect'},true).catch(()=>{});
  }
- resetDreamCombat();activeDream=null;twilight=0;openCreator();if(msg)onlineLabels(msg)
+ resetDreamCombat();activeDream=null;twilight=0;
+ if(n?.savedHero||savedProfile){await openRoster(msg);return;}
+ openCreator();if(msg)onlineLabels(msg)
 }
 function networkAction(action,args={}){
  if(!net)return false;
@@ -1381,6 +1519,7 @@ function applySnapshot(s,received=performance.now(),rtt=0){
  const here=new Set(s.players.map(p=>p.id));
  for(const id of n.peers.keys())if(!here.has(id))n.peers.delete(id);
  for(const p of s.players)trackRemote(n,p,sec,received/1000);
+ if(s.message==='save_failed')hint('Не удалось сохранить изменение. Попробуй ещё раз.',3);
  if(s.message==='trainingDenied')hint('Этот навык пока недоступен',1.4);
   if(s.message==='outside')hint('Зайди чуть глубже в круг',1.4);
 }
@@ -1550,11 +1689,11 @@ function paintPeer(p){
  ctx.strokeText(label,x,y-55);ctx.fillText(label,x,y-55);ctx.restore();
 }
 addEventListener('pagehide',()=>{
- const n=net;if(n&&!n.room)apiPost(n.api,'step',{token:n.token,seq:n.seq+2,mx:0,my:0,action:'disconnect'},true).catch(()=>{});
- if(n&&!n.room){n.alive=false;disposeLive(n);net=null;}
+ const n=net;if(n&&(!n.room||n.savedHero))apiPost(n.api,'step',{token:n.token,seq:n.seq+2,mx:0,my:0,action:'disconnect'},true).catch(()=>{});
+ if(n&&(!n.room||n.savedHero)){n.alive=false;disposeLive(n);net=null;}
 });
 addEventListener('pageshow',e=>{if(e.persisted&&!net&&mode==='play'&&$('onlineTag').hidden===false)stopOnline(false,'Подключись заново.');});
-$('launchOnline').onclick=onlineJoin;
+setupProfile();
 
 loadout();maker();bindSlots();panel();screenState();requestAnimationFrame(frame);
 </script></html>

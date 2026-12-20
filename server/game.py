@@ -12,11 +12,13 @@ import random
 import secrets
 import select
 import socket
+import sqlite3
 import struct
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 import threading
 import time
+import unicodedata
 
 WORLD = json.loads(Path(__file__).with_name('world.json').read_text(encoding='utf-8'))
 BOUNDS = WORLD['bounds']
@@ -30,6 +32,8 @@ DURATION = 300
 LEASE = 30
 STALE_INPUT = .55
 MAX_USERS = 40
+MAX_CHARACTERS = 6
+MAX_PROFILES = 100_000
 WS_SNAPSHOT_INTERVAL = .05
 WS_AUTH_DEADLINE = 2.5
 WS_BODY_LIMIT = 4096
@@ -140,11 +144,110 @@ def route_waypoint(m,p,walls):
             return cx,cy
     return px,py
 
+def display_name(raw):
+    if not isinstance(raw,str) or len(raw)>96:
+        return None
+    name=unicodedata.normalize('NFKC',raw).strip(' ')
+    if not 1<=len(name)<=24:
+        return None
+    tags=[unicodedata.category(c)[0] for c in name]
+    if not any(c in ('L','N') for c in tags):
+        return None
+    if any(c not in (" ","-","'","’") and tag not in ('L','M','N') for c,tag in zip(name,tags)):
+        return None
+    return name
+
+class Profiles:
+    """One SQLite writer on the game lock. API keys themselves never touch disk."""
+    def __init__(self,path):
+        self.conn=sqlite3.connect(path,timeout=.75,check_same_thread=False)
+        self.conn.row_factory=sqlite3.Row
+        self.conn.execute('PRAGMA foreign_keys=ON')
+        self.conn.execute('PRAGMA journal_mode=WAL')
+        self.conn.execute('PRAGMA synchronous=FULL')
+        self.conn.executescript("""
+            CREATE TABLE IF NOT EXISTS profiles (
+                key_hash TEXT PRIMARY KEY
+            );
+            CREATE TABLE IF NOT EXISTS characters (
+                id TEXT PRIMARY KEY,
+                owner_hash TEXT NOT NULL REFERENCES profiles(key_hash) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                name_key TEXT NOT NULL,
+                school TEXT NOT NULL CHECK (school IN ('light','dark')),
+                look TEXT NOT NULL,
+                xp INTEGER NOT NULL DEFAULT 0,
+                level INTEGER NOT NULL DEFAULT 1,
+                skill_points INTEGER NOT NULL DEFAULT 0,
+                ranks TEXT NOT NULL,
+                slots TEXT NOT NULL,
+                UNIQUE(owner_hash,name_key)
+            );
+        """)
+        self.conn.commit()
+
+    @staticmethod
+    def key_hash(key):
+        if not isinstance(key,str) or len(key)!=43 or not key.isascii():
+            return None
+        return hashlib.sha256(key.encode('ascii')).hexdigest()
+
+    def owner(self,key):
+        digest=self.key_hash(key)
+        if digest and self.conn.execute('SELECT 1 FROM profiles WHERE key_hash=?',(digest,)).fetchone():
+            return digest
+        return None
+
+    def new_key(self):
+        if self.conn.execute('SELECT count(*) FROM profiles').fetchone()[0]>=MAX_PROFILES:
+            return None
+        key=secrets.token_urlsafe(32)
+        with self.conn:
+            self.conn.execute('INSERT INTO profiles VALUES (?)',(self.key_hash(key),))
+        return key
+
+    @staticmethod
+    def view(row):
+        return dict(id=row['id'],name=row['name'],school=row['school'],look=json.loads(row['look']),
+                    xp=row['xp'],level=row['level'],skillPoints=row['skill_points'],
+                    ranks=json.loads(row['ranks']),slots=json.loads(row['slots']))
+
+    def list(self,owner):
+        return [self.view(c) for c in self.conn.execute('SELECT * FROM characters WHERE owner_hash=? ORDER BY rowid',(owner,))]
+
+    def read(self,owner,character_id):
+        if not isinstance(character_id,str) or len(character_id)!=16:
+            return None
+        c=self.conn.execute('SELECT * FROM characters WHERE owner_hash=? AND id=?',(owner,character_id)).fetchone()
+        return self.view(c) if c else None
+
+    def create(self,owner,name,school,look):
+        if self.conn.execute('SELECT count(*) FROM characters WHERE owner_hash=?',(owner,)).fetchone()[0]>=MAX_CHARACTERS:
+            return 409,{'error':'character_limit'}
+        name_key=unicodedata.normalize('NFKC',name.casefold())
+        if self.conn.execute('SELECT 1 FROM characters WHERE owner_hash=? AND name_key=?',(owner,name_key)).fetchone():
+            return 409,{'error':'name_taken'}
+        cid=secrets.token_urlsafe(12)
+        initial='shadow' if school=='dark' else 'ray'
+        ranks={initial:{'power':1,'haste':0}}
+        with self.conn:
+            self.conn.execute('INSERT INTO characters(id,owner_hash,name,name_key,school,look,ranks,slots) VALUES (?,?,?,?,?,?,?,?)',
+                (cid,owner,name,name_key,school,json.dumps(look),json.dumps(ranks),json.dumps([initial])))
+        return 201,{'character':self.read(owner,cid)}
+
+    def progress(self,p,xp,level,points,ranks,deck):
+        with self.conn:
+            cursor=self.conn.execute('UPDATE characters SET xp=?,level=?,skill_points=?,ranks=?,slots=? WHERE id=? AND owner_hash=?',
+                (xp,level,points,json.dumps(ranks),json.dumps(deck),p['character_id'],p['owner_hash']))
+            if cursor.rowcount!=1:
+                raise sqlite3.OperationalError('character does not exist')
+
 class Game:
-    def __init__(self, clock=time.monotonic, rng=None):
+    def __init__(self, clock=time.monotonic, rng=None, db_path=None):
         self.now=clock
         self.rng=rng or random.Random()
         self.players={}
+        self.profiles=Profiles(db_path) if db_path else None
         self.rooms={}
         self.started_at=self.last=clock()
         self.sequence=0
@@ -184,7 +287,54 @@ class Game:
         for r in list(self.rooms.values()):
             self.combat(r,now,dt)
 
+    def profile(self,data):
+        if not self.profiles:
+            return 503,{'error':'profiles_unavailable'}
+        if 'profileKey' in data:
+            key=data['profileKey']
+        else:
+            key=self.profiles.new_key()
+            if not key:
+                return 503,{'error':'profiles_full'}
+        owner=self.profiles.owner(key)
+        if not owner:
+            return 401,{'error':'profile'}
+        return 200,dict(profileKey=key,characters=self.profiles.list(owner))
+
+    def create_character(self,data):
+        if not self.profiles:
+            return 503,{'error':'profiles_unavailable'}
+        owner=self.profiles.owner(data.get('profileKey'))
+        if not owner:
+            return 401,{'error':'profile'}
+        name=display_name(data.get('name'))
+        school=data.get('school')
+        if not name:
+            return 400,{'error':'name'}
+        if school not in ('light','dark'):
+            return 400,{'error':'school'}
+        look=sanitize_look(data.get('look'))
+        return self.profiles.create(owner,name,school,look if look is not None else dict.fromkeys(LOOK_OPTIONS,0))
+
     def join(self,data):
+        character=None
+        owner=None
+        if 'profileKey' in data or 'characterId' in data:
+            if not self.profiles:
+                return 503,{'error':'profiles_unavailable'}
+            owner=self.profiles.owner(data.get('profileKey'))
+            if not owner:
+                return 401,{'error':'profile'}
+            character=self.profiles.read(owner,data.get('characterId'))
+            if not character:
+                return 404,{'error':'character'}
+            prior=next(((token,q) for token,q in self.players.items() if q.get('character_id')==character['id']),None)
+            if prior:
+                if data.get('resume') is not True:
+                    return 409,{'error':'character_active'}
+                # Owner-authorized takeover releases only this guest; a
+                # current group continues without an artificial group exit.
+                self.disconnect(*prior)
         if len(self.players)>=MAX_USERS:
             return 503, {'error':'full'}
         now=self.now()
@@ -206,6 +356,10 @@ class Game:
             deck=['shadow','mist','veil','ice'] if shade else ['ray','wave','shield','ice']
         p=dict(id=self.next_id(),x=SPAWN[0],y=SPAWN[1],hp=100,face=1,color=self.rng.randrange(6),mx=0,my=0,seen=now,input_at=now,seq=0,room=None,origin=SPAWN,deck=deck,cd={},inv=0,shield=0,message=None,kills=0,side='dark' if shade else 'light',progression=progression,xp=0,level=1,points=0,ranks={starter:{'power':1,'haste':0}} if progression else {})
         p.update(vx=0,vy=0,look=sanitize_look(data.get('look')))
+        if character is not None:
+            p.update(character_id=character['id'],owner_hash=owner,character_name=character['name'],
+                     side=character['school'],look=character['look'],progression=True,xp=character['xp'],
+                     level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'])
         self.players[token]=p
         self.cond.notify_all()
         return 200, dict(self.state(p), token=token)
@@ -230,6 +384,17 @@ class Game:
                 return True
         return k in WORLD['shared'] or k in WORLD['schools'][p['side']]
 
+    def save_progress(self,p,**changes):
+        if p.get('character_id'):
+            snapshot={k:changes.get(k,p[k]) for k in ('xp','level','points','ranks','deck')}
+            try:
+                self.profiles.progress(p,**snapshot)
+            except sqlite3.Error:
+                p['message']='save_failed'
+                return False
+        p.update(changes)
+        return True
+
     def train(self,p,data):
         k=data.get('spell')
         stat=data.get('upgrade')
@@ -238,12 +403,11 @@ class Game:
         ranks=p['ranks']
         if any(ranks.get(req,{}).get('power',0)<1 for req in BOOK.get(k,{}).get('requires',[])):
             return
-        r=ranks.get(k,{'power':0,'haste':0})
+        r=ranks.get(k,{'power':0,'haste':0}).copy()
         if sum(r.values())>=5 or (stat=='haste' and r['power']==0):
             return
         r[stat]+=1
-        p['points']-=1
-        ranks[k]=r
+        self.save_progress(p,points=p['points']-1,ranks={**ranks,k:r})
 
     def loadout(self,p,slots):
         if not p['progression'] or not isinstance(slots,list):
@@ -256,17 +420,20 @@ class Game:
                 new.append(k)
             else:
                 return
-        if any(new):
-            p['deck']=new
+        if any(new) and new!=p['deck']:
+            self.save_progress(p,deck=new)
 
     def award_xp(self,p,amount):
-        p['xp']+=amount
-        needed=4+(p['level']-1)*3
-        while p['xp']>=needed:
-            p['xp']-=needed
-            p['level']+=1
-            p['points']+=1
-            needed=4+(p['level']-1)*3
+        xp=p['xp']+amount
+        level=p['level']
+        points=p['points']
+        needed=4+(level-1)*3
+        while xp>=needed:
+            xp-=needed
+            level+=1
+            points+=1
+            needed=4+(level-1)*3
+        return self.save_progress(p,xp=xp,level=level,points=points)
 
     def step(self,data,*,snapshot=True,min_interval=.065):
         now=self.now()
@@ -333,6 +500,8 @@ class Game:
         players=[player_snapshot(q,'color') for q in self.players.values() if q is not p and q['room']==p['room']]
         snap=dict(me=player_snapshot(p,'kills','xp','level'),players=players,room=None,simTime=round(now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         p['message']=None
+        if p.get('character_id'):
+            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'])
         if r:
             snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=max(0,DURATION-(now-r['start'])),kills=r['kills'],
               mobs=[{k:m[k] for k in ('id','x','y','theme','hp','max','boss','phase')} for m in r['mobs']],
@@ -390,8 +559,7 @@ class Game:
         r['orbs']=[o for o in r['orbs'] if o['end']>now]
         for o in r['orbs'][:]:
             collector=min((p for p in live if p['progression'] and distance(p,o)<20 and line_of_sight(p['x'],p['y'],o['x'],o['y'])),key=lambda p:distance(p,o),default=None)
-            if collector:
-                self.award_xp(collector,1)
+            if collector and self.award_xp(collector,1):
                 r['orbs'].remove(o)
         elapsed=now-r['start']
         wave=min(5,1+int(elapsed/(DURATION/5)))
@@ -874,9 +1042,9 @@ def make_http(host,port,origin,g):
                 out=dict(ok=True,state='awake' if g.players else 'sleeping',players=len(g.players),rooms=len(g.rooms))
             self.respond(200,out)
         def do_OPTIONS(self):
-            self.respond(204 if self.path in ('/api/join','/api/step','/api/health') and self.headers.get('Origin')==origin else 403)
+            self.respond(204 if self.path in ('/api/join','/api/step','/api/health','/api/profile','/api/character') and self.headers.get('Origin')==origin else 403)
         def do_POST(self):
-            if self.path not in ('/api/join','/api/step'):
+            if self.path not in ('/api/join','/api/step','/api/profile','/api/character'):
                 return self.respond(404,{'error':'not_found'})
             if self.headers.get('Origin')!=origin:
                 return self.respond(403,{'error':'origin'})
@@ -893,8 +1061,12 @@ def make_http(host,port,origin,g):
                     raise ValueError()
             except (ValueError,RecursionError,UnicodeError,OSError):
                 return self.respond(400,{'error':'json'})
-            with g.cond:
-                status,result=g.join(body) if self.path=='/api/join' else g.step(body)
+            try:
+                with g.cond:
+                    callback={'/api/join':g.join,'/api/step':g.step,'/api/profile':g.profile,'/api/character':g.create_character}[self.path]
+                    status,result=callback(body)
+            except sqlite3.Error:
+                status,result=503,{'error':'profiles_unavailable'}
             self.respond(status,result)
     return HttpServer((host,port),Handler)
 
@@ -904,6 +1076,6 @@ if __name__=='__main__':
     parser.add_argument('--port',default=5187,type=int)
     parser.add_argument('--origin',default=os.getenv('NIGHTMARES_ORIGIN','https://alexandrp1902.github.io'))
     a=parser.parse_args()
-    g=Game()
+    g=Game(db_path=os.getenv('NIGHTMARES_DB_PATH'))
     threading.Thread(target=g.serve_ticks,daemon=True).start()
     make_http(a.host,a.port,a.origin,g).serve_forever()
