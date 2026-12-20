@@ -186,12 +186,16 @@ main.focus-game #bossBar{top:104px}
 .slot-label{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .battle-slot.slot-available{border-color:#a89ecb}
 .battle-slot.drop-ready{outline:2px solid #ffe2a1;box-shadow:0 0 12px #ffe2a177;background:#5f5083}
+.battle-slot.drag-origin,.spell-tile.drag-origin{opacity:.52}
+.deck-caption .drop-hint{min-width:0;font-size:10px}
+.deck-removing .drop-hint{color:#ffd49d}
+.deck-removing .battle-belt{outline:1px dashed #ebb78c;outline-offset:3px;border-radius:8px}
 .spell-inventory{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
 .spell-tile,.talent-tile{display:grid;justify-items:center;align-content:start;gap:3px;padding:7px 3px 6px;font-size:11px;line-height:1.1;text-align:center}
-.spell-tile{touch-action:pan-y;min-height:74px}.spell-tile .spell-glyph{pointer-events:auto;touch-action:none;cursor:grab}
+.spell-tile{touch-action:none;min-height:74px;cursor:grab}.spell-tile .spell-glyph{pointer-events:auto;touch-action:none;cursor:grab}
 .spell-tile strong,.talent-tile strong{overflow-wrap:anywhere}
 .spell-tile small,.talent-tile small{color:#c6bfdf;font-size:10px}
-.spell-ghost{position:fixed;z-index:9999;transform:translate(-50%,-50%) scale(1.18);box-shadow:0 7px 20px #040514c9;pointer-events:none}
+.spell-ghost{position:fixed;z-index:9999;transform:translate(-50%,calc(-100% - 13px));box-shadow:0 7px 20px #040514c9;pointer-events:none;display:flex;gap:8px;align-items:center;padding:5px 8px;color:#fff4d8;background:#353455f5;border:1px solid #aeb3e6;border-radius:9px;white-space:nowrap;font-size:11px}.spell-ghost.drop-away{border-color:#f6b188;color:#ffdfca}
 .picked-description,.equipped-tip{font-size:12px;color:#e1dafa;margin:6px 0 9px}
 .equipped-tip{display:flex;gap:7px;align-items:center;justify-content:space-between}
 .equipped-tip .mini{min-height:36px;flex:none}
@@ -431,44 +435,88 @@ function slotChange(current,k,i){
 }
 function spellGlyph(k){const el=ui('span','spell-glyph',k?sp[k][0]:'＋');if(k)el.style.setProperty('--tone',spellText[k][2]);return el}
 function spellCooldown(k,career){return Number((career?cooldown(k):sp[k][2]).toFixed(2)).toLocaleString('ru-RU')+' с'}
-function dragSpell(el,k,deck,assign){
- let gesture=null, suppress=0;
+let activeDeckGesture=null;
+function deckScrollContainer(el){
+ for(let p=el.parentElement;p;p=p.parentElement){const overflow=getComputedStyle(p).overflowY;if((overflow==='auto'||overflow==='scroll')&&p.scrollHeight>p.clientHeight+1)return p}
+ return null
+}
+function dragSpell(el,k,deck,assign,remove=null){
+ let gesture=null,suppress=0;
+ const belt=()=>deck.querySelector('.battle-belt'), hint=()=>deck.querySelector('.drop-hint');
+ function update(e){
+  const q=gesture;if(!q)return;
+  if(q.ghost){q.ghost.style.left=e.clientX+'px';q.ghost.style.top=e.clientY+'px'}
+  const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-deck-slot]');
+  const over=hit&&deck.contains(hit)&&!hit.disabled?hit:null;
+  if(over!==q.over){q.over?.classList.remove('drop-ready');over?.classList.add('drop-ready');q.over=over}
+  const r=belt()?.getBoundingClientRect();
+  q.away=!!(remove&&r&&!over&&(e.clientX<r.left-7||e.clientX>r.right+7||e.clientY<r.top-7||e.clientY>r.bottom+7));
+  deck.classList.toggle('deck-removing',q.away);q.ghost?.classList.toggle('drop-away',q.away);
+  const label=hint();if(label)label.textContent=q.away?'Отпусти, чтобы снять':over?(remove&&over!==el&&over.dataset.hasSpell==='true'?'Отпусти, чтобы поменять местами':'Отпусти, чтобы поставить'):'Перетащи в нужный слот';
+ }
+ function ensureGhost(e){
+  const q=gesture;if(!q||q.ghost)return;
+  q.mode='drag';q.ghost=ui('div','spell-ghost');q.ghost.append(spellGlyph(k),ui('span','',sp[k][1]));document.body.append(q.ghost);el.classList.add('drag-origin');update(e);
+ }
+ function cleanup(refresh=true){
+  const q=gesture;if(!q)return;
+  q.over?.classList.remove('drop-ready');q.ghost?.remove();el.classList.remove('drag-origin');deck.classList.remove('deck-removing');
+  if(q.frame)cancelAnimationFrame(q.frame);
+  const label=hint();if(label)label.textContent=label.dataset.defaultText;
+  gesture=null;if(activeDeckGesture===q)activeDeckGesture=null;
+  if(refresh&&q.refresh&&treeOpen)renderTree();
+ }
  el.addEventListener('pointerdown',e=>{
-  if(e.button!==0||gesture)return;
-  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,ghost:null,over:null};
-  el.setPointerCapture(e.pointerId);
+  if(e.button!==0||activeDeckGesture||el.disabled)return;
+  const touch=e.pointerType==='touch'||e.pointerType==='pen';
+  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,lastY:e.clientY,now:performance.now(),ghost:null,over:null,mode:'pending',
+   instant:!touch||!!remove||!!e.target.closest?.('.spell-glyph'),scroll:touch?deckScrollContainer(el):null,deck,cancel:()=>cleanup(false)};
+  activeDeckGesture=gesture;el.setPointerCapture(e.pointerId);
  });
- function cleanup(){gesture?.over?.classList.remove('drop-ready');gesture?.ghost?.remove();gesture=null}
  el.addEventListener('pointermove',e=>{
-  if(gesture?.id!==e.pointerId)return;
-  if(!gesture.ghost&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<8)return;
-  if(!gesture.ghost){gesture.ghost=spellGlyph(k);gesture.ghost.classList.add('spell-ghost');document.body.append(gesture.ghost)}
-  gesture.ghost.style.left=e.clientX+'px';gesture.ghost.style.top=e.clientY+'px';
-  const hovered=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-deck-slot]');
-  const over=hovered&&deck.contains(hovered)&&!hovered.disabled?hovered:null;
-  if(over!==gesture.over){gesture.over?.classList.remove('drop-ready');over?.classList.add('drop-ready');gesture.over=over}
+  const q=gesture;if(q?.id!==e.pointerId)return;
+  const dx=e.clientX-q.x,dy=e.clientY-q.y,dt=performance.now()-q.now,yDelta=q.lastY-e.clientY;q.lastY=e.clientY;
+  if(q.mode==='pending'){
+   if(Math.hypot(dx,dy)<7)return;
+   if(!q.instant&&q.scroll&&dt<175&&Math.abs(dy)>Math.abs(dx)*1.12)q.mode='scroll';
+   else ensureGhost(e);
+  }
+  if(q.mode==='scroll'){q.scroll.scrollTop+=yDelta;if(e.cancelable)e.preventDefault();return}
+  if(q.mode==='drag'){
+   if(e.cancelable)e.preventDefault();q.lastPoint={clientX:e.clientX,clientY:e.clientY};update(q.lastPoint);
+   if(!q.frame&&q.scroll)q.frame=requestAnimationFrame(function follow(){
+    if(q!==gesture||!q.lastPoint)return;
+    const y=q.lastPoint.clientY,r=q.scroll.getBoundingClientRect(),hr=deck.getBoundingClientRect();
+    const overDeck=y>=hr.top&&y<=hr.bottom;
+    const d=!overDeck&&y>r.bottom-34?9:!overDeck&&y<r.top+34?-9:0;
+    if(d){q.scroll.scrollTop+=d;update(q.lastPoint)}
+    q.frame=requestAnimationFrame(follow);
+   });
+  }
  });
  el.addEventListener('pointerup',e=>{
-  if(gesture?.id!==e.pointerId)return;
-  if(!gesture.ghost){cleanup();return}
-  suppress=Date.now()+400;
-  const over=gesture.over;cleanup();if(over)assign(k,Number(over.dataset.deckSlot));
+  const q=gesture;if(q?.id!==e.pointerId)return;
+  if(q.mode==='pending'){cleanup(false);if(q.refresh)queueMicrotask(()=>{if(treeOpen&&!activeDeckGesture)renderTree()});return}
+  suppress=Date.now()+500;
+  if(q.mode==='drag')update(e);
+  const over=q.over, away=q.mode==='drag'&&q.away;cleanup(!over&&!away);
+  if(over)assign(k,Number(over.dataset.deckSlot));else if(away)remove(k);
  });
- for(const type of ['pointercancel','lostpointercapture'])el.addEventListener(type,cleanup);
- return e=>e.detail===0||Date.now()>suppress;
+ for(const type of ['pointercancel','lostpointercapture'])el.addEventListener(type,e=>{if(gesture?.id!==e.pointerId)return;if(gesture.mode!=='pending')suppress=Date.now()+500;cleanup()});
+ return e=>e?.detail===0||Date.now()>suppress;
 }
-function deckUI(host,chosen,selected,choose,assign,locked=false){
+function deckUI(host,chosen,selected,choose,assign,locked=false,remove=null){
  host.replaceChildren();
- const top=ui('div','deck-caption');top.append(ui('strong','','Боевые слоты'),ui('span','',selected?'Куда поставить: '+sp[selected][1]:'Перетащи иконку или нажми навык → слот'));host.append(top);
+ const top=ui('div','deck-caption'),help=ui('span','drop-hint','Зажми и перетащи · в сторону, чтобы снять');help.dataset.defaultText=help.textContent;top.append(ui('strong','','Боевые слоты'),help);host.append(top);
  const grid=ui('div','battle-belt');
  chosen.forEach((k,i)=>{
-  const b=tap('battle-slot','',()=>selected?assign(selected,i):k&&choose(k));
-  b.dataset.deckSlot=String(i);b.classList.toggle('slot-available',!!selected&&!locked);
+  const b=tap('battle-slot','',e=>{if(e?.detail===0&&selected)assign(selected,i);else if(k)choose(k)});
+  b.dataset.deckSlot=String(i);b.dataset.hasSpell=String(!!k);b.classList.toggle('slot-available',!!selected&&!locked);
   b.classList.toggle('slot-chosen',!!k&&k===selected);
   b.setAttribute('aria-label','Слот '+(i+1)+': '+(k?sp[k][1]:'пусто'));b.append(ui('span','slot-number',String(i+1)),spellGlyph(k),ui('span','slot-label',k?sp[k][1]:'Пусто'));
   // Empty slots accept a drop even before a spell has been selected.
   b.disabled=locked;
-  if(k&&!locked){const click=b.onclick,allow=dragSpell(b,k,host,assign);b.onclick=e=>{if(allow(e))click()}}
+  if(k&&!locked){const click=b.onclick,allow=dragSpell(b,k,host,assign,remove);b.onclick=e=>{if(allow(e))click(e)}}
   grid.append(b)
  });
  host.append(grid);
@@ -479,7 +527,7 @@ function spellTile(k,career,selected,choose,assign,deck){
  b.setAttribute('aria-pressed',String(k===selected));b.dataset.spellKey=k;
  b.title=sp[k][1]+' · '+details.text;
  b.append(spellGlyph(k),ui('strong','',sp[k][1]),ui('small','',details.primary+' · '+spellCooldown(k,career)));
- const click=b.onclick, allow=dragSpell(b.children[0],k,deck,assign);b.onclick=e=>{if(allow(e))click()};return b;
+ if(!career||!net?.training){const click=b.onclick,allow=dragSpell(b,k,deck,assign);b.onclick=e=>{if(allow(e))click(e)}}return b;
 }
 function renderSchool(host,input,change){
  host.replaceChildren();
@@ -494,7 +542,8 @@ function loadout(){
  const choose=k=>{practiceChoice=k;loadout()};
  const assign=(k,i)=>{if(!choices.includes(k))return;sets[side]=slotChange(sets[side],k,i);practiceChoice=null;loadout()};
  renderSchool($('practiceSchools'),$('mage'),loadout);
- deckUI(deck,sets[side],practiceChoice,choose,assign);
+ const remove=k=>{const i=sets[side].indexOf(k);if(i<0)return;sets[side]=slotChange(sets[side],null,i);practiceChoice=null;loadout()};
+ deckUI(deck,sets[side],practiceChoice,choose,assign,false,remove);
  lib.replaceChildren();
  const grid=ui('div','spell-inventory');
  for(const k of choices)grid.append(spellTile(k,false,practiceChoice,choose,assign,deck));lib.append(grid);
@@ -2405,25 +2454,27 @@ function purchase(k,field='power'){
 function assignLearned(k,i){
  if(!k||!allocation(k).power||!canStudy(k)||!treeOpen||!skillMenuAllowed())return;
  const next=slotChange(learnedSlots,k,i);
+ if(next.every((v,j)=>v===learnedSlots[j])){renderTree();return}
  if(net){if(net.q||net.training)return;net.training=networkAction('loadout',{slots:next})}
  else{learnedSlots=next;slots=[...next];bindSlots()}
  equippedChoice=null;renderTree()
 }
 function clearLearned(k){
  const i=learnedSlots.indexOf(k);
- if(i<0||learnedSlots.filter(Boolean).length<=1||!treeOpen||!skillMenuAllowed())return;
+ if(i<0||!treeOpen||!skillMenuAllowed())return;
  const next=slotChange(learnedSlots,null,i);
  if(net){if(net.q||net.training)return;net.training=networkAction('loadout',{slots:next})}
  else{learnedSlots=next;slots=[...next];bindSlots()}
  equippedChoice=null;renderTree()
 }
 function renderTree(){
+ if(activeDeckGesture?.deck===$('learnedDeck')){activeDeckGesture.refresh=true;return;}
  $('treeStatus').textContent='Уровень '+level+' · Опыт '+xp+'/'+xpNeed()+' · Очки: '+skillPoints;
  const tabs=$('treeTabs'), deck=$('learnedDeck'), library=$('learnedLibrary');tabs.replaceChildren();
  const known=Object.keys(ranks).filter(k=>canStudy(k)&&allocation(k).power);
  if(!known.includes(equippedChoice))equippedChoice=null;
  const choose=k=>{equippedChoice=k;renderTree()};
- deckUI(deck,learnedSlots,equippedChoice,choose,assignLearned,!!net?.training);
+ deckUI(deck,learnedSlots,equippedChoice,choose,assignLearned,!!net?.training,clearLearned);
  library.replaceChildren();
  library.append(ui('h3','section-label','Изучено · '+known.length));
  const inv=ui('div','spell-inventory');
@@ -2431,7 +2482,7 @@ function renderTree(){
  library.append(inv);
  if(equippedChoice){
   const tip=ui('div','equipped-tip');tip.append(ui('strong','spell-data',spellFacts(equippedChoice,true,!!net).text),ui('span','',spellNote(equippedChoice,!!net)));
-  if(learnedSlots.includes(equippedChoice)&&learnedSlots.filter(Boolean).length>1){const k=equippedChoice,b=tap('mini','Снять',()=>clearLearned(k));b.disabled=!!net?.training;tip.append(b)}
+  if(learnedSlots.includes(equippedChoice)){const k=equippedChoice,b=tap('mini','Снять',()=>clearLearned(k));b.disabled=!!net?.training;tip.append(b)}
   library.append(tip)
  }
  for(const g of ['fire','ice','earth','storm',mage]){
@@ -2469,7 +2520,7 @@ function renderTree(){
  detail.append(actions);area.append(detail)
 }
 function openTree(){if(!skillMenuAllowed())return;closeInventory();stopContacts();$('treePanel').classList.toggle('during-fight',!!twilight);$('treeClose').textContent=twilight?'← К бою':'← В город';if(!trees[branch]||['light','dark'].includes(branch)&&branch!==mage)branch=mage;treeOpen=true;$('treePanel').hidden=false;$('treeScroll').scrollTop=0;renderTree()}
-function closeTree(){treeOpen=false;equippedChoice=null;treeDetail=null;$('treePanel').hidden=true;last=0}
+function closeTree(){if(activeDeckGesture?.deck===$('learnedDeck'))activeDeckGesture.cancel();treeOpen=false;equippedChoice=null;treeDetail=null;$('treePanel').hidden=true;last=0}
 $('skillsToggle').onclick=openTree;$('treeClose').onclick=closeTree;
 function returnCareer(){
  walls=[];fields.clear();allyTarget=null;closeTree();mode='play';twilight=0;clock=total;t=0;cast='';target=null;cd={};mobs=[];marks=[];drops=[];orbs=[];fx=[];essence=[];pending=null;kills=0;player.x=180;player.y=245;player.hp=100;$('modal').hidden=true;$('pause').disabled=false;last=0;

@@ -807,17 +807,20 @@ class Game:
         self.save_progress(p,points=p['points']-1,ranks={**ranks,k:r})
 
     def loadout(self,p,slots):
-        if not p['progression'] or not isinstance(slots,list):
+        if not p['progression'] or not isinstance(slots,list) or not 1<=len(slots)<=4:
             return
         new=[]
-        for k in slots[:4]:
+        for k in slots:
             if k is None:
                 new.append(None)
-            elif isinstance(k,str) and k not in new and p['ranks'].get(k,{}).get('power',0)>0:
+            elif (isinstance(k,str) and k not in new and self.spell_allowed(p,k)
+                    and p['ranks'].get(k,{}).get('power',0)>0):
                 new.append(k)
             else:
                 return
-        if any(new) and new!=p['deck']:
+        # Four explicit empty positions are intentional. Keep older compact
+        # spell lists, but don't silently interpret a partial empty write.
+        if (len(new)==4 or any(new)) and new!=p['deck']:
             self.save_progress(p,deck=new)
 
     def award_xp(self,p,amount):

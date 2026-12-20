@@ -124,7 +124,29 @@ def main(path):
         again=second.api('join',profileKey=a,characterId=one['id'])
         assert again['slots']==[None,'shadow'] and again['ranks']['shadow']['power']==2
         assert again['me']['xp']==1 and again['me']['level']==2
-        assert second.step(again['token'],1,action='disconnect')['ok']
+        token2=again['token']
+        empty=[None]*4
+        sparse=[None,'shadow',None,None]
+        second.fixture('portal',token2)
+        room=second.step(token2,1,action='enter')['room']['id']
+        assert second.step(token2,2,room=room,action='loadout',slots=sparse)['slots']==sparse
+        malformed=([],None,[None,None],{},[None]*5,[None]*4+['shadow'],
+                   [None,None,None,'ray'],[None,None,None,False],
+                   [None,'shadow',None,'shadow'],['not-learned',None,None,None])
+        for seq,bad in enumerate(malformed,3):
+            assert second.step(token2,seq,room=room,action='loadout',slots=bad)['slots']==sparse
+        seq+=1
+        assert second.step(token2,seq,room=room+9,action='loadout',slots=empty)['slots']==sparse
+        cleared=second.step(token2,seq+1,room=room,action='loadout',slots=empty)
+        assert cleared['room']['id']==room and cleared['slots']==empty
+        assert cleared['ranks']['shadow']['power']==2
+        denied_cast=second.step(token2,seq+2,room=room,action='cast',spell='shadow',x=0,y=0)
+        assert 'shadow' not in denied_cast['cooldowns']
+        assert second.step(token2,seq+3,action='disconnect')['ok']
+        rejoined=second.api('join',profileKey=a,characterId=one['id'],slots=['shadow'])
+        assert rejoined['slots']==empty and rejoined['ranks']['shadow']['power']==2
+        assert second.api('profile',profileKey=a)['characters'][0]['slots']==empty
+        assert second.step(rejoined['token'],1,action='disconnect')['ok']
         alternative=second.api('join',profileKey=a,characterId=two['id'])
         assert alternative['me']['school']=='light' and alternative['me']['xp']==0
         assert alternative['slots']==['ray'] and alternative['me']['look']['hair']==3
