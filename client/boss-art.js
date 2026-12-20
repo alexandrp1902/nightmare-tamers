@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const cell=112, atlas=new Image();
+  const cell=112, atlas=new Image(), sashaAtlas=new Image();
   const cache=new Map();
   const profiles={
     spider:[0,89,19,11.5,"#c29de8"], vampire:[1,83,13,9,"#ff6b93"],
@@ -47,21 +47,43 @@
       ]
     ],
     dragon:[
-      [
+      [ // Facing the camera: broad shoulder hinges and four individually keyed paws.
         L("wingL",42,57,0,73,9,48,24,40,43,43,50,54,44,69,32,67,24,76,14,69,6,78),
         L("wingR",69,56,69,44,88,41,101,49,112,73,108,80,97,70,88,76,76,68,66,68),
-        L("tail",47,88,43,78,49,89,42,100,25,109,5,106,9,90,22,82,34,82),
-        L("stepR",70,84,70,77,83,81,88,110,62,112,63,96),
+        L("tail",42,88,38,80,47,86,43,94,35,103,20,105,12,96,15,85,28,81),
+        L("dhL",36,82,31,78,41,76,48,85,45,96,40,100,29,99,28,91),
+        L("dhLToe",35,98,30,94,39,94,44,100,43,104,28,104,27,100),
+        L("dhR",75,80,69,75,79,75,85,83,83,96,75,101,66,94),
+        L("dhRToe",78,97,73,94,81,93,87,98,88,102,74,104,70,100),
+        L("dfL",45,72,37,72,44,67,51,72,53,84,50,100,43,102,39,94),
+        L("dfLToe",46,99,42,95,49,95,54,101,54,108,36,108,36,102),
+        L("dfR",65,73,60,68,68,69,73,77,72,91,69,102,59,101,60,89),
+        L("dfRToe",66,99,62,95,70,95,75,100,77,108,57,108,58,102),
         L("head",55,66,21,33,22,16,40,15,55,39,67,18,87,20,90,33,77,49,69,64,61,76,45,72,39,56)
-      ],[
+      ],[ // Side: the far legs carry a shorter stride and sit behind the near limbs.
         L("wingL",56,52,2,64,9,48,28,34,52,27,70,34,73,46,55,63,49,55,37,64,27,60,14,69,1,72),
         L("tail",43,81,49,79,44,97,34,108,12,110,1,102,4,85,13,73,33,69,43,71),
-        L("stepR",77,78,77,75,89,77,96,89,90,100,95,110,71,112,71,99),
+        L("dhR",52,83,51,80,59,82,55,91,58,100,54,102,47,98,46,91),
+        L("dhRToe",55,99,51,97,57,96,62,99,63,103,53,104,50,101),
+        L("dfR",82,82,82,77,89,79,88,91,90,99,88,101,80,96,79,88),
+        L("dfRToe",87,99,84,96,89,96,96,99,96,103,86,104,82,101),
+        L("dhL",49,78,42,72,52,70,59,79,54,88,42,93,41,102,34,104,32,98,33,89,42,84),
+        L("dhLToe",38,101,34,97,41,97,45,101,47,108,33,108,31,104),
+        L("dfL",76,73,69,71,78,66,84,74,83,84,79,92,80,101,74,104,68,98,67,87,70,80),
+        L("dfLToe",76,101,71,97,78,97,83,101,85,108,67,108,68,103),
         L("head",77,62,68,48,53,26,62,16,77,21,89,27,101,35,112,51,112,66,99,63,91,56,85,70)
-      ],[
+      ],[ // From behind: hind legs frame the tail; forward paws peek through.
         L("wingL",45,53,1,68,13,41,29,35,44,37,52,50,46,66,33,60,25,69,15,65,1,77),
         L("wingR",68,54,67,38,86,35,100,41,112,69,111,78,101,67,88,72,79,63,66,66),
         L("head",54,54,25,33,24,15,39,14,52,28,68,15,83,17,86,30,75,43,64,55,46,55),
+        L("dfL",43,74,36,73,42,68,48,72,52,80,49,91,43,94,39,88),
+        L("dfLToe",45,89,40,87,48,86,53,91,53,96,41,97,40,92),
+        L("dfR",65,74,61,70,68,68,74,72,77,86,72,94,64,94,62,85),
+        L("dfRToe",69,90,64,87,72,87,78,90,80,96,67,97,63,94),
+        L("dhL",38,76,34,73,44,70,49,78,46,88,42,95,41,101,35,103,30,98,32,91,29,85),
+        L("dhLToe",37,99,32,95,40,95,43,99,43,103,31,104,27,102,29,98),
+        L("dhR",74,77,69,73,76,72,83,78,87,85,83,93,84,101,77,102,72,97,75,91,70,86),
+        L("dhRToe",80,99,75,96,83,95,88,99,88,103,78,104,75,101),
         L("tail",56,70,55,62,62,71,61,85,73,97,90,102,84,110,51,112,43,103,62,101,52,91,47,81)
       ]
     ],
@@ -101,6 +123,30 @@
       ]
     ]
   };
+  // The alternate illustrated source is a one-column directional atlas.
+  const shadowSashaMasks=[
+    [ // Front: both hands readable; the left picture-side hand holds a Y toy.
+      L("stepL",49,80,43,76,54,78,53,85,47,94,50,103,48,109,32,108,32,103,37,97,39,88),
+      L("stepR",64,81,57,78,69,77,72,85,76,95,83,101,83,109,65,109,61,103,64,94,61,87),
+      L("schoolSling",46,49,28,38,39,37,44,43,48,46,48,54,43,60,42,67,34,66,29,59),
+      L("schoolPipe",69,48,75,35,81,35,83,50,83,58,79,66,70,67,68,57,65,52),
+      L("schoolHead",56,43,33,22,39,6,51,2,62,2,76,8,81,23,76,34,69,40,64,46,49,48,43,42,36,38)
+    ],[
+      L("schoolPack",49,53,43,47,50,48,54,56,53,64,49,74,44,77,39,75,40,64,42,58),
+      L("stepL",52,79,47,76,56,77,57,85,53,96,59,100,59,108,44,109,42,104,46,96),
+      L("stepR",56,79,53,77,62,78,60,88,57,96,65,99,70,106,66,108,51,108,49,104,51,96),
+      L("schoolPipe",63,51,69,42,70,37,78,33,81,38,77,46,78,52,74,58,68,61,62,59,59,54),
+      L("schoolSling",51,55,51,54,60,57,63,62,71,62,76,65,77,70,71,74,70,79,63,81,61,76,54,76,48,69,44,64),
+      L("schoolHead",58,43,32,23,37,9,45,4,60,2,76,9,80,23,77,32,72,37,72,42,63,46,53,47,44,42,38,37)
+    ],[
+      L("stepL",43,80,38,77,51,78,50,87,45,96,45,101,47,106,46,111,28,110,28,101,35,96,38,86),
+      L("stepR",62,80,58,76,67,77,68,85,67,95,70,100,75,105,74,111,56,111,54,106,56,98,57,91),
+      L("schoolPack",52,51,41,49,61,48,69,55,70,69,65,77,41,77,36,70,37,57),
+      L("schoolPipe",40,53,28,40,35,39,37,45,42,48,44,55,40,63,36,68,30,68,26,62,27,56),
+      L("schoolSling",65,55,70,49,81,47,85,53,84,64,82,70,73,70,68,65,62,62),
+      L("schoolHead",53,43,32,22,35,9,44,3,57,3,70,8,78,20,75,31,71,39,62,46,47,46,38,43,33,35)
+    ]
+  ];
   function canvas(){
     const c=document.createElement("canvas");c.width=c.height=cell;
     const g=c.getContext("2d");return [c,g];
@@ -109,7 +155,7 @@
     g.beginPath();g.moveTo(p[0],p[1]);
     for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();
   }
-  function crop(g,col,row){g.drawImage(atlas,col*cell,row*cell,cell,cell,0,0,cell,cell);}
+  function crop(g,col,row,image){g.drawImage(image,col*cell,row*cell,cell,cell,0,0,cell,cell);}
   function plate(g,x,y,rx,ry,colors,edge){
     const grad=g.createLinearGradient(0,y-ry,0,y+ry);
     colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
@@ -158,13 +204,13 @@
     ];
     return specs.map(([motion,x,y,paint])=>{const [img,g]=canvas();paint(g);return {img,motion,x,y}});
   }
-  function bake(kind,col,row){
+  function bake(kind,col,row,image=atlas,art=null){
     if(kind==="alien")return makeAlien(row);
-    const specs=masks[kind][row];
-    const [body,g]=canvas();crop(g,col,row);g.globalCompositeOperation="destination-out";
+    const specs=(art??masks[kind])[row];
+    const [body,g]=canvas();crop(g,col,row,image);g.globalCompositeOperation="destination-out";
     const parts=specs.map(spec=>{
       const [img,layer]=canvas();
-      layer.save();path(layer,spec.poly);layer.clip();crop(layer,col,row);layer.restore();
+      layer.save();path(layer,spec.poly);layer.clip();crop(layer,col,row,image);layer.restore();
       const [cut,h]=canvas();
       path(h,spec.poly);h.fill();
       h.globalCompositeOperation="destination-out";h.lineWidth=4;h.lineJoin="round";h.stroke();
@@ -188,8 +234,58 @@
     }
   }
   atlas.addEventListener("load",()=>{ if(atlas.naturalWidth===cell*5&&atlas.naturalHeight===cell*3)warm(); },{once:true});
-  atlas.src=new URL("boss-atlas-v1.png",document.currentScript.src).href;
+  const scriptUrl=document.currentScript.src;
+  atlas.src=new URL("boss-atlas-v1.png",scriptUrl).href;
+  sashaAtlas.addEventListener("load",()=>{
+    if(sashaAtlas.naturalWidth!==cell||sashaAtlas.naturalHeight!==cell*3)return;
+    const replacement=Array.from({length:3},(_,row)=>bake("mirror",0,row,sashaAtlas,shadowSashaMasks));
+    replacement.forEach((parts,row)=>cache.set("mirror"+row,parts));
+  },{once:true});
+  sashaAtlas.src=new URL("sasha-atlas-v2.png",scriptUrl).href;
   warm(true);
+  // The walking and planted portions of each leg use a diagonal quadruped
+  // gait. Hip travel and toe lift differ, so claws plant rather than swinging
+  // away with the whole silhouette.
+  function dragonStep(m,cycle,moving,row,bob){
+    if(!moving)return [0,0,0,1,1];
+    const toe=m.endsWith("Toe"),front=m[1]==="f",left=m[2]==="L";
+    const offset=left===front?0:Math.PI;
+    const q=cycle+offset+(front?0:.17),push=Math.cos(q);
+    const lift=Math.max(0,Math.sin(q));
+    const visible=row!==1||left?1:.72;
+    const stride=row===1?visible:row===2?-1:1;
+    const height=toe?6.7:2.2;
+    const dx=row===1?push*(toe?6.1:1.55)*stride:
+      (left?-1:1)*(push*(toe?1.3:.45)+lift*(toe?1.65:.53));
+    const dy=(toe?bob*.9:0)-height*lift*visible+(row===1?0:push*(toe?2.75:.95)*stride);
+    const turn=toe?-.049*Math.sin(q+.55):.145*push;
+    return [dx,dy,turn*(row===1?1:left?-.66:.66),1,1];
+  }
+  function schoolPose(m,phase,actor,row){
+    const moving=actor.moving?1:.25, swing=Math.sin(phase)*moving;
+    const motion=String(actor.attack||"");
+    const pipe=motion==="stormBolt",slingshot=motion==="stormBurst";
+    const other=!!motion&&!pipe&&!slingshot;
+    const active=pipe||slingshot||other;
+    // A warning can give its exact in-game timestamp. Old render callers have
+    // only its identifier, so they still show a held, readable tell.
+    const impact=actor.attackAt;
+    const lead=Number.isFinite(impact)?impact-actor.now:1;
+    const send=active&&lead<=.045&&lead>-.28?Math.sin((.045-lead)/.325*Math.PI):0;
+    const set=active?Math.max(.55,1-Math.min(1,Math.max(0,lead))*.32):0;
+    const direction=row===0?-1:1;
+    if(m==="schoolPipe"){
+      if(!pipe)return [0,swing*.7,.09*swing,1,1];
+      return [direction*(2+send*2),-3.7*set+send*1.0,-direction*(.19*set-.09*send),1,1];
+    }
+    if(m==="schoolSling"){
+      if(!slingshot)return [0,-swing*.7,-.09*swing,1,1];
+      return [-direction*(3.9*set-3.1*send),-2.8*set-1.2*send,direction*(.26*set-.48*send),1,1];
+    }
+    if(m==="schoolPack")return [-swing*.49,Math.abs(swing)*.8,swing*.045,1,1];
+    if(m==="schoolHead")return [direction*(pipe?.76:slingshot?.47:0)*set,-.9*set+send*.6,-direction*(pipe?.075:slingshot?.037:0)*set+swing*.017,1,1];
+    return pose(m,phase,actor.moving,active);
+  }
   function pose(m,cycle,moving,cast){
     const a=Math.sin(cycle),b=Math.cos(cycle),run=moving?1:.29,fire=cast?1:0;
     switch(m){
@@ -213,7 +309,9 @@
     const row=side?1:actor.dir==="up"?2:0;
     const parts=cache.get(actor.kind+row);if(!parts)return false;
     const phase=actor.now*(actor.moving?cadence:3.2),cast=!!actor.attack;
-    const bob=actor.kind==="alien"?3.4+Math.sin(phase)*2:actor.moving?Math.abs(Math.sin(phase))*2.35:Math.sin(phase)*.69;
+    const isDragon=actor.kind==="dragon", school=actor.kind==="mirror"&&parts.some(part=>part.motion==="schoolHead");
+    const bob=actor.kind==="alien"?3.4+Math.sin(phase)*2:actor.moving?
+      Math.abs(Math.sin(phase))*(isDragon?1.36:2.35):Math.sin(phase)*.69;
     ctx.save();ctx.translate(actor.x,actor.y);
     ctx.fillStyle="rgba(10,14,27,.30)";ctx.beginPath();
     ctx.ellipse(0,anchor-7,size*.35*(1-bob*.022),size*.092,0,0,Math.PI*2);ctx.fill();
@@ -221,11 +319,23 @@
       ctx.save();ctx.strokeStyle=tint;ctx.globalAlpha*=.58;ctx.lineWidth=1.4;
       ctx.beginPath();ctx.ellipse(0,anchor-6,size*.42,size*.14,0,0,Math.PI*2);ctx.stroke();ctx.restore();
     }
+    if(isDragon&&actor.moving){
+      ctx.save();
+      ctx.scale(actor.dir==="left"?-1:1,1);ctx.translate(-size/2,anchor-size);ctx.scale(size/cell,size/cell);
+      for(const leg of parts)if(leg.motion.endsWith("Toe")){
+        const [dx,dy]=dragonStep(leg.motion,phase,true,row,bob);
+        ctx.fillStyle=dy< -3?"rgba(16,15,24,.13)":"rgba(16,15,24,.29)";
+        ctx.beginPath();ctx.ellipse(leg.x+dx,leg.y+5,5.2,2.15,0,0,Math.PI*2);ctx.fill();
+      }
+      ctx.restore();
+    }
     ctx.translate(0,-bob);
     ctx.scale(actor.dir==="left"?-1:1,1);
     ctx.translate(-size/2,anchor-size);ctx.scale(size/cell,size/cell);ctx.imageSmoothingEnabled=true;
     for(const part of parts){
-      const [dx,dy,r,sx,sy]=pose(part.motion,phase,actor.moving,cast);
+      const [dx,dy,r,sx,sy]=school?schoolPose(part.motion,phase,actor,row):isDragon&&/^d[fh][LR]/.test(part.motion)?
+        dragonStep(part.motion,phase,actor.moving,row,bob):isDragon&&row===2&&part.motion==="tail"&&actor.moving?
+        [0,0,.142*Math.sin(phase)-.07*Number(cast),1,1]:pose(part.motion,phase,actor.moving,cast);
       ctx.save();ctx.translate(part.x+dx,part.y+dy);ctx.rotate(r);ctx.scale(sx,sy);
       ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();
     }

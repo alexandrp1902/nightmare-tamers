@@ -315,8 +315,9 @@ main.focus-game #inventoryToggle{top:126px}
 </div></section>
 <section id="screenHelp" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden><div class="card"><button id="closeHelp" aria-label="Закрыть подсказку">×</button><h2 id="helpTitle">Как убрать панели браузера</h2><p>Этот браузер не позволяет скрыть свои панели кнопкой игры.</p><p><strong>На iPhone:</strong> открой игру в Safari → «Поделиться» → «На экран „Домой“». Оставь включённым «Открыть как веб-приложение», если этот переключатель есть. После этого запускай игру с иконки.</p><button class="action" id="continueScreen">Продолжить здесь</button></div></section>
 </main>
-<script src="./boss-art.js?v=2" defer></script>
+<script src="./boss-art.js?v=3" defer></script>
 <script src="./enemy-rig.js?v=2" defer></script>
+<script src="./enemy-image-art.js" defer></script>
 <script src="./town-rig.js" defer></script>
 <script>
 'use strict';
@@ -717,25 +718,108 @@ function elementalBossAttack(b,kind,a){
  }
  return false
 }
+function sashaVisibleSpan(x,y,u,v,length){
+ // Only the visual flight is clipped. The server still owns the warning and hit.
+ const n=Math.max(1,Math.ceil(length/5));
+ for(let i=1;i<=n;i++){
+  const d=length*i/n,xx=x+u*d,yy=y+v*d;
+  if(blocked(xx,yy,2)||magicWallAt(xx,yy,2))return length*(i-1)/n;
+ }
+ return length
+}
+function paintSashaPaper(x,y,size,angle,alpha){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(size,size);ctx.globalAlpha*=alpha;
+ ctx.beginPath();ctx.moveTo(-.95,-.23);ctx.lineTo(-.62,-.84);ctx.lineTo(.06,-.96);ctx.lineTo(.56,-.66);
+ ctx.lineTo(.93,-.39);ctx.lineTo(.82,.26);ctx.lineTo(.42,.85);ctx.lineTo(-.19,.71);ctx.lineTo(-.63,.86);
+ ctx.lineTo(-.9,.34);ctx.closePath();ctx.fillStyle='#fff6e9';ctx.fill();
+ ctx.lineWidth=.17;ctx.strokeStyle='#79748b';ctx.stroke();
+ line(-.64,-.37,-.14,-.16,'#bdb5bc',.12);line(-.14,-.16,.31,-.57,'#cbc2c5',.10);
+ line(-.14,-.16,.1,.58,'#a9a3b4',.11);line(.1,.58,.68,.4,'#e2d6d6',.11);
+ ctx.restore()
+}
+function paintSashaPebble(x,y,size,angle,alpha){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(size,size);ctx.globalAlpha*=alpha;
+ ctx.beginPath();ctx.moveTo(-.91,.15);ctx.lineTo(-.63,-.61);ctx.lineTo(.15,-.88);ctx.lineTo(.76,-.44);
+ ctx.lineTo(.90,.22);ctx.lineTo(.55,.66);ctx.lineTo(-.33,.84);ctx.closePath();
+ ctx.fillStyle='#a4a8b2';ctx.fill();ctx.lineWidth=.18;ctx.strokeStyle='#424658';ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-.63,-.42);ctx.lineTo(.14,-.66);ctx.lineTo(.53,-.4);ctx.lineTo(-.42,-.18);
+ ctx.closePath();ctx.fillStyle='#cbd0d6';ctx.fill();line(-.36,.42,.42,.35,'#747888',.16);ctx.restore()
+}
+function paintSashaWarning(z,impact,p){
+ const red='#ff786d',paper='#f9ebdc',dust='#bdc0c6';
+ if(z.kind==='stormBolt'){
+  const u=Math.cos(z.a),v=Math.sin(z.a);
+  ctx.save();ctx.rotate(z.a);
+  if(!impact){
+   ctx.fillStyle='rgba(246,70,76,'+(.18+p*.18)+')';ctx.fillRect(0,-z.r,z.size,z.r*2);
+   ctx.strokeStyle=red;ctx.lineWidth=2.3;ctx.strokeRect(0,-z.r,z.size,z.r*2);
+   ctx.setLineDash([5,7]);line(0,0,z.size*p,0,paper,1.15);ctx.setLineDash([]);
+  }
+  ctx.restore();
+  if(impact||p>.54){
+   const span=sashaVisibleSpan(z.x,z.y,u,v,z.size);
+   if(impact){
+    const spread=(1-p)*5.2;
+    for(let j=0;j<4;j++){
+     const d=span*(.30+j*.21),side=(j%2?1:-1)*spread;
+     paintSashaPaper(u*d-v*side,v*d+u*side-3,2.7*(.55+p*.45),j*.81+p,p*.82);
+    }
+   }else{
+    const f=clamp((p-.54)/.46,0,1),d=z.size*(.035+f*.965);
+    if(d<=span){
+     const height=37*(1-f)+3.4*Math.sin(f*Math.PI);
+     paintSashaPaper(u*d,v*d-height,5.1,f*7.1,.96);
+     const behind=Math.max(0,d-11);
+     const tip=Math.max(0,d-4);line(u*behind,v*behind-height-1.6,u*tip,v*tip-height,paper+'7a',1.35);
+    }
+   }
+  }
+  return true
+ }
+ const R=z.r;
+ if(!impact){
+  ctx.fillStyle='rgba(246,70,76,'+(.18+p*.18)+')';
+  ctx.beginPath();ctx.arc(0,0,R,0,Math.PI*2);ctx.fill();ring(0,0,R,red,2.45);
+  ctx.strokeStyle='#f3ddce';ctx.lineWidth=1.7;ctx.beginPath();ctx.arc(0,0,R-5,-Math.PI/2,(p*2-.5)*Math.PI);ctx.stroke();
+  if(boss&&p>.49){
+   const dx=z.x-boss.x,dy=z.y-boss.y,d=Math.hypot(dx,dy);
+   if(d>3){
+    const u=dx/d,v=dy/d,f=clamp((p-.49)/.51,0,1),step=Math.min(d,8+f*(d-8));
+    if(step<=sashaVisibleSpan(boss.x,boss.y,u,v,d)){
+     const height=23*(1-f)+18*Math.sin(Math.PI*f);
+     oval(boss.x-z.x+u*step,boss.y-z.y+v*step+1.5,2.5,1.22,'#38313f75');
+     paintSashaPebble(boss.x-z.x+u*step,boss.y-z.y+v*step-height,4.95,.40+f*5.2,.97)
+    }
+   }
+  }
+ }else{
+  ctx.save();ctx.globalAlpha*=p;ring(0,0,R*(.24+(1-p)*.49),dust,1.9);
+  for(let i=0;i<5;i++){
+   const a=i*Math.PI*.4+.35,n=3+(1-p)*R*(.28+i*.052);
+   const xx=Math.cos(a)*n,yy=Math.sin(a)*n;
+   paintSashaPebble(xx,yy-(i%2?2:0),1.9+(i%2)*.5,a+p,.82);
+  }
+  ctx.restore()
+ }
+ return true
+}
 function paintElementalWarning(z,impact,p){
  const kind=z.kind;
+ if(kind==='stormBolt'||kind==='stormBurst')return paintSashaWarning(z,impact,p);
  if(kind==='dragonMeteor'){paintAmbientWarning({...z,kind:'meteor'},impact,p);return true}
- if(!['dragonBreath','dragonWind','iceFreeze','iceShard','stormBolt','stormBurst'].includes(kind))return false;
- const icy=kind.startsWith('ice'),storm=kind.startsWith('storm'),wind=kind==='dragonWind';
- const bright=icy?'#c4f8ff':storm?'#ffe47c':wind?'#b9f2e3':'#ffbe74';
+ if(!['dragonBreath','dragonWind','iceFreeze','iceShard'].includes(kind))return false;
+ const icy=kind.startsWith('ice'),wind=kind==='dragonWind';
+ const bright=icy?'#c4f8ff':wind?'#b9f2e3':'#ffbe74';
  const edge=impact?bright:'#ff7467';
  ctx.strokeStyle=edge;ctx.lineWidth=impact?3:2.4;
- ctx.fillStyle=impact?(icy?'#82e0ff63':storm?'#ffc65366':wind?'#8ae9ca52':'#ffa45c79'):'rgba(246,70,76,'+(.18+p*.18)+')';
+ ctx.fillStyle=impact?(icy?'#82e0ff63':wind?'#8ae9ca52':'#ffa45c79'):'rgba(246,70,76,'+(.18+p*.18)+')';
  if(BOSS_STRIPS.has(kind)){
   ctx.rotate(z.a);ctx.fillRect(0,-z.r,z.size,z.r*2);ctx.strokeRect(0,-z.r,z.size,z.r*2);
   const span=impact?z.size:z.size*p;
   for(let j=0;j<3;j++){
    const y=(j-1)*z.r*.51;
    if(!impact){ctx.setLineDash([7,6]);line(6,y,Math.max(6,span),y,bright,1.2);ctx.setLineDash([])}
-   else if(storm){
-    ctx.beginPath();ctx.moveTo(0,y);for(let i=1;i<=13;i++)ctx.lineTo(z.size*i/13,y+Math.sin(i*7+j*11+t*110)*z.r*.26);
-    ctx.strokeStyle=bright;ctx.lineWidth=2.7;ctx.stroke();
-   }else{
+   else{
     line(0,y,z.size,y,bright,icy?2.4:4.8);
     for(let i=1;i<10;i++){
      const x=z.size*i/10,f=(i%2?1:-1);
@@ -755,7 +839,7 @@ function paintElementalWarning(z,impact,p){
  }
  ctx.beginPath();ctx.arc(0,0,R,0,Math.PI*2);ctx.fill();ring(0,0,R,edge,2.5);
  ctx.strokeStyle=bright;ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,R-5,-Math.PI/2,(p*2-.5)*Math.PI);ctx.stroke();
- const n=storm?8:6;
+ const n=6;
  for(let i=0;i<n;i++){
   const a=i*2*Math.PI/n,outer=R*(impact?.89:.56),dx=Math.cos(a),dy=Math.sin(a);
   line(dx*6,dy*6,dx*outer,dy*outer,bright,impact?3:1.6);
@@ -958,7 +1042,7 @@ function paintNewBoss(m){
   if(Math.hypot(sx,sy)>.01)dir=Math.abs(sx)>Math.abs(sy)?(sx>0?'right':'left'):(sy>0?'down':'up');
  }
  bossPose={id:m.id,x:m.x,y:m.y,dir};
- const painted=art.draw(ctx,{kind,x:m.x,y:m.y,dir,now:t,moving,attack:attack?.kind||null});
+ const painted=art.draw(ctx,{kind,x:m.x,y:m.y,dir,now:t,moving,attack:attack?.kind||null,attackAt:attack?.at});
  if(painted){
   // Anchor the sprite to the existing collision center, including while casting.
   ring(m.x,m.y+4,target===m.id?32:28,m.flash>t?'#fff1c9':target===m.id?'#ffe7a5':'#ba9ee0af',target===m.id?2.4:1.4);
@@ -1010,13 +1094,12 @@ const ART_ATTACK=.36;
 const directionArt=(dx,dy)=>Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
 const stageArt={spider:['spider'],bat:['bat','hand','vampire'],snake:['snake'],bone:['bone','zombie'],alien:['alien'],mirror:['mirror']};
 function warmStageArt(theme){
- const art=globalThis.NightmareEnemyRig;
- if(!art?.warm)return;
- for(const k of stageArt[theme]||[])art.warm(k);
+ const illustrated=globalThis.NightmareImageMobs, fallback=globalThis.NightmareEnemyRig;
+ for(const k of stageArt[theme]||[])if(!illustrated?.warm?.(k))fallback?.warm?.(k);
 }
 function paintEnemyRig(m,kind){
- const renderer=globalThis.NightmareEnemyRig;
- if(!renderer?.draw)return false;
+ const illustrated=globalThis.NightmareImageMobs, fallback=globalThis.NightmareEnemyRig;
+ if(!illustrated?.draw&&!fallback?.draw)return false;
  const pose=m.art||(m.art={x:m.x,y:m.y,dir:'down',until:t});
  const dx=m.x-pose.x,dy=m.y-pose.y,delta=dx*dx+dy*dy;
  if(delta>.028&&delta<2500){
@@ -1031,9 +1114,11 @@ function paintEnemyRig(m,kind){
  const swing=m.artHit, progress=swing&&swing.end>t?clamp(1-(swing.end-t)/ART_ATTACK,0,1):null;
  const rising=Number.isFinite(m.artRise)&&m.artRise<1;
  const hitDir=progress!==null&&dist(m.x,m.y,swing.x,swing.y)>1?directionArt(swing.x-m.x,swing.y-m.y):pose.dir;
- const painted=renderer.draw(ctx,{kind,x:m.x,y:m.y,dir:hitDir,face:hitDir==='left'?-1:1,now:t,
+ const art={kind,x:m.x,y:m.y,dir:hitDir,face:hitDir==='left'?-1:1,now:t,
   moving:!rising&&pose.until>t,attack:progress!==null?Math.max(.03,Math.sin(progress*Math.PI)):rising ? .5+.4*Math.sin(m.artRise*Math.PI) : 0,phase:m.phase||0,
-  rise:rising?m.artRise:1,flash:m.flash>t});
+  rise:1,flash:m.flash>t};
+ // The grave renderer already owns the ground clip and vertical offset.
+ const painted=illustrated?.draw?.(ctx,art)||fallback?.draw?.(ctx,art);
  if(painted&&m.id===target){ring(m.x,m.y+2,17,'#ffe7a5',2);line(m.x-11,m.y-24,m.x-11+22*Math.max(0,m.hp)/m.max,m.y-24,'#ffd48b',2);}
  return painted;
 }
