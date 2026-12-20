@@ -19,7 +19,8 @@ def call(path,body=None):
         return json.load(response)
 users=[]
 def join():
-    data=call('join',{'school':'light','slots':['ray','wave','shield','ice']})
+    data=call('join',{'school':'light','progression':True})
+    assert data['slots']==['ray'] and data['ranks']['ray']=={'power':1,'haste':0}
     pair=[data['token'],0,data,time.monotonic()]
     users.append(pair)
     return pair
@@ -31,14 +32,15 @@ def step(pair,**payload):
     return state
 def walk(team):
     # Slow down close to the center so TLS round-trip latency cannot overshoot the portal.
-    for _ in range(55):
+    for _ in range(65):
         for u in team:
             delta = -22 - u[2]['me']['x']
-            step(u, mx=0 if abs(delta)<17 else max(-1,min(1,delta/85)))
+            step(u, mx=0 if abs(delta)<18 else max(-.55,min(.55,delta/150)))
         if all(abs(u[2]['me']['x']+22)<18 for u in team):
             for u in team:
                 step(u,mx=0)
-            return
+            if all(abs(u[2]['me']['x']+22)<22 and abs(u[2]['me']['y']-243)<18 for u in team):
+                return
         time.sleep(.045)
     raise AssertionError('Could not walk into portal: '+str([round(u[2]['me']['x'],1) for u in team]))
 start=call('health')
@@ -47,7 +49,9 @@ try:
     assert step(a)['me']['id'] in [p['id'] for p in step(b)['players']]
     walk((a,b))
     one=step(a,action='enter')['room']
-    assert one['id']==step(b)['room']['id'] and one['dream']=='spider-dream'
+    b_room=step(b)['room']
+    assert one and b_room, [(u[2]['me'],u[2]['message']) for u in (a,b)]
+    assert one['id']==b_room['id'] and one['dream']=='spider-dream'
     c=join()
     assert set(m['id'] for m in c[2]['players']).isdisjoint({a[2]['me']['id'],b[2]['me']['id']})
     walk((c,))
