@@ -156,6 +156,15 @@ async function clickDom(t,expr){return t.ev(expr)}
 async function runGearUi(t){
  await t.ev("$('homePlay').click();$('launchQuick').click();openInventory()");
  await awaitFor(()=>t.ev("inventoryOpen && $('itemCells').children.length>=8"));
+ await tapReal(t,'#bagTabs button:last-child');
+ assert.equal(await t.ev("gearTab"),'loot');
+ await tapReal(t,'.loot-boss-picker button:last-child');
+ assert.equal(await t.ev("lootBookTier"),5);
+ assert.deepEqual(await t.ev("Array.from(document.querySelectorAll('.loot-row>strong'),x=>x.textContent)"),['30%','22%','18%','16%','14%']);
+ assert.ok((await t.ev("document.querySelector('.loot-row').textContent")).includes('2,5'));
+ const table=await t.cmd('Page.captureScreenshot',{format:'png'});
+ fs.writeFileSync(path.join(os.tmpdir(),'nightmare-loot-journal.png'),Buffer.from(table.data,'base64'));
+ await tapReal(t,'#bagTabs button:first-child');
  await tapReal(t,'#itemCells button:first-child');
  await t.ev("[...$('itemDetails').querySelectorAll('button')].find(b=>b.textContent==='Надеть').click()");
  assert.equal(await t.ev('currentGear().hand'),'twig-sword');

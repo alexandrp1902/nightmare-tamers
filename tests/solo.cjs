@@ -191,6 +191,27 @@ $('quickDream').value='4';$('launchQuick').onclick();assert.equal(total,45);asse
  assert.equal(newMagic('bloodRing',player),true);assert.ok(Math.abs(player.hp-hp-.99)<.001);
  leaveNightmare();
 }
+// Five independent boss pools; exact interval boundaries and stronger effects.
+{
+ const seen=new Set();
+ for(let tier=1;tier<=5;tier++){
+  const buckets={};
+  for(let roll=0;roll<100;roll++){
+   const id=pickBossLoot(tier,(roll+.5)/100);
+   assert.ok(id.startsWith('t'+tier+'-'));buckets[id]=(buckets[id]||0)+1;seen.add(id);
+  }
+  for(const [slot,weight] of Object.entries(LOOT_WEIGHTS))assert.equal(buckets['t'+tier+'-'+slot],weight);
+  if(tier>1)assert.ok(LOOT_STATS['t'+tier+'-hand'].damage>LOOT_STATS['t'+(tier-1)+'-hand'].damage);
+ }
+ assert.equal(seen.size,25);
+ $('quickDream').value='4';$('launchQuick').onclick();assert.ok(localGear.bag.length<=localGear.bagCapacity);
+ assert.ok(localGear.bag.some(it=>it.kind==='t5-hand'));assert.equal(startNightmare(),true);
+ for(const it of localGear.bag.filter(it=>it.kind.startsWith('t5-')))assert.equal(itemAction('equip',it.id),true);
+ player.hp=100;localDamage(20);assert.equal(player.hp,86);
+ t=10;player.x=180;player.y=245;mobs=[{id:7222,theme:'spider',x:192,y:245,hp:5,max:5}];localAutoAttack();assert.equal(mobs[0].hp,2.5);
+ startBoss();boss.hp=0;tickBoss(0);assert.ok(groundGear()[0].kind.startsWith('t5-'));
+ leaveNightmare();
+}
 const old=t; await toggleScreen();assert.equal(focusGame,true);assert.equal($('screenHelp').hidden,false);closeScreenHelp();await toggleScreen();assert.equal(focusGame,false);assert.equal(t,old);
 document.fullscreenEnabled=true;gameRoot.requestFullscreen=async()=>{document.fullscreenElement=gameRoot};document.exitFullscreen=async()=>{document.fullscreenElement=null};await toggleScreen();assert.equal(document.fullscreenElement,gameRoot);await toggleScreen();assert.equal(document.fullscreenElement,null);assert.equal(t,old)})();
 `,box);

@@ -4,11 +4,16 @@ import secrets
 import sqlite3
 
 SLOTS = ('hand', 'cloak', 'hat', 'legs', 'body')
-CATALOG = {
+LEGACY_CATALOG = {
     'moon-wand': 'hand', 'mist-cape': 'cloak', 'star-hat': 'hat',
     'trail-pants': 'legs', 'dream-shirt': 'body', 'twig-sword': 'hand',
     'garden-axe': 'hand', 'pillow-armor': 'body',
 }
+# A boss draws one slot in its own tier, never from another boss's pool.
+POOL_WEIGHTS = (('hand',30),('body',22),('cloak',18),('hat',16),('legs',14))
+HAND_DAMAGE = (1.25,1.5,1.8,2.1,2.5)
+TIER_GEAR = {f't{tier}-{slot}':(tier,slot) for tier in range(1,6) for slot in SLOTS}
+CATALOG = {**LEGACY_CATALOG, **{kind:slot for kind,(_,slot) in TIER_GEAR.items()}}
 BAG_CAPACITY = 16
 STASH_CAPACITY = 32
 STASH_POSITION = {'x': 180, 'y': 245, 'r': 42}
@@ -18,6 +23,35 @@ MAX_DROPS = 100
 MELEE_RANGE = 38.
 MELEE_INTERVAL = 1.45
 
+def boss_item_kind(tier, rng):
+    if tier==0:
+        return rng.choice(tuple(LEGACY_CATALOG))
+    roll=rng.randrange(100)
+    for slot,weight in POOL_WEIGHTS:
+        if roll<weight:
+            return f't{tier}-{slot}'
+        roll-=weight
+    raise AssertionError('loot weights must add to 100')
+
+def armor_points(p):
+    inv=p.get('item_inventory')
+    if not inv or not p.get('loot_ui'):
+        return 0
+    points=0
+    for slot,gear in inv['equipped'].items():
+        if slot=='hand' or not gear:
+            continue
+        tier,piece=TIER_GEAR.get(gear['kind'],(0,None))
+        if piece==slot:
+            points+=tier*(3 if slot=='body' else 1)
+    return min(30,points)
+
+def hurt_player(p, amount):
+    protection=armor_points(p)
+    if not protection:
+        return max(0,p['hp']-amount)
+    return max(0,round(p['hp']-amount*(100-protection)/100,6))
+
 def _item(kind):
     return {'id': secrets.token_urlsafe(12), 'kind': kind}
 
@@ -25,11 +59,12 @@ def _empty():
     return {'bag': [_item('twig-sword')], 'stash': [],
             'equipped': dict.fromkeys(SLOTS)}
 
-def _view(state):
-    # The payload is an independent copy and can safely be handed to a sender.
-    return {'bag': [p.copy() for p in state['bag']],
-            'stash': [p.copy() for p in state['stash']],
-            'equipped': {s: p.copy() if p else None for s,p in state['equipped'].items()},
+def _view(state, catalog):
+    # Downgraded clients can't display new gear. Preserve it in the saved
+    # state, but leave these items out of the old client's view.
+    return {'bag': [p.copy() for p in state['bag'] if p['kind'] in catalog],
+            'stash': [p.copy() for p in state['stash'] if p['kind'] in catalog],
+            'equipped': {s: p.copy() if p and p['kind'] in catalog else None for s,p in state['equipped'].items()},
             'bagCapacity': BAG_CAPACITY, 'stashCapacity': STASH_CAPACITY}
 
 def _near(p, q, limit):
@@ -79,11 +114,11 @@ class Inventory:
         p['item_inventory'] = state
         return True
 
-    def equipment(self, p):
+    def equipment(self, p, reveal_tiers=True):
         inv = p.get('item_inventory')
         if not inv:
             return dict.fromkeys(SLOTS)
-        return {s: item['kind'] if item else None for s,item in inv['equipped'].items()}
+        return {s: item['kind'] if item and (reveal_tiers or item['kind'] in LEGACY_CATALOG) else None for s,item in inv['equipped'].items()}
 
     def ground(self, room):
         return self.ground_city if room is None else room.setdefault('item_ground', [])
@@ -97,8 +132,9 @@ class Inventory:
         if not p.get('inventory_ui') or not p.get('item_inventory'):
             return {}
         ground = self.prune(now, room)
-        return {'inventory': _view(p['item_inventory']), 'stashPosition': STASH_POSITION.copy(),
-            'groundItems': [dict(id=d['id'],kind=d['kind'],x=d['x'],y=d['y'],remaining=max(0,d['end']-now)) for d in ground],
+        catalog=CATALOG if p.get('loot_ui') else LEGACY_CATALOG
+        return {'inventory': _view(p['item_inventory'],catalog), 'stashPosition': STASH_POSITION.copy(),
+            'groundItems': [dict(id=d['id'],kind=d['kind'],x=d['x'],y=d['y'],remaining=max(0,d['end']-now)) for d in ground if d['kind'] in catalog],
             'inventoryResult':p.pop('inventory_result',None)}
 
     def apply(self, p, room, data, now, sight):
@@ -121,6 +157,9 @@ class Inventory:
         equip = current['equipped'].copy()
         state = {'bag':bag,'stash':stash,'equipped':equip}
         ground = self.prune(now,room)
+        if not p.get('loot_ui') and any(x and x['id']==item_id and x['kind'] not in LEGACY_CATALOG
+                for x in (*bag,*stash,*equip.values(),*ground)):
+            return result('unknown_item')
         in_bag = next((x for x in bag if x['id']==item_id), None)
         on_ground = None
         to_drop = None
@@ -186,7 +225,7 @@ class Inventory:
     def boss_reward(self, room, x, y, now, rng):
         # The room's completion guard ensures exactly one call. Retain one
         # extra bounded slot even when players have filled the ground with gear.
-        self.prune(now,room).append(dict(_item(rng.choice(tuple(CATALOG))),x=x,y=y,end=now+DROP_LIFETIME))
+        self.prune(now,room).append(dict(_item(boss_item_kind(room['loot_tier'],rng)),x=x,y=y,end=now+DROP_LIFETIME))
 
 def melee(game, room, live, now, sight):
     for p in live:
@@ -195,6 +234,11 @@ def melee(game, room, live, now, sight):
         inv = p.get('item_inventory')
         if not p.get('inventory_ui') or not inv or not inv['equipped']['hand'] or p['hp']<=0 or p.get('melee_at',0)>now:
             continue
+        kind=inv['equipped']['hand']['kind']
+        tier,_=TIER_GEAR.get(kind,(0,None))
+        if tier and not p.get('loot_ui'):
+            continue
+        damage=HAND_DAMAGE[tier-1] if tier else 1
         target=min((m for m in room['mobs'] if _near(p,m,MELEE_RANGE) and
                     sight(p['x'],p['y'],m['x'],m['y'],room['walls'])),
                    key=lambda m: (m['x']-p['x'])**2+(m['y']-p['y'])**2, default=None)
@@ -203,5 +247,5 @@ def melee(game, room, live, now, sight):
             if len(room['fx'])<80:
                 room['fx'].append(dict(id=game.next_id(),spell='gear-strike',actorId=p['id'],gear=inv['equipped']['hand']['kind'],
                     x=target['x'],y=target['y'],ox=p['x'],oy=p['y'],at=now-room['start']))
-            game.damage_mobs(p,room,[target],lambda _:1,0,now)
+            game.damage_mobs(p,room,[target],lambda _:damage,0,now)
 

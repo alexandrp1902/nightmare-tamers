@@ -21,12 +21,13 @@ from socketserver import ThreadingMixIn
 import threading
 import time
 import unicodedata
-from inventory import Inventory, melee
+from inventory import Inventory, hurt_player, melee
 
 WORLD = json.loads(Path(__file__).with_name('world.json').read_text(encoding='utf-8'))
 BOUNDS = WORLD['bounds']
 SPAWN = (180, 245)
 DREAMS = WORLD['dreams']
+DREAM_TIERS = {dream['id']: i for i,dream in enumerate(DREAMS,1)}
 SPELLS = WORLD['spells']
 BOOK_PATH = Path(__file__).with_name('spellbook.json')
 BOOK = json.loads(BOOK_PATH.read_text(encoding='utf-8')) if BOOK_PATH.exists() else {}
@@ -580,6 +581,7 @@ class Game:
                      side=character['school'],look=character['look'],progression=True,xp=character['xp'],
                      level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'])
         p['reward_ui']=type(data.get('rewardUi')) is int and data['rewardUi']==1
+        p['loot_ui']=type(data.get('lootUi')) is int and data['lootUi']==1
         p['pause_ui']=type(data.get('pauseUi')) is int and data['pauseUi']==1
         p['inventory_ui']=bool(character is not None and type(data.get('inventoryUi')) is int and data['inventoryUi']==1)
         if p['inventory_ui']:
@@ -725,7 +727,8 @@ class Game:
         rid=self.next_id()
         r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0,walls=[],orbs=[],hazards=[],hazard_index=0,hazard_at=0,
                hazard_ui=all(q['hazard_ui'] for q in peers),reward_ui=all(q['reward_ui'] for q in peers),completed=False,
-               pause_ui=all(q['pause_ui'] for q in peers),paused_at=None,paused_total=0.,resumed_at=now)
+               pause_ui=all(q['pause_ui'] for q in peers),paused_at=None,paused_total=0.,resumed_at=now,
+               loot_tier=DREAM_TIERS[d['id']] if all(q['loot_ui'] for q in peers) else 0)
         self.rooms[rid]=r
         for q in peers:
             q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,message='entered',kills=0)
@@ -770,11 +773,11 @@ class Game:
         real_now=self.now()
         r=self.rooms.get(p['room'])
         now=self.room_now(r,real_now)
-        players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q)) for q in self.players.values() if q is not p and q['room']==p['room']]
+        players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q,p['loot_ui'])) for q in self.players.values() if q is not p and q['room']==p['room']]
         snap=dict(me=player_snapshot(p,'kills','xp','level'),players=players,room=None,simTime=round(real_now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         p['message']=None
         if p.get('character_id'):
-            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p))
+            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui']))
         snap.update(self.inventory.snapshot(p,r,now))
         if r:
             snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=0 if r['completed'] else max(0,DURATION-(now-r['start'])),kills=r['kills'],completed=r['completed'],paused=r['paused_at'] is not None,pauseSupported=r['pause_ui'] and not r['completed'],
@@ -862,7 +865,7 @@ class Game:
             for p in live:
                 if (p['hp']>0 and h['ready'].get(p['id'],0)<=now and p['inv']<=now and p['shield']<=now
                         and distance(p,h)<=h['r'] and line_of_sight(h['x'],h['y'],p['x'],p['y'],r['walls'])):
-                    p.update(hp=max(0,p['hp']-6),inv=now+.40)
+                    p.update(hp=hurt_player(p,6),inv=now+.40)
                     h['ready'][p['id']]=now+1.
 
     def combat(self,r,now,dt):
@@ -932,7 +935,7 @@ class Game:
                     hit=math.hypot(x,y)<=z['r']
                 walls=r['walls'] if z['kind']=='meteor' else ()
                 if hit and p['inv']<=now and p['shield']<=now and line_of_sight(z['x'],z['y'],p['x'],p['y'],walls):
-                    p.update(hp=max(0,p['hp']-z['damage']),inv=now+.72)
+                    p.update(hp=hurt_player(p,z['damage']),inv=now+.72)
             r['warnings'].remove(z)
         self.ambient_fields(r,live,now)
         melee(self,r,live,now,line_of_sight)
@@ -958,7 +961,7 @@ class Game:
                     sign=-1 if m['id']%2 else 1
                     move(m,-dy*speed*sign,dx*speed*sign,7,r['walls'])
             if not m['boss'] and d<22 and seeing and p['inv']<=now and p['shield']<=now:
-                p.update(hp=max(0,p['hp']-(6+wave)),inv=now+.84)
+                p.update(hp=hurt_player(p,6+wave),inv=now+.84)
         # The boss gets first choice of each telegraph window. Do not schedule
         # a weather warning over a boss warning or another weather warning.
         if (r['dream']['theme']=='bone' and r['hazard_ui'] and wave>=4 and now>=r['hazard_at']

@@ -245,6 +245,12 @@ main.focus-game #inventoryToggle{top:126px}
 #sharedPause p{font-size:14px;color:#ded7f6;margin:6px 0 14px}
 #sharedPause .action{margin-top:6px}
 #sharedPause .action:disabled{opacity:.55}
+.gear-tier{font-weight:900;letter-spacing:.08em}.tier-details{color:#ffdd9c!important}
+#itemCells.loot-catalog{display:block}.loot-boss-picker{display:flex;gap:5px}
+.loot-boss-picker .mini{flex:1;min-width:0}.loot-boss-picker .mini[aria-pressed=true]{background:#ffe0a2;color:#262140}
+.loot-catalog h3{margin:9px 0 4px}.loot-summary{margin:0 0 8px;font-size:12px;color:#d9d0ee}
+.loot-chances{display:grid;gap:5px}.loot-row{display:grid;grid-template-columns:25px 1fr auto;gap:5px;align-items:center;background:#262b49;padding:5px 8px;border-radius:8px;font-size:12px}
+.loot-row>b,.loot-row>strong{color:#ffdd9c;font-variant-numeric:tabular-nums}
 </style>
 <main><header><div><b id="hp">♥ 100 / 100</b><meter id="life" min="0" max="100" value="100"></meter></div><div id="clock">05:00</div><div><b id="round">Волна 1</b><small id="score">Паучков: 0</small></div><button id="pause" aria-label="Пауза">Ⅱ</button><button id="screen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">⛶</button></header><div id="field"><span id="onlineTag" hidden>Сеть</span><div id="bossBar" hidden><b id="bossName">Паук-кошмар</b><progress id="bossHp" max="36" value="36" aria-label="Здоровье паука-кошмара"></progress></div><button id="veil" hidden>☾ Войти в Сумрак</button><button id="skillsToggle" class="mini" hidden>✦ Навыки</button><button id="inventoryToggle" class="mini" hidden>▣ Рюкзак</button><button id="nearItem" class="mini" hidden></button><canvas id="map" aria-label="Игровое поле"></canvas><div id="cue"><span>Укротители кошмаров</span></div></div>
 <footer><div id="stick" aria-label="Джойстик"><span>✦</span><div id="knob"></div></div><div class="controls"></div></footer>
@@ -572,7 +578,7 @@ function soloHazards(){
   else{
    bossImpacts.push({...z,end:t+.42});
    if(t>=shield&&t>=inv&&inBossZone(z,player.x,player.y)&&sight(z.x,z.y,player.x,player.y)){
-    player.hp=Math.max(0,player.hp-18);inv=t+.72;
+    localDamage(18);inv=t+.72;
    }
   }
  }
@@ -580,7 +586,7 @@ function soloHazards(){
  groundHazards=groundHazards.filter(z=>z.end>t);
  for(const z of groundHazards){
   if(t<z.next||t<shield||t<inv||!inBossZone(z,player.x,player.y)||!sight(z.x,z.y,player.x,player.y))continue;
-  z.next=t+1;player.hp=Math.max(0,player.hp-6);inv=t+.55;
+  z.next=t+1;localDamage(6);inv=t+.55;
  }
  if(!player.hp){finish(false);return false}
  if(t<hazardAt||bossWarnings.length||groundHazards.length||(!boss&&total-t<5.8))return true;
@@ -643,7 +649,7 @@ function tickBoss(dt){
   bossImpacts.push({...z,end:t+.42});
   if(inBossZone(z,player.x,player.y)&&t>=shield&&t>=inv&&
    (z.kind==='strip'?sight(z.x,z.y,player.x,player.y):z.kind==='paw'?sight(b.x,b.y,player.x,player.y):sight(z.x,z.y,player.x,player.y))){
-   player.hp=Math.max(0,player.hp-z.damage);inv=t+.72;
+   localDamage(z.damage);inv=t+.72;
    if(player.hp===0){finish(false);return}
   }
  }
@@ -871,7 +877,7 @@ marks=marks.filter(m=>m.end>t);orbs=orbs.filter(p=>{if(p.end>t)return true;epice
 if(!soloHazards())return;
 localAutoAttack();
 if(boss){tickBoss(dt);return}
-for(let i=0;i<mobs.length;i++){const m=mobs[i],d=dist(m.x,m.y,player.x,player.y),dx=(player.x-m.x)/(d||1),dy=(player.y-m.y)/(d||1);let rx=0,ry=0;for(let j=0;j<mobs.length;j++){if(i===j)continue;const b=mobs[j],a=m.x-b.x,z=m.y-b.y,s=a*a+z*z;if(s<289&&s>.03){rx+=a/17;ry+=z/17}}const trap=marks.find(z=>dist(m.x,m.y,z.x,z.y)<z.r),slow=trap?(trap.earth&&t-trap.born<1.6?0:.40):(m.chill>t?.50:1);steer(m,dt,rx,ry,slow*(m.theme==='bat'?1+Math.max(0,Math.sin(t*3+m.phase))*.29:m.theme==='snake'?1+Math.sin(t*5+m.phase)*.22:1));if(d<21&&t>=inv&&t>=shield&&sight(m.x,m.y,player.x,player.y)&&trace(m.x,m.y,player.x,player.y,magicWallAt,1)){player.hp=Math.max(0,player.hp-(6+wave+(m.theme==='bone'?2:0)));inv=t+.82;if(player.hp===0){finish(false);return}}}
+for(let i=0;i<mobs.length;i++){const m=mobs[i],d=dist(m.x,m.y,player.x,player.y),dx=(player.x-m.x)/(d||1),dy=(player.y-m.y)/(d||1);let rx=0,ry=0;for(let j=0;j<mobs.length;j++){if(i===j)continue;const b=mobs[j],a=m.x-b.x,z=m.y-b.y,s=a*a+z*z;if(s<289&&s>.03){rx+=a/17;ry+=z/17}}const trap=marks.find(z=>dist(m.x,m.y,z.x,z.y)<z.r),slow=trap?(trap.earth&&t-trap.born<1.6?0:.40):(m.chill>t?.50:1);steer(m,dt,rx,ry,slow*(m.theme==='bat'?1+Math.max(0,Math.sin(t*3+m.phase))*.29:m.theme==='snake'?1+Math.sin(t*5+m.phase)*.22:1));if(d<21&&t>=inv&&t>=shield&&sight(m.x,m.y,player.x,player.y)&&trace(m.x,m.y,player.x,player.y,magicWallAt,1)){localDamage(6+wave+(m.theme==='bone'?2:0));inv=t+.82;if(player.hp===0){finish(false);return}}}
 }
 const bounds={l:-540,r:900,u:-735,d:1225}, TILE=24, NX=60, NY=82;
 const cover=[
@@ -1433,7 +1439,7 @@ function openCreator(forProfile=false){
 }
 function launchCreator(seconds){initLocalGear(seconds===45);if(seconds===300)resetProgress(mageSide());else{progression=false;essence=[]}activeLook={...creation};displayFront('play');begin(seconds)}
 $('homePlay').onclick=openCreator;$('homeCreate').onclick=openCreator;$('creatorBack').onclick=()=>{if(profileBusy)return;if(makingHero){openRoster();return}mode='menu';panel()};
-$('roll').onclick=()=>updateCreator(true);$('launch').onclick=()=>launchCreator(300);$('launchQuick').onclick=()=>{const j=Number($('quickDream').value)||0;launchCreator(45);quickDreamIndex=clamp(j,0,dreamSites.length-1);const d=dreamSites[quickDreamIndex];player.x=d.x;player.y=d.y;hint(d.trial+' · нажми «Войти в сон»',4);};
+$('roll').onclick=()=>updateCreator(true);$('launch').onclick=()=>launchCreator(300);$('launchQuick').onclick=()=>{const j=Number($('quickDream').value)||0;launchCreator(45);quickDreamIndex=clamp(j,0,dreamSites.length-1);const d=dreamSites[quickDreamIndex];for(const slot in LOOT_WEIGHTS)localGear.bag.push(makeGear('t'+(d.i+1)+'-'+slot));player.x=d.x;player.y=d.y;hint(d.trial+' · нажми «Войти в сон»',4);};
 
 function drawHeroRig(x,y,face,parts=liveSprites,phase=stepPhase,pace=moved?1:0,equip=null,swing=0){
  oval(x,y+5,16,5,'#20294077');ctx.save();
@@ -1804,7 +1810,7 @@ async function onlineJoin(hero=null,resume=false){
  report('Подключаемся к городу…');
  const api=apiRoot(), side=hero?.school||mageSide(), look=characterLook(hero?.look||creation);
  try{
-  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1}:{school:side,look,progression:true,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,slots:sets[side].filter(k=>!catalog[k].mode)};
+  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1}:{school:side,look,progression:true,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,slots:sets[side].filter(k=>!catalog[k].mode)};
   const s=await apiPost(api,'join',body);
   if(mode!==expected){
    await apiPost(api,'step',{token:s.token,seq:1,mx:0,my:0,action:'disconnect'},true).catch(()=>{});
@@ -2171,14 +2177,43 @@ const GEAR_META={
  'dream-shirt':['body','Рубашка','Куртка укротителя','❖','#86b4ef'],
  'pillow-armor':['body','Подушка','Звёздный доспех','✺','#ffc78f']
 }, GEAR_SLOTS={hand:'Рука',cloak:'Плащ',hat:'Голова',legs:'Ноги',body:'Туловище'};
+const BASE_GEAR_IDS=Object.keys(GEAR_META);
+const LOOT_WEIGHTS={hand:30,body:22,cloak:18,hat:16,legs:14};
+const LOOT_COLORS=['#c6b3ef','#a8ceff','#8bdeab','#ffc490','#e6aeff'];
+const LOOT_NAMES=[
+ [['Ивовый прутик','Ивовый меч'],['Школьный жилет','Жилет паутинки'],['Лёгкий плед','Плащ тихих нитей'],['Шапка с помпоном','Шапка паутинщика'],['Клетчатые штаны','Брюки тихого шага']],
+ [['Большой карандаш','Жезл Лунных крыш'],['Подушка в полоску','Доспех лунного стража'],['Звёздное одеяло','Плащ ночного дозора'],['Синий дуршлаг','Лунный колпак'],['Тёмные джинсы','Брюки лунной тени']],
+ [['Садовая лопатка','Топор Змеиного сада'],['Садовый фартук','Панцирь изумрудной чешуи'],['Зелёное полотенце','Мантия садовых троп'],['Панама с листиком','Корона из лиан'],['Зелёная пижама','Поножи изумрудной тропы']],
+ [['Длинная линейка','Клинок костяных фонарей'],['Большая подушка','Доспех Костяного короля'],['Тёплая накидка','Плащ фонарщика'],['Кастрюлька','Шлем янтарного дозора'],['Полосатая пижама','Поножи янтарных улиц']],
+ [['Кухонная ложка','Жезл Зеркального квартала'],['Чехол от подушки','Доспех отражений'],['Плюшевое одеяло','Мантия тысячи зеркал'],['Шапка с блёстками','Корона двойника'],['Пижама в звёздах','Поножи зеркальной тропы']]
+];
+const LOOT_STATS={}, TIER_ICONS={hand:'⚔',body:'❖',cloak:'◒',hat:'✪',legs:'▥'};
+for(let i=0;i<5;i++)Object.keys(LOOT_WEIGHTS).forEach((slot,j)=>{
+ const tier=i+1,id='t'+tier+'-'+slot;
+ GEAR_META[id]=[slot,...LOOT_NAMES[i][j],TIER_ICONS[slot],LOOT_COLORS[i]];
+ LOOT_STATS[id]={tier,slot,damage:slot==='hand'?[1.25,1.5,1.8,2.1,2.5][i]:0,armor:slot==='hand'?0:slot==='body'?tier*3:tier};
+});
+const GEAR_ROMAN=['','I','II','III','IV','V'];
+function pickBossLoot(tier,value=Math.random()){
+ let n=clamp(value*100,0,99.999999);
+ for(const [slot,weight] of Object.entries(LOOT_WEIGHTS)){if(n<weight)return 't'+tier+'-'+slot;n-=weight}
+ return 't'+tier+'-legs'
+}
+function gearBonus(meta){
+ return meta.damage?'Автоудар: '+meta.damage.toLocaleString('ru-RU')+' урона':'Входящий урон −'+meta.armor+'%';
+}
+function armorSum(e){
+ return Object.values(e||{}).reduce((sum,it)=>sum+(LOOT_STATS[it?.kind??it]?.armor||0),0);
+}
+function localDamage(amount){player.hp=Math.max(0,player.hp-amount*(1-Math.min(30,armorSum(localGear?.equipped))/100));}
 const GEAR_LOCAL='nightmare-solo-gear:v1';
 const startingStash={x:180,y:245,r:42};
-let inventoryOpen=false,gearTab='bag',gearSelected=null,localGear=null,localPractice=false,localDropLayers={city:[],dream:[]},localSwingAt=0,localSwingEnd=0,gearUid=0;
+let inventoryOpen=false,gearTab='bag',gearSelected=null,lootBookTier=1,localGear=null,localPractice=false,localDropLayers={city:[],dream:[]},localSwingAt=0,localSwingEnd=0,gearUid=0;
 const gearItems=x=>Array.isArray(x)?x.filter(o=>o&&typeof o.id==='string'&&Object.hasOwn(GEAR_META,o.kind)):[];
 const makeGear=kind=>({kind,id:'local-'+Date.now().toString(36)+'-'+(++gearUid)});
 function initLocalGear(practice=false){
  localPractice=practice;localDropLayers={city:[],dream:[]};localSwingAt=0;localSwingEnd=0;
- const defaults=()=>({bag:(practice?Object.keys(GEAR_META):['twig-sword']).map(makeGear),stash:[],equipped:{},bagCapacity:16,stashCapacity:32});
+ const defaults=()=>({bag:(practice?BASE_GEAR_IDS:['twig-sword']).map(makeGear),stash:[],equipped:{},bagCapacity:16,stashCapacity:32});
  localGear=defaults();
  if(!practice)try{
   const old=JSON.parse(localStorage.getItem(GEAR_LOCAL)||'null');
@@ -2212,7 +2247,7 @@ function soloRewards(m){
  if(soloWon)return;
  soloWon=true;if(total===300&&activeDream)dreamWins.add(activeDream.id);
  if(!localGear)initLocalGear(total===45);
- const kinds=Object.keys(GEAR_META),item=makeGear(kinds[Math.floor(Math.random()*kinds.length)]);
+ const item=makeGear(pickBossLoot(dreamInfo().i+1));
  const familiar=Number.isFinite(m.x)&&!blocked(m.x,m.y,10)&&sight(player.x,player.y,m.x,m.y);
  if(!placeLocalItem(item,familiar?m.x:player.x,familiar?m.y:player.y)){
   // The reserved boss reward takes precedence over an abandoned ground slot.
@@ -2232,7 +2267,7 @@ function localAutoAttack(){
  if(!nearest)return;
  localSwingAt=t+1.25;localSwingEnd=t+.25;
  fx.push({kind:'gear-strike',x:nearest.x,y:nearest.y,ox:player.x,oy:player.y,end:t+.31});
- hit(nearest,1);mobs=mobs.filter(m=>!m.gone);
+ hit(nearest,LOOT_STATS[localGear.equipped.hand.kind]?.damage??1);mobs=mobs.filter(m=>!m.gone);
 }
 function nearestGroundItem(){
  let best=null,d=36;
@@ -2304,7 +2339,7 @@ function applyInventorySnapshot(n,s){
 }
 function openInventory(tab='bag'){
  if(mode!=='play'||!inventoryState()||player.hp<=0||roomPaused())return;
- if(treeOpen)closeTree();stopContacts();inventoryOpen=true;gearTab=tab==='stash'&&atStash()?'stash':'bag';gearSelected=null;
+ if(treeOpen)closeTree();stopContacts();inventoryOpen=true;gearTab=tab==='stash'&&atStash()?'stash':'bag';lootBookTier=(twilight?dreamInfo():nearDream())?.i+1||1;gearSelected=null;
  $('inventoryPanel').hidden=false;$('inventoryPanel').classList.toggle('during-fight',!!twilight);$('inventoryPanel').scrollTop=0;renderInventory();
 }
 function closeInventory(){
@@ -2314,6 +2349,7 @@ function gearCell(item,slot){
  const b=tap('gear-cell','',()=>{gearSelected=item.id;renderInventory()});
  b.disabled=!item;b.setAttribute('aria-pressed',String(!!item&&gearSelected===item.id));
  b.append(ui('span','',GEAR_META[item?.kind]?.[3]||'·'),ui('span','',item?gearName(item):GEAR_SLOTS[slot]));
+ const tier=LOOT_STATS[item?.kind]?.tier;if(tier){const mark=ui('small','gear-tier',GEAR_ROMAN[tier]);mark.style.color=LOOT_COLORS[tier-1];b.append(mark)}
  return b;
 }
 function renderInventory(){
@@ -2321,14 +2357,30 @@ function renderInventory(){
  const inv=inventoryState();if(!inv){closeInventory();return}
  const near=atStash(),bag=inv.bag,stash=inv.stash,eq=inv.equipped;
  if(gearTab==='stash'&&!near)gearTab='bag';
- $('inventoryMode').textContent=twilight?'Бой продолжается, пока открыт рюкзак.':'У сундука можно хранить запасные вещи.';
+ const protection=Math.min(30,armorSum(eq));
+ $('inventoryMode').textContent=(twilight?'Бой продолжается, пока открыт рюкзак.':'У сундука можно хранить запасные вещи.')+(protection?' Защита: −'+protection+'% урона.':'');
  const equipped=$('equipmentCells');equipped.replaceChildren();
  for(const slot in GEAR_SLOTS){const b=gearCell(eq[slot],slot);b.title=GEAR_SLOTS[slot];equipped.append(b)}
  const tabs=$('bagTabs');tabs.replaceChildren();
- for(const [k,label] of [['bag','Рюкзак '+bag.length+'/'+inv.bagCapacity],['stash','Сундук '+stash.length+'/'+inv.stashCapacity]]){
+ for(const [k,label] of [['bag','Рюкзак '+bag.length+'/'+inv.bagCapacity],['stash','Сундук '+stash.length+'/'+inv.stashCapacity],['loot','Добыча боссов']]){
   const b=tap('mini',label,()=>{gearTab=k;gearSelected=null;renderInventory()});b.disabled=k==='stash'&&!near;b.setAttribute('aria-pressed',String(k===gearTab));tabs.append(b);
  }
- const list=gearTab==='stash'?stash:bag, cells=$('itemCells');cells.replaceChildren();
+ const list=gearTab==='stash'?stash:bag, cells=$('itemCells');cells.replaceChildren();cells.classList.toggle('loot-catalog',gearTab==='loot');
+ if(gearTab==='loot'){
+  const details=$('itemDetails');details.replaceChildren();
+  const nav=ui('nav','loot-boss-picker');nav.setAttribute('aria-label','Выбери босса');
+  for(let i=1;i<=5;i++){
+   const b=tap('mini',GEAR_ROMAN[i],()=>{lootBookTier=i;renderInventory()});
+   b.setAttribute('aria-label',dreamSites[i-1].boss);b.setAttribute('aria-pressed',String(lootBookTier===i));nav.append(b);
+  }
+  const table=ui('div','loot-chances');
+  for(const [slot,weight] of Object.entries(LOOT_WEIGHTS)){
+   const id='t'+lootBookTier+'-'+slot,m=GEAR_META[id],row=ui('div','loot-row');
+   row.append(ui('b','',m[3]),ui('span','',m[2]+' · '+gearBonus(LOOT_STATS[id])),ui('strong','',weight+'%'));table.append(row);
+  }
+  cells.append(nav,ui('h3','',dreamSites[lootBookTier-1].boss),ui('p','loot-summary','Одна вещь за победу на всю команду.'),table);
+  return
+ }
  for(const item of list)cells.append(gearCell(item,null));
  if(!list.length)cells.append(ui('small','','Пока пусто'));
  const details=$('itemDetails');details.replaceChildren();
@@ -2337,6 +2389,8 @@ function renderInventory(){
  if(!it){details.append(ui('p','','Выбери вещь, чтобы надеть, убрать или положить её на землю.'));return}
  const meta=GEAR_META[it.kind];if(!meta)return;
  details.append(ui('strong','',gearName(it)),ui('p','',twilight?'В городе: '+meta[1]:'В кошмаре: '+meta[2]));
+ const stat=LOOT_STATS[it.kind];
+ if(stat)details.append(ui('p','tier-details','Ступень '+GEAR_ROMAN[stat.tier]+' · '+dreamSites[stat.tier-1].boss+' · '+gearBonus(stat)));
  if(meta[0]==='hand')details.append(ui('p','','В кошмаре автоматически бьёт ближайшего врага вблизи.'));
  const actions=ui('div','gear-actions');
  const ops=source==='bag'?[['equip','Надеть'],...(near?[['stash','В сундук']]:[]),['drop','Положить на землю']]:source==='stash'?[['unstash','В рюкзак']]:[['unequip','Снять'],['drop','Положить на землю']];
@@ -2365,19 +2419,21 @@ function paintGearGround(){
  }
 }
 function paintGearParts(e,stage,a,swing){
+ const hue=(slot,fallback)=>twilight&&LOOT_STATS[e[slot]]?GEAR_META[e[slot]][4]:fallback;
+ const handStyle=LOOT_STATS[e.hand]?['twig-sword','moon-wand','garden-axe','twig-sword','moon-wand'][LOOT_STATS[e.hand].tier-1]:e.hand;
  if(stage==='back'&&e.cloak){
-  outlinePath([[91,134],[148,134],[168,219],[121,212],[74,224]],twilight?'#6654b1':'#a08fba','#332841',4);
+  outlinePath([[91,134],[148,134],[168,219],[121,212],[74,224]],twilight?hue('cloak','#6654b1')+'c7':'#a08fba','#332841',4);
   line(88,199,117,208,twilight?'#cdb5ff':'#e9cda8',3);line(128,208,155,199,twilight?'#cdb5ff':'#e9cda8',3);
  }
  if(stage==='legs'&&e.legs)for(const side of [-1,1]){
   ctx.save();ctx.translate(120+side*17,189);ctx.rotate(a*side);
-  outlinePath([[-11,-3],[10,-4],[10,24],[-12,24]],twilight?'#518c87':'#b68caa','#39334a',2);
+  outlinePath([[-11,-3],[10,-4],[10,24],[-12,24]],twilight?hue('legs','#518c87'):'#b68caa','#39334a',2);
   line(-8,18,7,18,twilight?'#9cf3da':'#ffe7bd',2);ctx.restore();
  }
  if(stage!=='front')return;
  if(e.body){
   const suit=e.body==='pillow-armor';
-  outlinePath([[100,134],[116,140],[124,140],[141,134],[150,160],[145,187],[96,187],[90,160]],twilight?(suit?'#668bc5':'#557da3'):(suit?'#ead1ac':'#be947f'),'#3d3b54',3);
+  outlinePath([[100,134],[116,140],[124,140],[141,134],[150,160],[145,187],[96,187],[90,160]],twilight?hue('body',suit?'#668bc5':'#557da3'):(suit?'#ead1ac':'#be947f'),'#3d3b54',3);
   line(100,147,113,155,twilight?'#bce8ff':'#ffedcf',3);line(140,147,128,155,twilight?'#bce8ff':'#ffedcf',3);
   if(twilight)polygon(120,167,8,4,suit?'#ffeab0':'#bce8ff',0);
   else line(103,179,138,179,'#b08077',2);
@@ -2385,7 +2441,7 @@ function paintGearParts(e,stage,a,swing){
  if(e.cloak){line(92,138,148,138,twilight?'#d6bcff':'#b9a0bb',4);oval(120,141,7,5,twilight?'#f9dc9a':'#e3be95')}
  if(e.hat){
   if(twilight){
-   outlinePath([[63,67],[92,62],[112,17],[130,2],[146,47],[152,61],[178,64],[181,72],[159,80],[81,80]],'#7061a9','#352d49',3);
+   outlinePath([[63,67],[92,62],[112,17],[130,2],[146,47],[152,61],[178,64],[181,72],[159,80],[81,80]],hue('hat','#7061a9'),'#352d49',3);
    line(91,63,152,63,'#f7d68d',5);polygon(126,38,6,4,'#ffe79a',0)
   }else{
    outlinePath([[66,68],[76,51],[91,41],[150,42],[166,53],[176,68],[149,75],[88,75]],'#a9aebc','#403c53',3);
@@ -2396,16 +2452,16 @@ function paintGearParts(e,stage,a,swing){
  if(e.hand){
   ctx.save();ctx.translate(165,184);ctx.rotate(.18+a*.75+(swing?Math.sin(swing*Math.PI)*1.24:0));
   if(!twilight){
-   line(0,12,24,-46,e.hand==='moon-wand'?'#be8c64':'#8b644d',7);
-   if(e.hand==='garden-axe')outlinePath([[18,-39],[22,-54],[32,-58],[39,-52],[34,-40]],'#b7adbb','#5d5868',2);
-   else if(e.hand==='twig-sword')line(16,-30,9,-43,'#8b644d',4);
+   line(0,12,24,-46,handStyle==='moon-wand'?'#be8c64':'#8b644d',7);
+   if(handStyle==='garden-axe')outlinePath([[18,-39],[22,-54],[32,-58],[39,-52],[34,-40]],'#b7adbb','#5d5868',2);
+   else if(handStyle==='twig-sword')line(16,-30,9,-43,'#8b644d',4);
    else line(23,-44,27,-51,'#504359',3);
   }else{
    const col=GEAR_META[e.hand]?.[4]||'#b6edff';
    line(0,13,9,-12,'#6c5875',8);
-   if(e.hand==='garden-axe'){
+   if(handStyle==='garden-axe'){
     line(6,-8,26,-48,'#ae90b1',6);outlinePath([[22,-49],[37,-64],[50,-53],[40,-39],[23,-40]],col,'#ffe6c0',3);
-   }else if(e.hand==='moon-wand'){
+   }else if(handStyle==='moon-wand'){
     line(6,-8,24,-55,col,6);polygon(26,-57,9,4,'#fce7ff',0);ring(26,-57,12,col,2);
    }else{
     outlinePath([[5,-9],[18,-50],[35,-70],[34,-49],[17,-6]],col,'#e9f8ff',3);line(2,-9,20,-1,'#e9d7b4',5);
