@@ -3,6 +3,8 @@
 import argparse
 import base64
 import hashlib
+import hmac
+import ipaddress
 from collections import defaultdict
 import json
 import math
@@ -34,6 +36,9 @@ STALE_INPUT = .55
 MAX_USERS = 40
 MAX_CHARACTERS = 6
 MAX_PROFILES = 100_000
+PASSWORD_ITERATIONS = 600_000
+ACCOUNT_SESSION_LIFETIME = 90*24*60*60
+MAX_ACCOUNT_SESSIONS = 8
 WS_SNAPSHOT_INTERVAL = .05
 WS_AUTH_DEADLINE = 2.5
 WS_BODY_LIMIT = 4096
@@ -157,6 +162,47 @@ def display_name(raw):
         return None
     return name
 
+def account_name(raw):
+    if not isinstance(raw,str) or len(raw)>96:
+        return None,None
+    value=unicodedata.normalize('NFKC',raw).strip(' ')
+    if not 3<=len(value)<=24 or not value[0].isalnum():
+        return None,None
+    if any(c not in '_.-' and unicodedata.category(c)[0] not in ('L','N','M') for c in value):
+        return None,None
+    return value,unicodedata.normalize('NFKC',value.casefold())
+
+def password_bytes(raw):
+    if not isinstance(raw,str) or not 8<=len(raw)<=128:
+        return None
+    try:
+        return raw.encode('utf-8')
+    except UnicodeError:
+        return None
+
+def password_record(raw):
+    salt=secrets.token_bytes(16)
+    value=hashlib.pbkdf2_hmac('sha256',raw,salt,PASSWORD_ITERATIONS,32)
+    return 'pbkdf2-sha256$%d$%s$%s'%(PASSWORD_ITERATIONS,base64.b64encode(salt).decode(),base64.b64encode(value).decode())
+
+def verify_password(raw,stored):
+    # Unknown usernames still spend the same password work and return the
+    # same error as incorrect passwords.
+    salt=bytes(16)
+    expected=bytes(32)
+    loops=PASSWORD_ITERATIONS
+    valid=False
+    if stored:
+        try:
+            scheme,iterations,salt64,expected64=stored.split('$')
+            ss,ee=base64.b64decode(salt64,validate=True),base64.b64decode(expected64,validate=True)
+            if scheme=='pbkdf2-sha256' and 600_000<=int(iterations)<=2_000_000 and len(ss)==16 and len(ee)==32:
+                salt,expected,loops,valid=ss,ee,int(iterations),True
+        except ValueError:
+            pass
+    actual=hashlib.pbkdf2_hmac('sha256',raw,salt,loops,32)
+    return hmac.compare_digest(actual,expected) and valid
+
 class Profiles:
     """One SQLite writer on the game lock. API keys themselves never touch disk."""
     def __init__(self,path):
@@ -183,6 +229,18 @@ class Profiles:
                 slots TEXT NOT NULL,
                 UNIQUE(owner_hash,name_key)
             );
+            CREATE TABLE IF NOT EXISTS accounts (
+                owner_hash TEXT PRIMARY KEY REFERENCES profiles(key_hash) ON DELETE CASCADE,
+                username TEXT NOT NULL,
+                username_key TEXT UNIQUE NOT NULL,
+                password_record TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS account_sessions (
+                key_hash TEXT PRIMARY KEY,
+                owner_hash TEXT NOT NULL REFERENCES accounts(owner_hash) ON DELETE CASCADE,
+                expires INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS account_sessions_owner ON account_sessions(owner_hash);
         """)
         self.conn.commit()
 
@@ -194,9 +252,65 @@ class Profiles:
 
     def owner(self,key):
         digest=self.key_hash(key)
-        if digest and self.conn.execute('SELECT 1 FROM profiles WHERE key_hash=?',(digest,)).fetchone():
+        if not digest:
+            return None
+        user=self.conn.execute('SELECT owner_hash FROM account_sessions WHERE key_hash=? AND expires>?',(digest,int(time.time()))).fetchone()
+        if user:
+            return user['owner_hash']
+        # A direct legacy browser key stops granting access as soon as an
+        # account claims that roster; the roster row and all hero IDs stay.
+        if self.conn.execute('SELECT 1 FROM profiles AS p WHERE key_hash=? AND NOT EXISTS (SELECT 1 FROM accounts WHERE owner_hash=p.key_hash)',(digest,)).fetchone():
             return digest
         return None
+
+    def readable_account(self,owner):
+        a=self.conn.execute('SELECT username FROM accounts WHERE owner_hash=?',(owner,)).fetchone()
+        return a['username'] if a else None
+
+    def lookup_account(self,name_key):
+        return self.conn.execute('SELECT * FROM accounts WHERE username_key=?',(name_key,)).fetchone()
+
+    def make_account_session(self,owner):
+        # Caller holds the store transaction; limit retained device sessions.
+        now=int(time.time())
+        key=secrets.token_urlsafe(32)
+        self.conn.execute('DELETE FROM account_sessions WHERE owner_hash=? AND expires<=?',(owner,now))
+        self.conn.execute('INSERT INTO account_sessions(key_hash,owner_hash,expires) VALUES (?,?,?)',
+            (self.key_hash(key),owner,now+ACCOUNT_SESSION_LIFETIME))
+        self.conn.execute('DELETE FROM account_sessions WHERE owner_hash=? AND rowid NOT IN (SELECT rowid FROM account_sessions WHERE owner_hash=? ORDER BY rowid DESC LIMIT ?)',
+            (owner,owner,MAX_ACCOUNT_SESSIONS))
+        return key
+
+    def register_account(self,name,name_key,password,guest):
+        owner=guest
+        with self.conn:
+            if owner is None:
+                if self.conn.execute('SELECT count(*) FROM profiles').fetchone()[0]>=MAX_PROFILES:
+                    return None,None
+                owner=secrets.token_hex(32)
+                self.conn.execute('INSERT INTO profiles VALUES (?)',(owner,))
+            self.conn.execute('INSERT INTO accounts(owner_hash,username,username_key,password_record) VALUES (?,?,?,?)',
+                (owner,name,name_key,password))
+            key=self.make_account_session(owner)
+        return owner,key
+
+    def merge_possible(self,owner,guest):
+        size=self.conn.execute('SELECT count(*) FROM characters WHERE owner_hash IN (?,?)',(owner,guest)).fetchone()[0]
+        conflict=self.conn.execute('SELECT 1 FROM characters AS a JOIN characters AS b ON a.name_key=b.name_key WHERE a.owner_hash=? AND b.owner_hash=? LIMIT 1',
+            (owner,guest)).fetchone()
+        return size<=MAX_CHARACTERS and not conflict
+
+    def sign_in(self,owner,guest):
+        with self.conn:
+            if guest is not None:
+                self.conn.execute('UPDATE characters SET owner_hash=? WHERE owner_hash=?',(owner,guest))
+                self.conn.execute('DELETE FROM profiles WHERE key_hash=?',(guest,))
+            return self.make_account_session(owner)
+
+    def end_session(self,key):
+        digest=self.key_hash(key)
+        with self.conn:
+            return self.conn.execute('DELETE FROM account_sessions WHERE key_hash=?',(digest,)).rowcount==1
 
     def new_key(self):
         if self.conn.execute('SELECT count(*) FROM profiles').fetchone()[0]>=MAX_PROFILES:
@@ -299,7 +413,75 @@ class Game:
         owner=self.profiles.owner(key)
         if not owner:
             return 401,{'error':'profile'}
-        return 200,dict(profileKey=key,characters=self.profiles.list(owner))
+        return 200,self.profile_view(key,owner)
+
+    def profile_view(self,key,owner):
+        out=dict(profileKey=key,characters=self.profiles.list(owner))
+        name=self.profiles.readable_account(owner)
+        if name:
+            out['username']=name
+        return out
+
+    def authenticate(self,data,register=False):
+        if not self.profiles:
+            return 503,{'error':'profiles_unavailable'}
+        username,name_key=account_name(data.get('username'))
+        password=password_bytes(data.get('password'))
+        if not username or not password:
+            if not register:
+                return 401,{'error':'credentials'}
+            return 400,{'error':'username' if not username else 'password'}
+        with self.cond:
+            existing=self.profiles.lookup_account(name_key)
+        if register and existing:
+            return 409,{'error':'username_taken'}
+        if register:
+            record=password_record(password)
+        elif not verify_password(password,existing['password_record'] if existing else None):
+            return 401,{'error':'credentials'}
+        with self.cond:
+            # Recheck after hashing without holding the simulation lock.
+            current=self.profiles.lookup_account(name_key)
+            if register and current:
+                return 409,{'error':'username_taken'}
+            if not register and (not current or current['password_record']!=existing['password_record']):
+                return 401,{'error':'credentials'}
+            owner=current['owner_hash'] if current else None
+            guest=None
+            if 'profileKey' in data:
+                candidate=self.profiles.owner(data['profileKey'])
+                if candidate is None:
+                    return 401,{'error':'profile'}
+                if candidate!=owner:
+                    if self.profiles.readable_account(candidate):
+                        return 409,{'error':'profile_linked'}
+                    if any(p.get('owner_hash')==candidate for p in self.players.values()):
+                        return 409,{'error':'profile_active'}
+                    if owner is not None and not self.profiles.merge_possible(owner,candidate):
+                        return 409,{'error':'merge_conflict'}
+                    guest=candidate
+            if register:
+                owner,key=self.profiles.register_account(username,name_key,record,guest)
+                if key is None:
+                    return 503,{'error':'profiles_full'}
+            else:
+                key=self.profiles.sign_in(owner,guest)
+            return (201 if register else 200),self.profile_view(key,owner)
+
+    def logout(self,data):
+        if not self.profiles:
+            return 503,{'error':'profiles_unavailable'}
+        key=data.get('profileKey')
+        owner=self.profiles.owner(key)
+        if not owner:
+            return 401,{'error':'profile'}
+        if not self.profiles.end_session(key):
+            return 409,{'error':'guest_profile'}
+        digest=self.profiles.key_hash(key)
+        for token,p in list(self.players.items()):
+            if p.get('session_hash')==digest:
+                self.disconnect(token,p)
+        return 200,{'ok':True}
 
     def create_character(self,data):
         if not self.profiles:
@@ -357,7 +539,7 @@ class Game:
         p=dict(id=self.next_id(),x=SPAWN[0],y=SPAWN[1],hp=100,face=1,color=self.rng.randrange(6),mx=0,my=0,seen=now,input_at=now,seq=0,room=None,origin=SPAWN,deck=deck,cd={},inv=0,shield=0,message=None,kills=0,side='dark' if shade else 'light',progression=progression,xp=0,level=1,points=0,ranks={starter:{'power':1,'haste':0}} if progression else {})
         p.update(vx=0,vy=0,look=sanitize_look(data.get('look')))
         if character is not None:
-            p.update(character_id=character['id'],owner_hash=owner,character_name=character['name'],
+            p.update(character_id=character['id'],owner_hash=owner,character_name=character['name'],session_hash=self.profiles.key_hash(data['profileKey']),
                      side=character['school'],look=character['look'],progression=True,xp=character['xp'],
                      level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'])
         self.players[token]=p
@@ -947,6 +1129,10 @@ class HttpServer(ThreadingMixIn,HTTPServer):
         self.limiter=threading.BoundedSemaphore(32)
         self.live_limiter=threading.BoundedSemaphore(MAX_USERS+4)
         self.live_tokens=set()
+        self.auth_limiter=threading.BoundedSemaphore(2)
+        self.auth_lock=threading.Lock()
+        self.auth_buckets={}
+        self.auth_window=0
         self.slot=threading.local()
         super().__init__(*args)
     def process_request(self,req,addr):
@@ -958,6 +1144,18 @@ class HttpServer(ThreadingMixIn,HTTPServer):
         except BaseException:
             self.limiter.release()
             raise
+    def allow_auth(self,addr):
+        now=int(time.monotonic())//60
+        with self.auth_lock:
+            if now!=self.auth_window:
+                self.auth_buckets.clear()
+                self.auth_window=now
+            since=self.auth_buckets.get(addr,0)
+            if since>=12 or (not since and len(self.auth_buckets)>=2048):
+                return False
+            self.auth_buckets[addr]=since+1
+            return True
+
     def handoff_live_slot(self):
         if not self.live_limiter.acquire(blocking=False):
             return False
@@ -974,7 +1172,7 @@ class HttpServer(ThreadingMixIn,HTTPServer):
             else:
                 self.limiter.release()
 
-def make_http(host,port,origin,g):
+def make_http(host,port,origin,g,*,trust_proxy=False):
     class Handler(BaseHTTPRequestHandler):
         protocol_version='HTTP/1.0'
         server_version='Nightmares'
@@ -1042,9 +1240,9 @@ def make_http(host,port,origin,g):
                 out=dict(ok=True,state='awake' if g.players else 'sleeping',players=len(g.players),rooms=len(g.rooms))
             self.respond(200,out)
         def do_OPTIONS(self):
-            self.respond(204 if self.path in ('/api/join','/api/step','/api/health','/api/profile','/api/character') and self.headers.get('Origin')==origin else 403)
+            self.respond(204 if self.path in ('/api/join','/api/step','/api/health','/api/profile','/api/character','/api/register','/api/login','/api/logout') and self.headers.get('Origin')==origin else 403)
         def do_POST(self):
-            if self.path not in ('/api/join','/api/step','/api/profile','/api/character'):
+            if self.path not in ('/api/join','/api/step','/api/profile','/api/character','/api/register','/api/login','/api/logout'):
                 return self.respond(404,{'error':'not_found'})
             if self.headers.get('Origin')!=origin:
                 return self.respond(403,{'error':'origin'})
@@ -1062,9 +1260,23 @@ def make_http(host,port,origin,g):
             except (ValueError,RecursionError,UnicodeError,OSError):
                 return self.respond(400,{'error':'json'})
             try:
-                with g.cond:
-                    callback={'/api/join':g.join,'/api/step':g.step,'/api/profile':g.profile,'/api/character':g.create_character}[self.path]
-                    status,result=callback(body)
+                if self.path in ('/api/register','/api/login'):
+                    addr=self.client_address[0]
+                    if trust_proxy and ipaddress.ip_address(addr).is_loopback:
+                        try:
+                            addr=str(ipaddress.ip_address(self.headers.get('X-Real-IP','')))
+                        except ValueError:
+                            pass
+                    if not self.server.allow_auth(addr) or not self.server.auth_limiter.acquire(blocking=False):
+                        return self.respond(429,{'error':'rate'})
+                    try:
+                        status,result=g.authenticate(body,register=self.path=='/api/register')
+                    finally:
+                        self.server.auth_limiter.release()
+                else:
+                    with g.cond:
+                        callback={'/api/join':g.join,'/api/step':g.step,'/api/profile':g.profile,'/api/character':g.create_character,'/api/logout':g.logout}[self.path]
+                        status,result=callback(body)
             except sqlite3.Error:
                 status,result=503,{'error':'profiles_unavailable'}
             self.respond(status,result)
@@ -1078,4 +1290,4 @@ if __name__=='__main__':
     a=parser.parse_args()
     g=Game(db_path=os.getenv('NIGHTMARES_DB_PATH'))
     threading.Thread(target=g.serve_ticks,daemon=True).start()
-    make_http(a.host,a.port,a.origin,g).serve_forever()
+    make_http(a.host,a.port,a.origin,g,trust_proxy=os.getenv('NIGHTMARES_TRUST_PROXY')=='1').serve_forever()

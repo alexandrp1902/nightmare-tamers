@@ -65,7 +65,7 @@ header,#veil,.spell,#screen,#pause,.action,.mini{font-family:system-ui,sans-seri
 .moon-icon{margin:12px auto 0;width:58px;height:58px;line-height:53px;border-radius:50%;font-size:41px;border:1px solid #e8c1a08a;color:#ffe2ae;background:#a8878635;box-shadow:0 0 30px #f4c38e38}
 .hero-menu h1{font-size:clamp(38px,9.5vw,60px);letter-spacing:-.065em;margin:8px 0 14px}.hero-menu h1 em{color:#ffe0a1;font-style:normal}.hero-menu p{color:#e0d9ed}.home-actions{margin-top:22px}
 .action span{float:right}
-#creator{background:#121830e9}
+#creator{background:#121830e9;z-index:7}
 .creator-card{width:min(100%,550px);padding:clamp(10px,4vw,20px);border:1px solid #8476a5;background:linear-gradient(160deg,#2c2d50,#24283f);border-radius:22px;box-shadow:0 14px 60px #0e142bbb}
 .creator-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}
 .creator-head h2{margin:2px 0;font-size:clamp(21px,6vw,32px);line-height:1.04}
@@ -139,7 +139,7 @@ main.focus-game #bossBar{top:104px}
 #netDebug{position:absolute;z-index:8;left:8px;right:8px;top:80px;padding:5px;color:#e7fff1;background:#15243eee;font:11px system-ui;pointer-events:none}
 #round{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-#roster{background:#141932ed;touch-action:pan-y}
+#roster{background:#141932ed;touch-action:pan-y;z-index:7}
 #creator,#roster{-webkit-overflow-scrolling:touch;touch-action:pan-y}
 #characterList{display:grid;gap:8px;max-height:none}
 .character-tile{width:100%;display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:10px;text-align:left;background:#242d4a;border:1px solid #806d9e;color:#fff0ca;border-radius:12px;padding:3px 10px;font-size:15px;min-height:66px}
@@ -210,6 +210,11 @@ main.focus-game #bossBar{top:104px}
 .deck-caption{min-height:14px;margin:0 0 2px}
  .tree-top .battle-belt{margin-bottom:3px}#treeStatus{font-size:11px}
 }
+
+.account-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;margin:8px 0;border:1px solid #74769d;border-radius:11px;background:#1d2442}
+.account-bar b,.account-bar small{display:block;overflow-wrap:anywhere}.account-bar small,.account-pane p{color:#d7d0eb;font-size:11px;margin:3px 0}
+.account-bar .mini{flex:none;min-height:37px}.account-tabs{display:flex;gap:5px}.account-tabs .mini{min-height:38px}
+.account-tabs .mini:last-child{margin-left:auto}.account-tabs [aria-pressed=true]{background:#ffe0a2;color:#271f38}
 </style>
 <main><header><div><b id="hp">♥ 100 / 100</b><meter id="life" min="0" max="100" value="100"></meter></div><div id="clock">05:00</div><div><b id="round">Волна 1</b><small id="score">Паучков: 0</small></div><button id="pause" aria-label="Пауза">Ⅱ</button><button id="screen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">⛶</button></header><div id="field"><span id="onlineTag" hidden>Сеть</span><div id="bossBar" hidden><b id="bossName">Паук-кошмар</b><progress id="bossHp" max="36" value="36" aria-label="Здоровье паука-кошмара"></progress></div><button id="veil" hidden>☾ Войти в Сумрак</button><button id="skillsToggle" class="mini" hidden>✦ Навыки</button><canvas id="map" aria-label="Игровое поле"></canvas><div id="cue"><span>Укротители кошмаров</span></div></div>
 <footer><div id="stick" aria-label="Джойстик"><span>✦</span><div id="knob"></div></div><div class="controls"></div></footer>
@@ -225,6 +230,14 @@ main.focus-game #bossBar{top:104px}
 <div id="roster" class="front" hidden><section class="creator-card roster-card" aria-labelledby="rosterTitle">
  <div class="creator-head"><div><div class="kicker">ОБЩИЙ ГОРОД</div><h2 id="rosterTitle">Твои герои</h2></div><button id="rosterBack" type="button" class="mini">← Меню</button></div>
  <p class="roster-explain">У каждого героя свой уровень, навыки и четыре боевых слота.</p>
+ <div id="accountBar" class="account-bar" hidden><div><b id="accountName"></b><small id="accountNote"></small></div><button id="accountToggle" type="button" class="mini">Войти</button><button id="accountLogout" type="button" class="mini" hidden>Выйти</button></div>
+ <section id="accountPane" class="profile-extra account-pane" hidden aria-label="Вход в аккаунт">
+  <nav class="account-tabs" aria-label="Вход или регистрация"><button id="accountSignIn" type="button" class="mini">Войти</button><button id="accountSignUp" type="button" class="mini">Создать аккаунт</button><button id="accountClose" type="button" class="mini" aria-label="Закрыть">×</button></nav>
+  <form id="accountForm"><label>Логин<input id="accountUser" name="username" type="text" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+   <label>Пароль<input id="accountPass" name="password" type="password" required minlength="8" maxlength="128" autocomplete="current-password"></label>
+   <p id="accountHelp"></p><button type="submit" id="accountSubmit" class="action">Войти</button>
+  </form>
+ </section>
  <p id="rosterStatus" role="status"></p><button class="mini" id="rosterRetry" type="button" hidden>↻ Повторить</button>
  <div id="characterList"></div><p id="rosterEmpty" hidden>Пока здесь никого нет. Создай первого героя для общего города.</p>
  <button id="switchDevice" type="button" class="action secondary" hidden>Войти этим героем здесь</button>
@@ -1329,7 +1342,7 @@ function renderTree(){
   library.append(tip)
  }
  for(const g of ['fire','ice','earth','storm',mage]){
-  const b=tap('mini',branchNames[g],()=>{branch=g;treeDetail=null;$('treeScroll').scrollTop=0;renderTree()});
+  const b=tap('mini',({ice:'Лёд',earth:'Земля',storm:'Молния'})[g]||branchNames[g],()=>{branch=g;treeDetail=null;$('treeScroll').scrollTop=0;renderTree()});
   b.setAttribute('aria-pressed',String(branch===g));tabs.append(b);
  }
  const area=$('treeBranches');area.replaceChildren();
@@ -1454,8 +1467,67 @@ function refreshProfileState(p){
 }
 function profileStatus(msg){$('rosterStatus').textContent=msg}
 function profileError(e){
- const messages={name_taken:'Уже есть герой с таким именем.',name:'Нужен псевдоним: 1–24 буквы или цифры. Можно пробел и дефис.',character_limit:'Уже создано шесть героев.',profile:'Код профиля не найден. Проверь, что он скопирован целиком.',character:'Герой больше не найден.',character_active:'Этот герой уже в игре. Можно продолжить здесь.',full:'Город заполнен. Попробуй чуть позже.'};
+ const messages={username:'Логин: 3–24 буквы, цифры, точки, дефисы или подчёркивания.',password:'Пароль должен содержать от 8 до 128 символов.',credentials:'Неверный логин или пароль.',username_taken:'Этот логин уже занят. Выбери другой или войди.',profile_linked:'Этот профиль уже привязан к аккаунту. Войди по логину и паролю.',profile_active:'Сначала выйди этим героем из игры на другом устройстве.',merge_conflict:'Не удалось объединить героев: совпадают имена или суммарно больше шести героев. Гостевой профиль не изменился.',rate:'Слишком много попыток. Подожди минуту.',name_taken:'Уже есть герой с таким именем.',name:'Нужен псевдоним: 1–24 буквы или цифры. Можно пробел и дефис.',character_limit:'Уже создано шесть героев.',profile:'Код профиля не найден. Проверь, что он скопирован целиком.',character:'Герой больше не найден.',character_active:'Этот герой уже в игре. Можно продолжить здесь.',full:'Город заполнен. Попробуй чуть позже.'};
  return messages[e.code]||(e.status===503?'Сохранения временно недоступны. Попробуй позже.':'Не удалось связаться с сервером. Попробуй ещё раз.');
+}
+let accountMode='login';
+function safeAccountEndpoint(){
+ const api=apiRoot();
+ return api===API_DEFAULT || ['localhost','127.0.0.1'].includes(location.hostname)&&['localhost','127.0.0.1'].includes(new URL(api).hostname);
+}
+function renderAccount(){
+ const trusted=safeAccountEndpoint(), user=savedProfile?.username;
+ $('accountBar').hidden=!trusted;$('accountToggle').hidden=!!user;$('accountLogout').hidden=!user;
+ $('accountToggle').disabled=profileBusy||joining;$('accountLogout').disabled=profileBusy||joining;
+ $('accountName').textContent=user||'Гостевой профиль';
+ $('accountNote').textContent=user?'Герои привязаны к аккаунту':'Вход по логину и паролю на любом устройстве';
+ $('showRecovery').hidden=!savedProfile||!!user;$('showRestore').hidden=!!user;
+ $('accountHelp').textContent=(accountMode==='register'?'Логин: 3–24 символа, пароль: минимум 8. ':'')+
+  (!user&&savedProfile?.characters.length?'Герои из этого браузера перейдут в аккаунт вместе с прогрессом.':'');
+}
+function showAccount(mode,focus=true){
+ if(profileBusy||joining||!safeAccountEndpoint())return;
+ accountMode=mode;$('accountPane').hidden=false;$('accountPass').value='';
+ $('accountPass').autocomplete=mode==='register'?'new-password':'current-password';
+ $('accountSignIn').setAttribute('aria-pressed',String(mode==='login'));$('accountSignUp').setAttribute('aria-pressed',String(mode==='register'));
+ $('accountSubmit').textContent=mode==='register'?'Создать аккаунт':'Войти';
+ $('recovery').hidden=true;$('recoveryCode').value='';$('restore').hidden=true;$('restoreCode').value='';
+ renderAccount();if(focus)$('accountUser').focus();
+}
+function closeAccount(){ $('accountPane').hidden=true;$('accountPass').value='' }
+async function accountSubmit(e){
+ e.preventDefault();
+ if(profileBusy||joining||!safeAccountEndpoint()||savedProfile?.username)return;
+ const username=$('accountUser').value.trim(), password=$('accountPass').value, path=accountMode, profileKey=savedProfile?.profileKey;
+ const attempt=++profileSerial;profileBusy=true;
+ for(const id of ['accountSubmit','rosterBack','accountClose'])$(id).disabled=true;
+ profileStatus(path==='register'?'Создаём аккаунт…':'Входим…');renderRoster();
+ try{
+  const next=await apiPost(apiRoot(),path,{username,password,...(profileKey?{profileKey}:{})});
+  if(attempt!==profileSerial||mode!=='roster')return;
+  refreshProfileState(next);closeAccount();$('accountUser').value='';$('rosterRetry').hidden=true;
+  profileStatus(path==='register'?'Аккаунт создан.':'Ты вошёл в аккаунт.');
+ }catch(err){if(attempt===profileSerial){profileStatus(profileError(err));$('accountPass').value='';$('accountPass').focus()}}
+ finally{
+  for(const id of ['accountSubmit','rosterBack','accountClose'])$(id).disabled=false;
+  if(attempt===profileSerial){profileBusy=false;renderRoster()}
+ }
+}
+async function signOut(){
+ if(profileBusy||joining||!savedProfile?.username||!safeAccountEndpoint())return;
+ const {profileKey,username}=savedProfile;profileBusy=true;const attempt=++profileSerial;
+ $('rosterBack').disabled=true;renderRoster();
+ try{
+  try{await apiPost(apiRoot(),'logout',{profileKey})}catch(e){if(e.status!==401)throw e}
+  if(attempt!==profileSerial||mode!=='roster')return;
+  try{localStorage.removeItem(profileStorage())}catch(_){}
+  savedProfile=null;profileKeyNotice=false;
+  $('accountUser').value=username;profileStatus('Ты вышел. Герои остались в аккаунте.');
+ }catch(e){profileStatus(profileError(e))}
+ finally{
+  $('rosterBack').disabled=false;
+  if(attempt===profileSerial){profileBusy=false;renderRoster();if(!savedProfile)showAccount('login',false)}
+ }
 }
 function renderRoster(){
  const list=$('characterList');list.replaceChildren();
@@ -1464,7 +1536,7 @@ function renderRoster(){
  $('newHero').disabled=!savedProfile||chars.length>=PROFILE_LIMIT||profileBusy||joining;
  $('newHero').textContent=chars.length>=PROFILE_LIMIT?'Все 6 мест заняты':'+ Создать героя';
  $('profileCount').textContent=savedProfile?chars.length+' из '+PROFILE_LIMIT:'';
- $('showRecovery').hidden=!savedProfile;
+ renderAccount();
  $('switchDevice').hidden=!changingHero||joining;
  for(const hero of chars){
   const tile=document.createElement('button');tile.type='button';tile.className='character-tile';tile.dataset.characterId=hero.id;tile.disabled=joining||profileBusy;
@@ -1483,14 +1555,14 @@ async function openRoster(msg=''){
  const attempt=++profileSerial;
  if(net)return;
  makingHero=false;changingHero=null;mode='roster';displayFront('roster');$('roster').scrollTop=0;profileBusy=true;
- $('recovery').hidden=true;$('restore').hidden=true;$('recoveryCode').value='';$('restoreCode').value='';
+ closeAccount();$('recovery').hidden=true;$('restore').hidden=true;$('recoveryCode').value='';$('restoreCode').value='';
  $('rosterRetry').hidden=true;profileStatus(msg||'Загружаем героев…');renderRoster();
  const key=savedProfile?.profileKey||savedProfileKey();
  try{
   const p=await apiPost(apiRoot(),'profile',key?{profileKey:key}:{});
   if(attempt!==profileSerial||mode!=='roster')return;
   refreshProfileState(p);profileStatus(msg||(profileKeyNotice?'Браузер не запоминает профиль. Сохрани код восстановления.':''));
- }catch(e){if(attempt===profileSerial&&mode==='roster'){profileStatus(profileError(e));$('rosterRetry').hidden=false;}}
+ }catch(e){if(attempt===profileSerial&&mode==='roster'){if(e.status===401)savedProfile=null;profileStatus(e.status===401?'Сессия закончилась. Войди в аккаунт или введи код гостевого профиля.':profileError(e));$('rosterRetry').hidden=false;}}
  finally{if(attempt===profileSerial&&mode==='roster'){profileBusy=false;renderRoster()}}
 }
 function resetRosterPane(){
@@ -1540,6 +1612,9 @@ function setupProfile(){
  };
  $('showRestore').onclick=()=>{$('restore').hidden=!$('restore').hidden;if(!$('restore').hidden)$('restoreCode').focus();};
  $('restoreApply').onclick=restoreProfile;
+ $('accountToggle').onclick=()=>showAccount('login');$('accountSignIn').onclick=()=>showAccount('login');
+ $('accountSignUp').onclick=()=>showAccount('register');$('accountClose').onclick=closeAccount;
+ $('accountLogout').onclick=signOut;$('accountForm').onsubmit=accountSubmit;
 }
 async function onlineJoin(hero=null,resume=false){
  if(joining||net||hero&&(!savedProfile||mode!=='roster'))return;

@@ -122,6 +122,35 @@ async function uiOnlineSlots(t){
  await awaitFor(()=>t.ev('net?.s?.slots[3]==='+JSON.stringify(k)));
  console.log('PASS drag-to-slot persists after a real online reconnect');
 }
+
+async function uiAccount(t){
+ await t.ev("$('homeOnline').click()");
+ await awaitFor(()=>t.ev("mode==='roster' && !profileBusy && !!savedProfile"));
+ const id=await createThroughUI(t,aLook,'Сохранённый герой');
+ const name='Workshop'+Date.now().toString(36), pass='test-only-SpellBook!42';
+ const put=async(password)=>t.ev("$('accountUser').value="+JSON.stringify(name)+";$('accountPass').value="+JSON.stringify(password)+";$('accountForm').requestSubmit()");
+ await t.ev("$('accountToggle').click();$('accountSignUp').click()");
+ assert.equal(await t.ev("$('accountPass').autocomplete"),'new-password');
+ await put(pass);
+ await awaitFor(()=>t.ev("!profileBusy&&savedProfile?.username==="+JSON.stringify(name)));
+ assert.equal(await t.ev("savedProfile.characters[0].id"),id);
+ assert.equal(await t.ev("$('showRecovery').hidden"),true);
+ assert.equal(await t.ev("$('accountPass').value"),'');
+ await t.ev("$('accountLogout').click()");
+ await awaitFor(()=>t.ev("!profileBusy&&!savedProfile&&!savedProfileKey()"));
+ await t.cmd('Page.reload');
+ await awaitFor(()=>t.ev("document.readyState==='complete'&&!$('home').hidden"));
+ await t.ev("$('homeOnline').click()");
+ await awaitFor(()=>t.ev("!profileBusy&&savedProfile?.characters.length===0"));
+ await t.ev("$('accountToggle').click()");
+ await put('not-the-test-password');
+ await awaitFor(()=>t.ev("!profileBusy&&$('rosterStatus').textContent.startsWith('Неверный')"));
+ await put(pass);
+ await awaitFor(()=>t.ev("!profileBusy&&savedProfile?.username==="+JSON.stringify(name)));
+ assert.deepEqual(await t.ev("savedProfile.characters.map(c=>c.id)"),[id]);
+ assert.deepEqual(t.errors,[]);
+ console.log('PASS register/link same roster, revoke session, login from fresh guest, preserve hero ID');
+}
 const aLook={face:1,skin:4,hair:2,dye:1,hat:2,top:7,fit:0,pants:3,lower:1};
 const bLook={face:5,skin:1,hair:3,dye:4,hat:3,top:2,fit:2,pants:6,lower:2};
 async function createThroughUI(t,look,name,school='light'){
@@ -166,6 +195,9 @@ function assertMotion(data,sign){
  const url=process.argv[2]||await localPage();
  const port=await awaitFor(()=>{try{return fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
  const debug='http://127.0.0.1:'+port;
+ if(process.env.NIGHTMARE_TEST_ACCOUNT==='1'){
+  const work=await tab(debug,url,20);await uiAccount(work);return;
+ }
  if(process.env.NIGHTMARE_TEST_WORKSHOP==='1'){
   const work=await tab(debug,url,20);await uiWorkshop(work);await enter(work,aLook);await uiOnlineSlots(work);return;
  }
