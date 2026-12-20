@@ -155,6 +155,61 @@ main.focus-game #bossBar{top:104px}
 .profile-extra input,.hero-profile-fields input{color:#f7e8c9;font:inherit;width:100%;min-height:39px;border:1px solid #807ca4;border-radius:7px;background:#282e50;padding:6px 8px;margin:3px 0 6px;touch-action:manipulation;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;font-size:16px}
 .hero-profile-fields{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .hero-profile-fields label,.profile-extra label{margin:2px 0;font-size:12px}.hero-profile-fields select{margin-top:3px;min-height:39px;font-size:16px}
+
+/* Wardrobe and grimoire: touchable inventory, not form controls. */
+#customOptions{display:block;min-width:0}
+.wardrobe-tabs,.school-picker{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:0 0 9px}
+.wardrobe-tabs button[aria-pressed=true],.school-choice[aria-pressed=true]{color:#fff0bc;border-color:#f2c674;background:linear-gradient(150deg,#655148,#3b344e)}
+.wardrobe-shelf{margin:10px 0 12px}
+.wardrobe-shelf h3{font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}
+.wardrobe-shelf h3 small{color:#cfc8ef;font-weight:500;text-align:right;font-size:11px}
+.wardrobe-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:5px}
+.wardrobe-pick,.school-choice,.battle-slot,.spell-tile,.talent-tile{min-width:0;position:relative;color:#f5f0ff;background:linear-gradient(150deg,#33395d,#232641);border:1px solid #62698c;border-radius:10px;cursor:pointer}
+.wardrobe-pick{height:53px;padding:3px;display:grid;place-items:center}
+.wardrobe-pick svg{display:block;width:100%;height:100%;max-width:70px;max-height:45px}
+.wardrobe-pick[aria-pressed=true],.spell-tile[aria-pressed=true],.talent-tile[aria-pressed=true],.battle-slot.slot-chosen{border-color:#ffe0a0;box-shadow:inset 0 0 0 1px #e3a95b;background:linear-gradient(150deg,#575277,#393451)}
+.swatch-row{grid-template-columns:repeat(auto-fit,minmax(38px,1fr))}
+.swatch-row .wardrobe-pick{height:44px}
+.swatch{width:24px;height:24px;border-radius:50%;border:1px solid #ffffff77}
+.school-choice{display:flex;gap:6px;align-items:center;justify-content:center;min-height:46px;padding:4px;font-size:13px}
+.spell-glyph{--tone:#a3a9c7;display:grid;place-items:center;width:34px;height:34px;border-radius:9px;border:1px solid var(--tone);background:radial-gradient(circle at 45% 36%,#ffffff27,#111329 75%);color:var(--tone);text-shadow:0 0 9px var(--tone);font-size:23px;line-height:1;flex:none;pointer-events:none}
+.school-choice .spell-glyph{width:29px;height:29px;font-size:19px}
+.quick-picker{margin-top:10px;font-size:12px;color:#d8cdef}.quick-picker>div{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.quick-picker button{min-height:36px;font-size:11px}.quick-picker button[aria-pressed=true]{background:#ffe0a2;color:#221b30}
+.deck-caption{display:flex;min-height:21px;justify-content:space-between;gap:7px;align-items:center;color:#ebe4ff;font-size:12px;margin:2px 0 4px}
+.deck-caption span{font-size:10px;color:#c9c9e7;text-align:right}
+.battle-belt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:7px}
+.battle-slot{touch-action:none;display:grid;justify-items:center;gap:2px;padding:5px 2px 3px;min-height:58px}
+.slot-number{position:absolute;top:4px;left:5px;font-size:10px;font-weight:800;color:#e2d6f3}
+.slot-label{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.battle-slot.slot-available{border-color:#a89ecb}
+.battle-slot.drop-ready{outline:2px solid #ffe2a1;box-shadow:0 0 12px #ffe2a177;background:#5f5083}
+.spell-inventory{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
+.spell-tile,.talent-tile{display:grid;justify-items:center;align-content:start;gap:3px;padding:7px 3px 6px;font-size:11px;line-height:1.1;text-align:center}
+.spell-tile{touch-action:pan-y;min-height:74px}.spell-tile .spell-glyph{pointer-events:auto;touch-action:none;cursor:grab}
+.spell-tile strong,.talent-tile strong{overflow-wrap:anywhere}
+.spell-tile small,.talent-tile small{color:#c6bfdf;font-size:10px}
+.spell-ghost{position:fixed;z-index:9999;transform:translate(-50%,-50%) scale(1.18);box-shadow:0 7px 20px #040514c9;pointer-events:none}
+.picked-description,.equipped-tip{font-size:12px;color:#e1dafa;margin:6px 0 9px}
+.equipped-tip{display:flex;gap:7px;align-items:center;justify-content:space-between}
+.equipped-tip .mini{min-height:36px;flex:none}
+#treePanel .skill-card{background:radial-gradient(ellipse at 50% 15%,#25284e,#151a31 68%)}
+.tree-top>#learnedDeck{max-width:590px;margin:0 auto}
+#treeStatus{margin:4px 0}
+#treeTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+#treeTabs .mini{min-height:40px;font-size:10px;line-height:1.05;padding:3px 1px;white-space:normal}
+#learnedLibrary{max-width:850px;margin:0 auto 10px;padding:8px;border:1px solid #4d5378;border-radius:12px;background:#1d2341}
+#learnedLibrary .section-label{margin:0 0 7px;color:#e0d6ff}
+.talent-tile{width:clamp(72px,24vw,116px);min-height:74px}
+.talent-locked .spell-glyph{filter:saturate(.4);opacity:.65}
+.talent-details{max-width:480px;margin:12px auto 4px;padding:10px;background:#222a4a;border:1px solid #7777a2;border-radius:12px}
+.talent-heading{display:flex;align-items:center;gap:7px}.talent-heading>span:last-child{font-size:12px;color:#efdaab;margin-left:auto}
+.talent-details p,.talent-details small{font-size:12px;color:#e1dafa;margin:6px 0}
+@media(orientation:landscape) and (max-height:480px){
+ #treeTabs .mini{min-height:27px}.tree-top .spell-glyph{width:25px;height:25px;font-size:17px}
+ .tree-top .battle-slot{min-height:41px;padding:2px}.tree-top .quick-picker{margin-top:10px;font-size:12px;color:#d8cdef}.quick-picker>div{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.quick-picker button{min-height:36px;font-size:11px}.quick-picker button[aria-pressed=true]{background:#ffe0a2;color:#221b30}
+.deck-caption{min-height:14px;margin:0 0 2px}
+ .tree-top .battle-belt{margin-bottom:3px}#treeStatus{font-size:11px}
+}
 </style>
 <main><header><div><b id="hp">♥ 100 / 100</b><meter id="life" min="0" max="100" value="100"></meter></div><div id="clock">05:00</div><div><b id="round">Волна 1</b><small id="score">Паучков: 0</small></div><button id="pause" aria-label="Пауза">Ⅱ</button><button id="screen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">⛶</button></header><div id="field"><span id="onlineTag" hidden>Сеть</span><div id="bossBar" hidden><b id="bossName">Паук-кошмар</b><progress id="bossHp" max="36" value="36" aria-label="Здоровье паука-кошмара"></progress></div><button id="veil" hidden>☾ Войти в Сумрак</button><button id="skillsToggle" class="mini" hidden>✦ Навыки</button><canvas id="map" aria-label="Игровое поле"></canvas><div id="cue"><span>Укротители кошмаров</span></div></div>
 <footer><div id="stick" aria-label="Джойстик"><span>✦</span><div id="knob"></div></div><div class="controls"></div></footer>
@@ -181,23 +236,20 @@ main.focus-game #bossBar{top:104px}
 <div id="creator" class="front" hidden>
  <section class="creator-card" aria-labelledby="creatorTitle">
   <div class="creator-head"><div><div class="kicker">УКРОТИТЕЛИ КОШМАРОВ</div><h2 id="creatorTitle">Создай героя</h2></div><button id="creatorBack" type="button" class="mini">← Меню</button></div>
-  <div id="heroProfileFields" class="hero-profile-fields" hidden><label>Псевдоним<input id="heroName" type="text" maxlength="24" autocomplete="off" placeholder="Имя героя"></label><label>Школа магии<select id="creatorSchool"><option value="light">☀ Свет</option><option value="dark">☾ Тьма</option></select></label></div>
+  <div id="heroProfileFields" class="hero-profile-fields" hidden><label>Псевдоним<input id="heroName" type="text" maxlength="24" autocomplete="off" placeholder="Имя героя"></label><input id="creatorSchool" type="hidden" value="light"><div class="school-picker" id="profileSchools"></div></div>
   <div class="creator-tabs" id="creatorTabs" aria-label="Настройки героя"><button id="looksTab" class="mini" type="button" aria-pressed="true">Внешность</button><button id="magicTab" class="mini" type="button" aria-pressed="false">Заклинания · 4 слота</button></div><div class="creator-content" id="looksPane">
    <div class="avatar-stage"><svg id="avatarPreview" viewBox="0 0 240 250" role="img" aria-label="Собранный персонаж"></svg><button id="roll" type="button" class="mini">⟳ Случайный образ</button></div>
    <div class="custom-options" id="customOptions"></div>
   </div>
-  <div id="magicPane" class="magic-details" hidden><label>Выбери мага<select id="mage"><option value="light">☀ Светлый маг</option><option value="dark">☾ Тёмный маг</option></select></label><div class="deck-note">На полигоне можно выбрать любые 4 доступных магу заклинания. В обычной игре начнёшь с одного и откроешь остальные за опыт.</div><div class="presets"><button class="mini" id="preset-balance">Баланс</button><button class="mini" id="preset-control">Контроль</button><button class="mini" id="preset-combo">Лёд + огонь</button><button class="mini" id="preset-mobile">Подвижность</button></div><div class="spell-grid" id="loadout"></div></div>
+  <input id="mage" type="hidden" value="light"><div id="magicPane" class="magic-details" hidden><div class="school-picker" id="practiceSchools"></div><div class="deck-note">На полигоне можно выбрать любые 4 доступных магу заклинания. В обычной игре начнёшь с одного и откроешь остальные за опыт.</div><div class="presets"><button class="mini" id="preset-balance">Баланс</button><button class="mini" id="preset-control">Контроль</button><button class="mini" id="preset-combo">Лёд + огонь</button><button class="mini" id="preset-mobile">Подвижность</button></div><div id="loadout"></div><div id="practiceSpells"></div></div>
 <div class="creator-actions" id="soloActions"><button class="action" id="launch">Играть одному <span>→</span></button><button class="action secondary" id="launchQuick">Полигон · 45 сек</button></div>
 <button class="action" id="launchOnline">Твои герои · онлайн</button><button class="action" id="saveHero" type="button" hidden>Сохранить героя</button><p class="note" id="creatorPractice">В одиночной и сетевой игре навыки открываются за опыт. На полигоне можно сразу собрать любые четыре заклинания своего мага.</p><p id="onlineStatus" role="status"></p>
-<label class="quick-select" id="quickLabel" for="quickDream">Кошмар для полигона</label>
-<select id="quickDream" aria-label="Кошмар для полигона">
-<option value="0">1 · Паучий двор</option><option value="1">2 · Лунные крыши</option><option value="2">3 · Змеиный сад</option><option value="3">4 · Город костяных фонарей</option><option value="4">5 · Зеркальный квартал</option>
-</select>
+<input id="quickDream" type="hidden" value="0"><div id="quickLabel" class="quick-picker"><span>Кошмар для полигона</span><div id="quickChoices"></div></div>
  </section>
 </div>
 <div id="modal"><section class="card" aria-labelledby="title"><div class="kicker">УКРОТИТЕЛИ КОШМАРОВ · ИСПЫТАНИЕ 01</div><h1 id="title">Пять минут<br>до рассвета</h1><p id="intro">Найди дом Лёвы у перекрёстка. Встань в светящийся круг на улице и войди в сон.</p><p id="how">Левый стик двигает героя. Выбери Луч или Лужу один раз, затем касайся поля для каждого удара. Щит и Волна срабатывают сразу.</p><button class="action" id="start">Играть · 5 минут</button><button class="action secondary" id="quick">Быстрый тест · 45 секунд</button><p class="note" id="desktop">На компьютере: WASD / стрелки, 1–4 и мышь.</p></section></div>
 <div id="netDebug" hidden></div>
-<div id="treePanel" class="front" hidden><section class="creator-card skill-card" aria-labelledby="treeTitle"><div class="tree-top"><div class="creator-head"><div><div class="kicker">АКАДЕМИЯ МАГИИ</div><h2 id="treeTitle">Дерево навыков</h2></div><button id="treeClose" class="mini">← В город</button></div><p id="treeStatus" role="status"></p><nav id="treeTabs" aria-label="Стихии"></nav></div><div id="treeScroll"><div id="treeBranches"></div><section class="tree-belt"><h3>Четыре боевых слота</h3><p class="tree-note">В каждом навыке до пяти очков. «Сила» усиливает действие, «Откат» позволяет применять его чаще.</p><div id="learnedDeck" class="spell-grid"></div></section></div></section></div>
+<div id="treePanel" class="front" hidden><section class="creator-card skill-card" aria-labelledby="treeTitle"><div class="tree-top"><div class="creator-head"><div><div class="kicker">АКАДЕМИЯ МАГИИ</div><h2 id="treeTitle">Дерево навыков</h2></div><button id="treeClose" class="mini">← В город</button></div><p id="treeStatus" role="status"></p><div id="learnedDeck"></div><nav id="treeTabs" aria-label="Стихии"></nav></div><div id="treeScroll"><section id="learnedLibrary"></section><div id="treeBranches"></div></div></section></div>
 <section id="screenHelp" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden><div class="card"><button id="closeHelp" aria-label="Закрыть подсказку">×</button><h2 id="helpTitle">Как убрать панели браузера</h2><p>Этот браузер не позволяет скрыть свои панели кнопкой игры.</p><p><strong>На iPhone:</strong> открой игру в Safari → «Поделиться» → «На экран „Домой“». Оставь включённым «Открыть как веб-приложение», если этот переключатель есть. После этого запускай игру с иконки.</p><button class="action" id="continueScreen">Продолжить здесь</button></div></section>
 </main>
 <script>
@@ -227,14 +279,84 @@ const presets={
  mobile:['@ray','spark','@move','@guard']
 };
 function mageSide(){return $('mage').value==='dark'?'dark':'light'}
-function preset(k){const side=mageSide(),d=side==='dark', map={'@ray':d?'shadow':'ray','@push':d?'mist':'wave','@guard':d?'veil':'shield','@move':d?'dash':'heal'};sets[side]=presets[k].map(x=>map[x]??x);loadout();}
-function loadout(){
- const side=mageSide(), choices=[...shared,...academy[side]], selected=sets[side], grid=$('loadout');grid.replaceChildren();
- for(let i=0;i<4;i++){const label=document.createElement('label'),select=document.createElement('select'),help=document.createElement('small'),frame=document.createElement('div'),k=selected[i];frame.className='spell-slot';frame.style.setProperty('--tone',spellText[k][2]);label.textContent='Слот '+(i+1);select.setAttribute('aria-label','Слот '+(i+1));
-  for(const key of choices){const o=document.createElement('option');o.value=key;o.textContent=sp[key][0]+' '+sp[key][1];select.append(o)}
-  select.value=k;select.onchange=()=>{const j=selected.indexOf(select.value);if(j>=0)selected[j]=selected[i];selected[i]=select.value;loadout();grid.querySelectorAll('select')[i]?.focus({preventScroll:true})};
-  help.innerHTML='<b>'+spellText[k][0]+' · '+String(sp[k][2]).replace('.',',')+' с</b><br>'+spellText[k][1];label.append(select);frame.append(label,help);grid.append(frame);
+function preset(k){const side=mageSide(),d=side==='dark', map={'@ray':d?'shadow':'ray','@push':d?'mist':'wave','@guard':d?'veil':'shield','@move':d?'dash':'heal'};sets[side]=presets[k].map(x=>map[x]??x);practiceChoice=null;loadout();}
+let practiceChoice=null, equippedChoice=null, treeDetail=null;
+function ui(tag,cls,txt){const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el}
+function tap(cls,txt,fn){const b=ui('button',cls,txt);b.type='button';b.onclick=fn;return b}
+function slotChange(current,k,i){
+ const next=[...current], j=k?next.indexOf(k):-1;
+ if(j>=0&&j!==i)next[j]=next[i];
+ next[i]=k;
+ return next;
+}
+function spellGlyph(k){const el=ui('span','spell-glyph',k?sp[k][0]:'＋');if(k)el.style.setProperty('--tone',spellText[k][2]);return el}
+function spellCooldown(k,career){return Number((career?cooldown(k):sp[k][2]).toFixed(2)).toLocaleString('ru-RU')+' с'}
+function dragSpell(el,k,deck,assign){
+ let gesture=null, suppress=0;
+ el.addEventListener('pointerdown',e=>{
+  if(e.button!==0||gesture)return;
+  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,ghost:null,over:null};
+  el.setPointerCapture(e.pointerId);
+ });
+ function cleanup(){gesture?.over?.classList.remove('drop-ready');gesture?.ghost?.remove();gesture=null}
+ el.addEventListener('pointermove',e=>{
+  if(gesture?.id!==e.pointerId)return;
+  if(!gesture.ghost&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<8)return;
+  if(!gesture.ghost){gesture.ghost=spellGlyph(k);gesture.ghost.classList.add('spell-ghost');document.body.append(gesture.ghost)}
+  gesture.ghost.style.left=e.clientX+'px';gesture.ghost.style.top=e.clientY+'px';
+  const hovered=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-deck-slot]');
+  const over=hovered&&deck.contains(hovered)&&!hovered.disabled?hovered:null;
+  if(over!==gesture.over){gesture.over?.classList.remove('drop-ready');over?.classList.add('drop-ready');gesture.over=over}
+ });
+ el.addEventListener('pointerup',e=>{
+  if(gesture?.id!==e.pointerId)return;
+  if(!gesture.ghost){cleanup();return}
+  suppress=Date.now()+400;
+  const over=gesture.over;cleanup();if(over)assign(k,Number(over.dataset.deckSlot));
+ });
+ for(const type of ['pointercancel','lostpointercapture'])el.addEventListener(type,cleanup);
+ return e=>e.detail===0||Date.now()>suppress;
+}
+function deckUI(host,chosen,selected,choose,assign,locked=false){
+ host.replaceChildren();
+ const top=ui('div','deck-caption');top.append(ui('strong','','Боевые слоты'),ui('span','',selected?'Куда поставить: '+sp[selected][1]:'Перетащи иконку или нажми навык → слот'));host.append(top);
+ const grid=ui('div','battle-belt');
+ chosen.forEach((k,i)=>{
+  const b=tap('battle-slot','',()=>selected?assign(selected,i):k&&choose(k));
+  b.dataset.deckSlot=String(i);b.classList.toggle('slot-available',!!selected&&!locked);
+  b.classList.toggle('slot-chosen',!!k&&k===selected);
+  b.setAttribute('aria-label','Слот '+(i+1)+': '+(k?sp[k][1]:'пусто'));b.append(ui('span','slot-number',String(i+1)),spellGlyph(k),ui('span','slot-label',k?sp[k][1]:'Пусто'));
+  // Empty slots accept a drop even before a spell has been selected.
+  b.disabled=locked;
+  if(k&&!locked){const click=b.onclick,allow=dragSpell(b,k,host,assign);b.onclick=e=>{if(allow(e))click()}}
+  grid.append(b)
+ });
+ host.append(grid);
+}
+function spellTile(k,career,selected,choose,assign,deck){
+ const b=tap('spell-tile','',()=>choose(k));
+ b.setAttribute('aria-pressed',String(k===selected));b.dataset.spellKey=k;
+ b.append(spellGlyph(k),ui('strong','',sp[k][1]),ui('small','',spellCooldown(k,career)));
+ const click=b.onclick, allow=dragSpell(b.children[0],k,deck,assign);b.onclick=e=>{if(allow(e))click()};return b;
+}
+function renderSchool(host,input,change){
+ host.replaceChildren();
+ for(const [k,title,color] of [['light','Маг света','#ffde9b'],['dark','Маг тьмы','#dfb1ff']]){
+  const b=tap('school-choice','',()=>{input.value=k;change()});b.setAttribute('aria-pressed',String(input.value===k));b.style.setProperty('--tone',color);
+  b.append(spellGlyph(k==='light'?'ray':'shadow'),ui('strong','',title));host.append(b)
  }
+}
+function loadout(){
+ const side=mageSide(), choices=[...academy[side],...shared], deck=$('loadout'), lib=$('practiceSpells');
+ if(!choices.includes(practiceChoice))practiceChoice=null;
+ const choose=k=>{practiceChoice=k;loadout()};
+ const assign=(k,i)=>{if(!choices.includes(k))return;sets[side]=slotChange(sets[side],k,i);practiceChoice=null;loadout()};
+ renderSchool($('practiceSchools'),$('mage'),loadout);
+ deckUI(deck,sets[side],practiceChoice,choose,assign);
+ lib.replaceChildren();
+ const grid=ui('div','spell-inventory');
+ for(const k of choices)grid.append(spellTile(k,false,practiceChoice,choose,assign,deck));lib.append(grid);
+ if(practiceChoice)lib.prepend(ui('p','picked-description',spellText[practiceChoice][1]));
 }
 function selectCreatorView(name){const spells=name==='spells';$('looksPane').hidden=spells;$('magicPane').hidden=!spells;$('looksTab').setAttribute('aria-pressed',String(!spells));$('magicTab').setAttribute('aria-pressed',String(spells));$('creator').scrollTop=0;}
 $('looksTab').onclick=()=>selectCreatorView('looks');$('magicTab').onclick=()=>selectCreatorView('spells');
@@ -1077,17 +1199,50 @@ function avatarLayers(a){
  return [[bottom(legs[0],0),scalePivot(103),189,1],[bottom(legs[1],1),scalePivot(137),189,-1],[clothes(t[0]),scalePivot(90),145,-1],[clothes(t[1]),scalePivot(150),145,1],[clothes(t[2]),120,181,0]].map(([s,x,y,osc])=>[wrap(s),x,y,osc]).concat([[tone(hair[0])+clothes(rig.faces[a.face])+tone(hair[1])+hat,120,134,0]]);
 }
 function updateCreator(newRandom=false){
- if(newRandom){creation=choose();for(const k in pickDefs) $(k+'Pick').value=String(creation[k]);}
+ if(newRandom)creation=choose();
+ renderWardrobe();
  const layers=avatarLayers(creation);$('avatarPreview').innerHTML=layers.map(x=>x[0]).join('');
  if(typeof Image!=='undefined'){
   const nonce=++buildNonce;
   Promise.all(layers.map(([markup,x,y,osc])=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve({img,x,y,osc});img.onerror=()=>resolve(null);img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="250" viewBox="0 0 240 250">'+markup+'</svg>');}))).then(arr=>{if(nonce===buildNonce&&arr.every(Boolean))liveSprites=arr;});
  }
 }
-function maker(){
- for(const [k,[label,values]] of Object.entries(pickDefs)){const l=document.createElement('label'),sel=document.createElement('select');sel.id=k+'Pick';sel.setAttribute('aria-label',label);l.textContent=label;for(const [i,n] of values.entries()){const o=document.createElement('option');o.value=String(i);o.textContent=n;sel.append(o)}sel.onchange=()=>{creation[k]=Number(sel.value);updateCreator()};l.append(sel);options.append(l);}
- updateCreator(true);
+const wardrobeGroups=[['Лицо',['face','skin']],['Волосы',['hair','dye','hat']],['Одежда',['top','fit','lower','pants']]];
+let wardrobeTab=1;
+function renderWardrobe(){
+ options.replaceChildren();
+ const tabs=ui('nav','wardrobe-tabs');
+ for(const [i,[title]] of wardrobeGroups.entries()){
+  const b=tap('mini',title,()=>{wardrobeTab=i;renderWardrobe();if(document.activeElement===document.body)options.querySelectorAll('nav button')[i]?.focus({preventScroll:true})});b.setAttribute('aria-pressed',String(i===wardrobeTab));tabs.append(b)
+ }
+ options.append(tabs);
+ const colors={skin:skins,dye:dyes,pants:pantsPalette};
+ for(const k of wardrobeGroups[wardrobeTab][1]){
+  const [title,values]=pickDefs[k], shelf=ui('section','wardrobe-shelf'),row=ui('div','wardrobe-grid'+(colors[k]?' swatch-row':''));
+  const heading=ui('h3','',title);heading.append(ui('small','',values[creation[k]]));shelf.append(heading);
+  for(const [i,v] of values.entries()){
+   const b=tap('wardrobe-pick','',()=>{creation[k]=i;updateCreator();options.querySelector('[data-look="'+k+i+'"]')?.focus({preventScroll:true})});
+   b.dataset.look=k+i;b.setAttribute('aria-label',v);b.setAttribute('aria-pressed',String(creation[k]===i));b.title=v;
+   if(colors[k]){const chip=ui('span','swatch');chip.style.background=colors[k][i];b.append(chip)}
+   else{
+    const a={...creation,[k]:i};if(k==='hair')a.hat=0;
+    const layers=avatarLayers(a), head=['face','hair','hat'].includes(k),crop=head?'36 8 168 137':k==='lower'?'65 175 110 66':'53 121 134 119';
+    b.innerHTML='<svg viewBox="'+crop+'" aria-hidden="true">'+(head?layers[5][0]:layers.slice(0,5).map(x=>x[0]).join(''))+'</svg>';
+   }
+   row.append(b)
+  }
+  shelf.append(row);options.append(shelf);
+ }
 }
+function syncProfileSchools(){renderSchool($('profileSchools'),$('creatorSchool'),syncProfileSchools)}
+function quickChoices(){
+ const host=$('quickChoices'), input=$('quickDream');host.replaceChildren();
+ for(const [i,label] of ['Паучий двор','Лунные крыши','Змеиный сад','Костяные фонари','Зеркальный квартал'].entries()){
+  const b=tap('mini',label,()=>{input.value=String(i);quickChoices();host.children[i]?.focus({preventScroll:true})});
+  b.setAttribute('aria-pressed',String((Number(input.value)||0)===i));host.append(b)
+ }
+}
+function maker(){updateCreator(true);syncProfileSchools();quickChoices()}
 function displayFront(view){
  $('home').hidden=view!=='home';$('roster').hidden=view!=='roster';$('creator').hidden=view!=='creator';$('modal').hidden=true;$('pause').disabled=true;
 }
@@ -1095,7 +1250,7 @@ function openCreator(forProfile=false){
  makingHero=forProfile===true;mode='creator';displayFront('creator');selectCreatorView('looks');
  for(const k of ['creatorTabs','soloActions','launchOnline','creatorPractice','quickDream','quickLabel'])$(k).hidden=makingHero;
  $('heroProfileFields').hidden=!makingHero;$('saveHero').hidden=!makingHero;
- $('creatorBack').textContent=makingHero?'← Герои':'← Меню';onlineLabels('');
+ $('creatorBack').textContent=makingHero?'← Герои':'← Меню';syncProfileSchools();onlineLabels('');
 }
 function launchCreator(seconds){if(seconds===300)resetProgress(mageSide());else{progression=false;essence=[]}activeLook={...creation};displayFront('play');begin(seconds)}
 $('homePlay').onclick=openCreator;$('homeCreate').onclick=openCreator;$('creatorBack').onclick=()=>{if(profileBusy)return;if(makingHero){openRoster();return}mode='menu';panel()};
@@ -1141,46 +1296,73 @@ function purchase(k,field='power'){
  if(!a.power&&learnedSlots.includes(null)){learnedSlots[learnedSlots.indexOf(null)]=k;slots=[...learnedSlots];bindSlots()}
  return true;
 }
+function assignLearned(k,i){
+ if(!k||!allocation(k).power||!canStudy(k)||!treeOpen||!skillMenuAllowed())return;
+ const next=slotChange(learnedSlots,k,i);
+ if(net){if(net.q||net.training)return;net.training=networkAction('loadout',{slots:next})}
+ else{learnedSlots=next;slots=[...next];bindSlots()}
+ equippedChoice=null;renderTree()
+}
+function clearLearned(k){
+ const i=learnedSlots.indexOf(k);
+ if(i<0||learnedSlots.filter(Boolean).length<=1||!treeOpen||!skillMenuAllowed())return;
+ const next=slotChange(learnedSlots,null,i);
+ if(net){if(net.q||net.training)return;net.training=networkAction('loadout',{slots:next})}
+ else{learnedSlots=next;slots=[...next];bindSlots()}
+ equippedChoice=null;renderTree()
+}
 function renderTree(){
  $('treeStatus').textContent='Уровень '+level+' · Опыт '+xp+'/'+xpNeed()+' · Очки: '+skillPoints;
- const tabs=$('treeTabs');tabs.replaceChildren();
+ const tabs=$('treeTabs'), deck=$('learnedDeck'), library=$('learnedLibrary');tabs.replaceChildren();
+ const known=Object.keys(ranks).filter(k=>canStudy(k)&&allocation(k).power);
+ if(!known.includes(equippedChoice))equippedChoice=null;
+ const choose=k=>{equippedChoice=k;renderTree()};
+ deckUI(deck,learnedSlots,equippedChoice,choose,assignLearned,!!net?.training);
+ library.replaceChildren();
+ library.append(ui('h3','section-label','Изучено · '+known.length));
+ const inv=ui('div','spell-inventory');
+ for(const k of known)inv.append(spellTile(k,true,equippedChoice,choose,assignLearned,deck));
+ library.append(inv);
+ if(equippedChoice){
+  const tip=ui('div','equipped-tip');tip.append(ui('span','',spellText[equippedChoice][1]));
+  if(learnedSlots.includes(equippedChoice)&&learnedSlots.filter(Boolean).length>1){const k=equippedChoice,b=tap('mini','Снять',()=>clearLearned(k));b.disabled=!!net?.training;tip.append(b)}
+  library.append(tip)
+ }
  for(const g of ['fire','ice','earth','storm',mage]){
-  const b=document.createElement('button');b.type='button';b.className='mini';b.textContent=branchNames[g];b.setAttribute('aria-pressed',String(branch===g));
-  b.onclick=()=>{branch=g;$('treeScroll').scrollTop=0;renderTree()};tabs.append(b);
+  const b=tap('mini',branchNames[g],()=>{branch=g;treeDetail=null;$('treeScroll').scrollTop=0;renderTree()});
+  b.setAttribute('aria-pressed',String(branch===g));tabs.append(b);
  }
  const area=$('treeBranches');area.replaceChildren();
- const title=document.createElement('h3');title.className='school-title';title.textContent=branchNames[branch];area.append(title);
+ area.append(ui('h3','school-title',branchNames[branch]));
  for(const [i,row] of trees[branch].entries()){
-  const line=document.createElement('div');line.className='tree-row';
+  if(i)area.append(ui('div','tree-arrow','↓'));
+  const line=ui('div','tree-row');
   for(const k of row){
-   const a=allocation(k),spent=a.power+a.haste, v=catalog[k],locked=v.requires.filter(p=>!allocation(p).power);
-   const card=document.createElement('article');card.className='tree-node';card.style.setProperty('--tone',spellText[k][2]);
-   const name=document.createElement('h4');name.textContent=sp[k][0]+' '+sp[k][1]+' · '+spent+'/5';card.append(name);
-   const desc=document.createElement('p');desc.textContent=spellText[k][1];card.append(desc);
-   const stats=document.createElement('small'),strength=v.damage?'Урон '+(v.damage*rankScale(k)).toFixed(1).replace('.',','):v.heal?'Лечение '+Math.round(v.heal*rankScale(k)):a.power>1?'Сила '+a.power:'';
-   stats.textContent=locked.length?'Нужно: '+locked.map(p=>sp[p][1]).join(', '):[strength,'Откат '+cooldown(k).toFixed(2).replace(/0+$/,'').replace(/\.$/,'').replace('.',',')+' с'].filter(Boolean).join(' · ');card.append(stats);
-   const actions=document.createElement('div');actions.className='rank-actions';
-   for(const [key,label] of [['power',a.power?'Сила +':'Изучить'],['haste','Откат −']]){
-    if(key==='haste'&&!a.power)continue;
-    const b=document.createElement('button');b.type='button';b.className='skill-node';b.textContent=label+(a.power?' '+a[key]:'');b.disabled=!!locked.length||spent>=5||skillPoints<1||!!net?.training;
-    b.onclick=()=>{if(purchase(k,key))renderTree()};actions.append(b);
-   }
-   card.append(actions);line.append(card);
+   const a=allocation(k), spent=a.power+a.haste,locked=catalog[k].requires.some(p=>!allocation(p).power);
+   const b=tap('talent-tile','',()=>{treeDetail=k;renderTree();$('talentDetails')?.scrollIntoView({block:'nearest'})});
+   b.dataset.talent=k;b.setAttribute('aria-pressed',String(k===treeDetail));b.classList.toggle('talent-locked',locked);
+   b.append(spellGlyph(k),ui('strong','',sp[k][1]),ui('small','',locked?'Закрыто':spent?spent+'/5':'Доступно'));line.append(b)
   }
-  if(i){const arrow=document.createElement('div');arrow.className='tree-arrow';arrow.textContent='↓';area.append(arrow)}
-  area.append(line);
+  area.append(line)
  }
- const deck=$('learnedDeck');deck.replaceChildren();
- learnedSlots.forEach((k,i)=>{const label=document.createElement('label'),sel=document.createElement('select');label.textContent='Слот '+(i+1);sel.setAttribute('aria-label',label.textContent);sel.disabled=!!net?.training;
- function add(v,txt){const o=document.createElement('option');o.value=v;o.textContent=txt;sel.append(o)}
- add('','Свободный слот');for(const j in ranks)if(canStudy(j)&&allocation(j).power)add(j,sp[j][0]+' '+sp[j][1]);
- sel.value=k||'';sel.onchange=()=>{const k=sel.value||null, next=[...learnedSlots], old=next[i],j=k?next.indexOf(k):-1;if(j>=0&&j!==i)next[j]=old;next[i]=k;
- if(net){if(!net.q&&!net.training&&next.some(Boolean))net.training=networkAction('loadout',{slots:next});}
- else{learnedSlots=next;slots=[...next];bindSlots()}renderTree()};label.append(sel);deck.append(label)
- })
+ if(!treeDetail||!trees[branch].flat().includes(treeDetail))return;
+ const k=treeDetail,a=allocation(k),spent=a.power+a.haste,v=catalog[k],locked=v.requires.filter(p=>!allocation(p).power);
+ const detail=ui('section','talent-details');detail.id='talentDetails';detail.style.setProperty('--tone',spellText[k][2]);
+ const heading=ui('div','talent-heading');heading.append(spellGlyph(k),ui('strong','',sp[k][1]),ui('span','',spent+'/5'));detail.append(heading);
+ detail.append(ui('p','',spellText[k][1]));
+ const stats=['Откат '+spellCooldown(k,true),v.damage?'Урон '+Number((v.damage*rankScale(k)).toFixed(1)).toLocaleString('ru-RU'):null,v.heal?'Лечение '+Math.round(v.heal*rankScale(k)):null,a.power?'Сила '+a.power:null].filter(Boolean);
+ detail.append(ui('small','',locked.length?'Открой сначала: '+locked.map(p=>sp[p][1]).join(', '):stats.join(' · ')));
+ const actions=ui('div','rank-actions');
+ for(const [key,label] of [['power',a.power?'Сила +':'Изучить'],['haste','Откат −']]){
+  if(key==='haste'&&!a.power)continue;
+  const b=tap('skill-node',label+(a.power?' '+a[key]:''),()=>{if(purchase(k,key))renderTree()});
+  b.disabled=!!locked.length||spent>=5||skillPoints<1||!!net?.training;actions.append(b)
+ }
+ if(a.power){const equip=tap('skill-node','На панель',()=>{choose(k);$('treeScroll').scrollTop=0});equip.disabled=!!net?.training;actions.append(equip)}
+ detail.append(actions);area.append(detail)
 }
 function openTree(){if(!skillMenuAllowed())return;stopContacts();if(!trees[branch]||['light','dark'].includes(branch)&&branch!==mage)branch=mage;treeOpen=true;$('treePanel').hidden=false;$('treeScroll').scrollTop=0;renderTree()}
-function closeTree(){treeOpen=false;$('treePanel').hidden=true;last=0}
+function closeTree(){treeOpen=false;equippedChoice=null;treeDetail=null;$('treePanel').hidden=true;last=0}
 $('skillsToggle').onclick=openTree;$('treeClose').onclick=closeTree;
 function returnCareer(){
  walls=[];fields.clear();allyTarget=null;closeTree();mode='play';twilight=0;clock=total;t=0;cast='';target=null;cd={};mobs=[];marks=[];drops=[];orbs=[];fx=[];essence=[];pending=null;kills=0;player.x=180;player.y=245;player.hp=100;$('modal').hidden=true;$('pause').disabled=false;last=0;
@@ -1316,7 +1498,7 @@ function resetRosterPane(){
 }
 function openHeroCreator(){
  if(profileBusy||joining||!savedProfile||savedProfile.characters.length>=PROFILE_LIMIT)return;
- openCreator(true);$('heroName').value='';$('creatorSchool').value='light';$('mage').value='light';loadout();updateCreator(true);onlineLabels('');
+ openCreator(true);$('heroName').value='';$('creatorSchool').value='light';syncProfileSchools();$('mage').value='light';loadout();updateCreator(true);onlineLabels('');
 }
 async function saveHero(){
  if(!makingHero||profileBusy||!savedProfile)return;

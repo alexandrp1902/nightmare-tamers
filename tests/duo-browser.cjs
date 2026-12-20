@@ -48,6 +48,80 @@ async function tab(debug,url,delayMs){
  await cmd('Page.navigate',{url});await awaitFor(()=>ev("document.readyState==='complete' && !!document.getElementById('homePlay')"));
  const t={ev,cmd,errors,rates,preflights,ws};clients.push(t);return t;
 }
+
+async function tapReal(t,selector){
+ const {x,y}=await center(t,selector);
+ await t.cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+ await t.cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+}
+async function center(t,selector){
+ return t.ev(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)throw Error('Missing '+${JSON.stringify(selector)});const r=el.getBoundingClientRect();return {x:Math.round((r.left+r.right)/2),y:Math.round((r.top+r.bottom)/2)}})()`);
+}
+async function dragReal(t,source,target){
+ const p=await center(t,source), q=await center(t,target);
+ await t.cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p]});
+ for(let i=1;i<=8;i++)await t.cmd('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:p.x+(q.x-p.x)*i/8,y:p.y+(q.y-p.y)*i/8}]});
+ assert.equal(await t.ev(`document.querySelector(${JSON.stringify(target)}).classList.contains('drop-ready')`),true);
+ await t.cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ assert.equal(await t.ev("!!document.querySelector('.spell-ghost')"),false);
+}
+async function uiWorkshop(t){
+ await tapReal(t,'#homePlay');
+ await t.ev("creation={face:1,skin:2,hair:0,dye:1,hat:0,top:0,fit:1,pants:1,lower:0};updateCreator()");
+ const before=await t.ev("$('avatarPreview').innerHTML");
+ await tapReal(t,'[data-look=hair1]');
+ assert.equal(await t.ev("creation.hair"),1);
+ assert.notEqual(await t.ev("$('avatarPreview').innerHTML"),before);
+ assert.equal(await t.ev("document.querySelectorAll('#creator select,#treePanel select').length"),0);
+ const avatar=await t.cmd('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(os.tmpdir(),'nightmare-wardrobe.png'),Buffer.from(avatar.data,'base64'));
+ await tapReal(t,'#magicTab');
+ await tapReal(t,'#practiceSpells [data-spell-key=heal]');
+ await tapReal(t,'#loadout [data-deck-slot="1"]');
+ assert.equal(await t.ev('sets.light[1]'),'heal');
+ await t.ev("launchCreator(300);skillPoints=2;openTree()");
+ await tapReal(t,'[data-talent=shield]');
+ await tapReal(t,'#talentDetails .rank-actions button');
+ assert.equal(await t.ev('allocation("shield").power'),1);
+ await t.ev("$('treeScroll').scrollTop=0");
+ await dragReal(t,'#learnedLibrary [data-spell-key=shield] .spell-glyph','#learnedDeck [data-deck-slot="2"]');
+ assert.deepEqual(await t.ev('learnedSlots'),['ray',null,'shield',null]);
+ await delay(360);
+ await tapReal(t,'#learnedLibrary [data-spell-key=ray]');
+ assert.equal(await t.ev('equippedChoice'),'ray');
+ await tapReal(t,'#learnedDeck [data-deck-slot="2"]');
+ assert.deepEqual(await t.ev('learnedSlots'),['shield',null,'ray',null]);
+ const y=await t.ev("$('learnedDeck').getBoundingClientRect().top");
+ await t.ev("$('treeScroll').scrollTop=200");
+ assert.equal(await t.ev("$('learnedDeck').getBoundingClientRect().top"),y);
+ await t.ev("$('treeScroll').scrollTop=0");
+ const book=await t.cmd('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(os.tmpdir(),'nightmare-grimoire.png'),Buffer.from(book.data,'base64'));
+ await t.cmd('Emulation.setDeviceMetricsOverride',{width:780,height:360,deviceScaleFactor:2,mobile:true});
+ await delay(300);
+ assert.equal(await t.ev("$('learnedDeck').querySelectorAll('button').length===4 && $('treeScroll').clientHeight>120"),true);
+ await t.cmd('Emulation.setDeviceMetricsOverride',{width:390,height:650,deviceScaleFactor:2,mobile:true});
+ assert.deepEqual(t.errors,[]);
+ await t.cmd('Page.reload');
+ await awaitFor(()=>t.ev("document.readyState==='complete'&&!$('home').hidden"));
+ console.log('PASS touchscreen wardrobe, taps, spell drag/swap, fixed slots, landscape');
+}
+async function uiOnlineSlots(t){
+ await awaitFor(()=>t.ev("!$('skillsToggle').hidden"));
+ await tapReal(t,'#skillsToggle');
+ await awaitFor(()=>t.ev('treeOpen'));
+ const k=await t.ev('learnedSlots[0]');
+ assert.ok(k);
+ await dragReal(t,'#learnedLibrary [data-spell-key='+k+'] .spell-glyph','#learnedDeck [data-deck-slot="3"]');
+ await awaitFor(()=>t.ev('!net.training&&net.s.slots[3]==='+JSON.stringify(k)));
+ await t.ev('stopOnline()');
+ await t.cmd('Page.reload');
+ await awaitFor(()=>t.ev("document.readyState==='complete'&&!$('home').hidden"));
+ await t.ev("$('homeOnline').click()");
+ await awaitFor(()=>t.ev("mode==='roster'&&!profileBusy&&!!savedProfile"));
+ const id=await t.ev("savedProfile.characters.find(h=>h.name==='Тест Первый').id");
+ await t.ev("document.querySelector('[data-character-id="+JSON.stringify(id)+"]').click()");
+ await awaitFor(()=>t.ev('net?.s?.slots[3]==='+JSON.stringify(k)));
+ console.log('PASS drag-to-slot persists after a real online reconnect');
+}
 const aLook={face:1,skin:4,hair:2,dye:1,hat:2,top:7,fit:0,pants:3,lower:1};
 const bLook={face:5,skin:1,hair:3,dye:4,hat:3,top:2,fit:2,pants:6,lower:2};
 async function createThroughUI(t,look,name,school='light'){
@@ -92,6 +166,9 @@ function assertMotion(data,sign){
  const url=process.argv[2]||await localPage();
  const port=await awaitFor(()=>{try{return fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
  const debug='http://127.0.0.1:'+port;
+ if(process.env.NIGHTMARE_TEST_WORKSHOP==='1'){
+  const work=await tab(debug,url,20);await uiWorkshop(work);await enter(work,aLook);await uiOnlineSlots(work);return;
+ }
  const second=fs.mkdtempSync(path.join(os.tmpdir(),'nightmare-duo-'));
  otherBrowser=spawn(edge,['--headless=new','--disable-gpu','--remote-debugging-port=0','--no-first-run','--disable-extensions','--disable-renderer-backgrounding','--disable-background-timer-throttling','--user-data-dir='+second,'about:blank'],{stdio:'ignore',windowsHide:true});
  const port2=await awaitFor(()=>{try{return fs.readFileSync(path.join(second,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
