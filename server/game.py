@@ -34,6 +34,7 @@ DURATION = 300
 LEASE = 30
 STALE_INPUT = .55
 MAX_USERS = 40
+MAX_SCALING_PLAYERS = 10
 MAX_CHARACTERS = 6
 MAX_PROFILES = 100_000
 PASSWORD_ITERATIONS = 600_000
@@ -745,12 +746,16 @@ class Game:
                 r['orbs'].remove(o)
         elapsed=now-r['start']
         wave=min(5,1+int(elapsed/(DURATION/5)))
+        party_size=min(MAX_SCALING_PLAYERS,len(peers))
         if elapsed>=DURATION and not r['boss']:
             m=self.make_mob(r,self.rng.choice(live),True,wave,now)
+            # An additive fifth of base HP per extra player, rounded to
+            # whole HP; snapshot the multiplier once when the boss spawns.
+            m['hp']=m['max']=(m['max']*(4+party_size)+2)//5
             r.update(boss=True,mobs=[m])
         elif not r['boss'] and now>=r['spawn']:
-            cap=min(44,18+len(peers)*6)
-            for i in range(min(wave+2+len(peers)-1,max(0,cap-len(r['mobs'])))):
+            cap=18+party_size*6
+            for i in range(min(wave+1+party_size,max(0,cap-len(r['mobs'])))):
                 r['mobs'].append(self.make_mob(r,live[i%len(live)],False,wave,now))
             r['spawn']=now+max(2.15,5.6-wave*.58)
         if now>=r['med']:

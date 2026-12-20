@@ -38,3 +38,44 @@ with g.cond:
     g.advance()
     assert not g.players and not g.rooms
 print('PASS: server waves, shared timed boss, permitted spell hit, group win, lease expiry')
+
+
+# Use real join/enter and snapshots, with test time advanced to the boss.
+for group,early,cap,boss_hp in [(1,3,24,36),(2,4,30,43),(5,7,48,65),(9,11,72,94),(10,12,78,101),(11,12,78,101),(40,12,78,101)]:
+    now=[100.]
+    game=Game(clock=lambda:now[0],rng=random.Random(19))
+    with game.cond:
+        peers=[]
+        for _ in range(group):
+            code,guest=game.join({})
+            assert code==200
+            token=guest['token']; player=game.players[token]
+            player.update(x=DREAMS[0]['x'],y=DREAMS[0]['y'])
+            peers.append((token,player))
+        leader=peers[0][1]
+        game.enter(leader,now[0])
+        room=game.rooms[leader['room']]
+        assert len(game.members(room))==group
+        now[0]=room['spawn']
+        game.combat(room,now[0],0)
+        assert len(room['mobs'])==early,(group,'first spawn')
+        assert all(m['hp']==2 for m in room['mobs'])
+        # Seed the live mob list one under the limit and let the next
+        # spawn respect that limit. The extra members still enter and fight.
+        room['mobs']=[game.make_mob(room,leader,False,1,now[0]) for _ in range(cap-1)]
+        now[0]=room['spawn']
+        for _,player in peers:
+            player['seen']=now[0]
+        game.combat(room,now[0],0)
+        assert len(room['mobs'])==cap,(group,'concurrent cap')
+        now[0]=room['start']+DURATION
+        for _,player in peers:
+            player['seen']=now[0]
+        game.advance()
+        boss=game.state(leader)['room']['mobs'][0]
+        assert boss['boss'] and boss['hp']==boss['max']==boss_hp,(group,boss['hp'])
+        if group>1:
+            game.disconnect(*peers[-1])
+            game.combat(room,now[0]+.1,0)
+            assert game.state(leader)['room']['mobs'][0]['max']==boss_hp
+print('PASS: scaling for 1, 2, 5, 9, 10, 11, and 40 players; boss HP locked when spawned')
