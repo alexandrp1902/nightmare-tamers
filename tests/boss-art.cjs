@@ -67,7 +67,9 @@ for(const dir of ['down','right','up','left']){
  assert.notDeepEqual(slingshot,idle);
 }
 const {dragonStep,schoolStep,strideAt}=box.window.gait;
-const phase=u=>u*Math.PI*2, near=(x,y)=>assert.ok(Math.abs(x-y)<1e-8,x+' != '+y);
+const phase=u=>u*Math.PI*2;
+const toe=(pose,row,axis)=>row===1&&axis===0?pose[0]-23*Math.sin(pose[2]):pose[axis];
+const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-8,x+' != '+y);
 const gaits=[
  [dragonStep,'dfLToe','dfRToe',18,110/112],
  [schoolStep,'schoolLegL','schoolLegR',21,78/112]
@@ -76,10 +78,12 @@ for(const [step,a,b,len,scale] of gaits){
  for(const [dir,row,mirror] of [['down',0,1],['up',2,1],['right',1,1],['left',1,-1]]){
   const axis=row===1?0:1, sign=row===2?-1:mirror;
   const fore=step(a,phase(.085),true,row,0),aft=step(a,phase(.265),true,row,0);
-  const groundAdvance=scale*((aft[axis]-fore[axis])*mirror**Number(row===1));
+  const point=(p)=>step===schoolStep?toe(p,row,axis):p[axis];
+  const groundAdvance=scale*((point(aft)-point(fore))*mirror**Number(row===1));
   near(groundAdvance,-len*(.265-.085)*sign);
   const lifted=step(a,phase(.82),true,row,0),planted=step(b,phase(.82),true,row,0);
-  assert.ok(lifted[1]<planted[1]-2,'alternating swing lift: '+dir);
+  const groundY=p=>p[1]+(step===schoolStep&&row===1?23*Math.cos(p[2]):0);
+  assert.ok(groundY(lifted)<groundY(planted)-2,'alternating swing lift: '+dir);
  }
 }
 for(const contact of [.54,.62]){

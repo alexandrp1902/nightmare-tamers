@@ -133,7 +133,7 @@
       L("schoolHead",56,43,33,22,39,6,51,2,62,2,76,8,81,23,76,34,69,40,64,46,49,48,43,42,36,38)
     ],[
       L("schoolPack",49,53,43,47,50,48,54,56,53,64,49,74,44,77,39,75,40,64,42,58),
-      L("schoolLegR",55,83,47,79,55,76,62,78,61,87,57,96,63,98,71,105,69,109,43,109,42,105,47,96),
+      L("schoolLegR",51,79,43,77,59,77,58,85,55,92,56,97,64,98,71,102,72,109,42,109,41,104,44,94,44,85),
       L("schoolPipe",63,51,69,42,70,37,78,33,81,38,77,46,78,52,74,58,68,61,62,59,59,54),
       L("schoolSling",51,55,51,54,60,57,63,62,71,62,76,65,77,70,71,74,70,79,63,81,61,76,54,76,48,69,44,64),
       L("schoolHead",58,43,32,23,37,9,45,4,60,2,76,9,80,23,77,32,72,37,72,42,63,46,53,47,44,42,38,37)
@@ -226,7 +226,7 @@
       // The profile illustration contains one visible shoe. Layer a duplicate
       // of that actual textured sneaker behind it to reveal the far leg in stride.
       const at=parts.findIndex(part=>part.motion==="schoolLegR");
-      if(at>=0)parts.splice(at,0,{...parts[at],motion:"schoolLegL",far:true});
+      if(at>=0){const far={...parts[at],motion:"schoolLegL",far:true};return [far,{motion:"body",img:body,x:56,y:71},...parts];}
     }
     return [{motion:"body",img:body,x:56,y:71},...parts];
   }
@@ -271,13 +271,22 @@
   }
   function schoolStep(m,cycle,moving,row,bob){
     const far=row===1&&m.endsWith("L");
-    const bias=far?-1.65:0;
-    if(!moving)return [far?-1.2:0,bias,0,1,1];
+    const bias=far?-2.8:0;
+    if(!moving)return [far?-1.8:0,bias,far?-.05:0,1,1];
     const step=strideAt(cycle+(m.endsWith("L")?0:Math.PI),21/(78/cell),.54);
     const side=row===1,vertical=row===2?-1:1,len=step.advance,h=step.lift;
-    const dx=side?len:(m.endsWith("L")?-1:1)*h*2.4;
-    const dy=bob+bias+(side?0:vertical*len)-h*(far?9.3:12.3);
-    return [dx,dy,side?(step.stance?0:.14*h):(m.endsWith("L")?-.08:.08)*h,1,1];
+    if(side){
+      // The artwork has only one visible leg. Swing two copies from the HIP,
+      // not by sliding the entire pixel strip sideways underneath the shorts.
+      // No stretch: the angle moves the foot; a gentle lift clears the ground.
+      const arm=23,angle=-Math.asin(Math.max(-.83,Math.min(.83,(len+(far?1.5:0))/arm)));
+      const dx=far?-2.7:0;
+      const dy=bob/(78/cell)+bias+arm*(1-Math.cos(angle))-h*(far?5.8:8);
+      return [dx,dy,angle,1,1];
+    }
+    const dx=(m.endsWith("L")?-1:1)*h*2.4;
+    const dy=bob/(78/cell)+bias+vertical*len-h*(far?9.3:12.3);
+    return [dx,dy,(m.endsWith("L")?-.08:.08)*h,1,1];
   }
   function schoolPose(m,phase,actor,row,bob){
     if(m==='schoolLegL'||m==='schoolLegR')return schoolStep(m,phase,actor.moving,row,bob);
@@ -357,7 +366,7 @@
       const [dx,dy,r,sx,sy]=school?schoolPose(part.motion,phase,actor,row,bob):isDragon&&/^d[fh][LR]/.test(part.motion)?
         dragonStep(part.motion,phase,actor.moving,row,bob):isDragon&&row===2&&part.motion==="tail"&&actor.moving?
         [0,0,.142*Math.sin(phase)-.07*Number(cast),1,1]:pose(part.motion,phase,actor.moving,cast);
-      ctx.save();if(part.far)ctx.globalAlpha*=.86;ctx.translate(part.x+dx,part.y+dy);ctx.rotate(r);ctx.scale(sx,sy);
+      ctx.save();if(part.far)ctx.filter="brightness(.78) saturate(.84)";ctx.translate(part.x+dx,part.y+dy);ctx.rotate(r);ctx.scale(sx,sy);
       ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();
     }
     ctx.restore();return true;

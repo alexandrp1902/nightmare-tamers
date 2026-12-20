@@ -1100,14 +1100,24 @@ function bakeParts(kind,row){
  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(raw[(y*N+x)*4+3]>45){minX=Math.min(x,minX);maxX=Math.max(x,maxX);minY=Math.min(y,minY);maxY=Math.max(y,maxY);}
  if(maxX<minX||maxY<minY)return null;
  const w=maxX-minX+1,h=maxY-minY+1,mx=minX+w/2;const px=label=>[mx+(label===5?(row===0?-1:1)*w*.19:label===2?-w*.18:label===3?w*.18:0),minY+h*(label===5?.56:label===1?.49:label===4?.5:.67)];
- const regions=kind==="book"?[2,3,1,4]:kind==="ghost"?[4,2,3,1]:[2,3,1,4,5];
+ const regions=kind==="book"?[2,3,1,4]:kind==="ghost"?[4,2,3,1]:[7,6,1,4,5,3];
+ // Fixed source coordinates traced against the three teacher paintings. The
+ // front and rear have a solid skirt between the shoes; the right view has
+ // a near heel in front of the further toe. Never split that skirt into legs.
+ const feet=[[[48,96],[73,96]],[[40,95],[56,95]],[[37,94],[68,94]]][row];
+ function footAt(x,y){
+  if(row===1){if(y>=95&&x<=46)return 6;if(y>=95&&x>=47)return 7;}
+  else if(row===0){if(y>=96&&x<55)return 6;if(y>=96&&x>=68)return 7;}
+  else if(y>=94){if(x<46)return 6;if(x>62)return 7;}
+  return 0;
+ }
  function rule(x,y){
   const u=(x-minX)/w,v=(y-minY)/h;
   if(kind==="book"){if(v>.67)return u<.5?2:3;if(v<.55&&Math.abs(u-.5)>.30)return 4;return 1;}
   if(kind==="ghost"){if(v>.71)return 4;if(v>.35&&v<.71&&Math.abs(u-.5)>.32)return u<.5?2:3;return 1;}
   if(v>.20&&v<.71&&(row===0?u<.26:row===1?u>.77:u>.78))return 5;
   if(v<.51)return 4;
-  if(v>.79)return u<.5?2:3;
+  const foot=footAt(x,y);if(foot)return foot;
   if(v<.75&&(row===1?u>.72:Math.abs(u-.5)>.30))return 3;
   return 1;
  }
@@ -1118,10 +1128,11 @@ function bakeParts(kind,row){
   const c=layer.getContext("2d"),im=c.createImageData(N,N);let has=false;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
    const j=y*N+x,k=j*4;if(!raw[k+3])continue;
-   const contains=labs[j]===label||(label===1&&((x>0&&labs[j-1]===1)||(y>0&&labs[j-N]===1)||(x+1<N&&labs[j+1]===1)||(y+1<N&&labs[j+N]===1)));
+   const footUnderlap=kind==="teacher"&&label>=6&&y<feet[label-6][1]&&y>=feet[label-6][1]-3&&Math.abs(x-feet[label-6][0])<5;
+   const contains=labs[j]===label||footUnderlap||(label===1&&((x>0&&labs[j-1]===1)||(y>0&&labs[j-N]===1)||(x+1<N&&labs[j+1]===1)||(y+1<N&&labs[j+N]===1)));
    if(!contains)continue;im.data[k]=raw[k];im.data[k+1]=raw[k+1];im.data[k+2]=raw[k+2];im.data[k+3]=raw[k+3];has=true;
   }
-  if(!has)return null;c.putImageData(im,0,0);return {img:layer, label, pivot:px(label)};
+  if(!has)return null;c.putImageData(im,0,0);return {img:layer, label, pivot:kind==="teacher"&&label>=6?feet[label-6]:px(label)};
  }
  return regions.map(part).filter(Boolean);
 }
@@ -1132,7 +1143,8 @@ function draw(ctx,o){
  if(!p)return false;
  const t=o.now??0,phase=o.phase??0,k=o.kind,m=o.moving?1:0,attack=o.attack?1:0;
  const seed=t*(k==="book"?9.2:k==="ghost"?5.2:11.2)+phase;
- const hop=k==="book"?Math.max(0,Math.sin(seed))**1.6*(m?15:4):k==="ghost"?7+Math.sin(seed)*3.7:Math.abs(Math.sin(seed))*2.7*m;
+ const gait=Number.isFinite(o.stepPhase)?o.stepPhase:seed;
+ const hop=k==="book"?Math.max(0,Math.sin(seed))**1.6*(m?15:4):k==="ghost"?7+Math.sin(seed)*3.7:Math.abs(Math.sin(gait))*1.35*m;
  const s=k==="teacher"?.83:k==="ghost"?.43:.36;
  const anchor=k==="teacher"?17:5;
  ctx.save();ctx.translate(o.x,o.y);
@@ -1142,11 +1154,21 @@ function draw(ctx,o){
  if(o.dir==="left")ctx.scale(-1,1);
  ctx.translate(-N*s*.5,anchor-N*s);ctx.scale(s,s);
  for(const {img,label,pivot:[x,y]} of p){
-  let angle=0,dy=0;
+  let angle=0,dx=0,dy=0;
   if(k==="book"){angle=label===4?.18*Math.sin(seed):label===2||label===3?(label===2?-1:1)*.38*Math.cos(seed)*m:.05*Math.cos(seed);dy=label===3?2*Math.cos(seed):0;}
   if(k==="ghost"){angle=label===4?.14*Math.sin(seed):label===2||label===3?.2*Math.sin(seed+(label===2?2:0)):.048*Math.cos(seed);}
-  if(k==="teacher"){angle=label===5?(row===0?1:-1)*(.17*attack+.07*Math.sin(seed)):label===4?.06*Math.sin(seed*.39)+(attack?.08:0):label===3?-.25*attack+.1*Math.sin(seed)*m:label===2?.17*Math.sin(seed)*m:0;dy=(label===2||label===3)?Math.sin(seed+(label===2?0:Math.PI))*2.9*m:0;}
-  ctx.save();ctx.translate(x,y+dy);ctx.rotate(angle);ctx.drawImage(img,-x,-y);ctx.restore();
+  if(k==="teacher"){
+   angle=label===5?(row===0?1:-1)*(.17*attack+.07*Math.sin(seed)):label===4?.038*Math.sin(seed*.39)+(attack?.055:0):label===3?-.17*attack+.07*Math.sin(gait)*m:0;
+   if(label>=6&&m){
+    const q=((gait/(2*Math.PI)+(label===7?.5:0))%1+1)%1;
+    const swing=q>=.59, u=swing?(q-.59)/.41:0;
+    const lift=swing?Math.sin(u*Math.PI):0;
+    const reach=swing?6.5*(2*(u*u*(3-2*u))-1):6.5*(1-2*q/.59);
+    if(row===1){dx=reach;dy=hop/s-lift*3.1;angle=-reach*.020;}
+    else{dx=(label===6?-1:1)*lift*.9;dy=hop/s+(row===2?-1:1)*reach*.29-lift*2.8;angle=0;}
+   }
+  }
+  ctx.save();ctx.translate(x+dx,y+dy);ctx.rotate(angle);ctx.drawImage(img,-x,-y);ctx.restore();
  }
  ctx.restore();return true;
 }
