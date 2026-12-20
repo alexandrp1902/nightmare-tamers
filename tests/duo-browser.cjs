@@ -20,7 +20,7 @@ function jitterPipe(input,output,direction){
 const awaitFor=async fn=>{for(let i=0;i<90;i++){const v=await fn();if(v)return v;await delay(135)}throw Error('Condition timed out');};
 let proc,web,clients=[],otherBrowser;
 async function localPage(){
- web=http.createServer((req,res)=>{const p=new URL(req.url,'http://localhost').pathname;if(p==='/'){res.setHeader('content-type','text/html;charset=utf-8');return res.end(fs.readFileSync('client/index.html'));}res.statusCode=404;res.end()});
+ web=http.createServer((req,res)=>{const p=new URL(req.url,'http://localhost').pathname;if(p==='/'){res.setHeader('content-type','text/html;charset=utf-8');return res.end(fs.readFileSync('client/index.html'));}const assets={'/boss-art.js':'text/javascript;charset=utf-8','/boss-atlas-v1.png':'image/png'};if(Object.hasOwn(assets,p)){res.setHeader('content-type',assets[p]);return res.end(fs.readFileSync('client'+p));}res.statusCode=404;res.end()});
  await new Promise(r=>web.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+web.address().port;
  const api='http://127.0.0.1:5195';
  proc=spawn('py',['-3','server/game.py','--host','127.0.0.1','--port','5195','--origin',origin],{windowsHide:true,stdio:'ignore',env:{...process.env,NIGHTMARES_DB_PATH:path.join(dir,'profiles.sqlite3')}});
@@ -304,6 +304,41 @@ async function uiSharedPause(a,b){
  assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
  console.log('PASS two touch clients: non-host pauses, all room clocks/input freeze, teammate resumes, personal exit while paused');
 }
+async function uiBossArt(debug,url) {
+ const kinds=['spider','vampire','dragon','iceking','mirror'];
+ const labels=['Паук-кошмар','Граф Дракула','Огненный дракон','Ледяной король','Зеркальный Саша'];
+ for(let i=0;i<kinds.length;i++){
+  const t=await tab(debug,url,24);
+  await tapReal(t,'#homePlay');
+  const controls=await t.ev("Array.from($('quickChoices').querySelectorAll('button')).map((b,i)=>b.getAttribute('aria-pressed'))");
+  assert.equal(controls.length,5);
+  await t.ev("document.querySelector('#quickChoices').scrollIntoView({block:'center',behavior:'instant'});true"); await tapReal(t,'#quickChoices button:nth-child('+(i+1)+')');
+  await t.ev("launchBossPreview.scrollIntoView({block:'center',behavior:'instant'});true"); await tapReal(t,'#launchBossPreview');
+  await awaitFor(()=>t.ev('!!boss&&mode==="play"'));
+  assert.deepEqual(await t.ev('[bossKind(boss),bossLabel(boss),activeDream.i]'),[kinds[i],labels[i],i]);
+  const results=await awaitFor(()=>t.ev(`(()=>{
+   const c=document.createElement('canvas');c.width=c.height=160;
+   const ctx=c.getContext('2d');
+   const frames=[];
+   for(const dir of ['up','down','left','right']){
+    ctx.clearRect(0,0,160,160);
+    if(!window.NightmareBossArt?.draw(ctx,{kind:${JSON.stringify(kinds[i])},dir,now:0,x:80,y:120,moving:false,attack:false}))return null;
+    frames.push(c.toDataURL());
+   }
+   return new Set(frames).size;
+  })()`));
+  assert.equal(results,4);
+  await t.ev("boss.x=player.x+40;boss.y=player.y-52;boss.next=t+0.2;bossWarnings=[];bossImpacts=[];draw();true");
+  if(i===2||i===3||i===4) {
+   const shot=await t.cmd('Page.captureScreenshot',{format:'png'});
+   fs.writeFileSync(path.join(os.tmpdir(),'nightmare-boss-'+kinds[i]+'.png'),Buffer.from(shot.data,'base64'));
+  }
+  assert.deepEqual(t.errors,[]);
+  await t.cmd('Page.navigate',{url:'about:blank'});
+ }
+ console.log('PASS five touch-accessible practice bosses; all four directional frames draw from the transparent sprite atlas');
+}
+
 function assertMotion(data,sign){
  const frames=data.slice(1,-2);assert.ok(frames.length>35);
  const deltas=frames.map((r,i)=>i?[(r[1]-frames[i-1][1])*sign,r[0]-frames[i-1][0]]:[0,1]);
@@ -320,6 +355,7 @@ function assertMotion(data,sign){
  const url=process.argv[2]||await localPage();
  const port=await awaitFor(()=>{try{return fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
  const debug='http://127.0.0.1:'+port;
+ if(process.env.NIGHTMARE_TEST_BOSSES==='1'){await uiBossArt(debug,url);return;}
  if(process.env.NIGHTMARE_TEST_ACCOUNT==='1'){
   const work=await tab(debug,url,20);await uiAccount(work);return;
  }

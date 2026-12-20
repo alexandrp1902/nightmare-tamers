@@ -35,6 +35,13 @@ BOOK = json.loads(BOOK_PATH.read_text(encoding='utf-8')) if BOOK_PATH.exists() e
 
 DURATION = 300
 AMBIENT_WARNINGS = ('meteor','puddle')
+GRAVE_EMERGENCE = .85
+GRAVE_SPACING = 156
+DRAGON_WARNINGS = ('dragonBreath','dragonWind','dragonMeteor')
+ELEMENTAL_BOSS_WARNINGS = (*DRAGON_WARNINGS,'iceFreeze','iceShard','stormBolt','stormBurst')
+UPGRADED_BOSSES = ('spider','vampire','dragon','iceking','mirror')
+DEFAULT_BOSS_VARIANTS = dict(spider='spider',bat='vampire',snake='dragon',bone='iceking',mirror='mirror')
+ELEMENTAL_ATTACK_RANGES = {'dragon':(216,116,225),'iceking':(113,185,124),'mirror':(208,190,208)}
 LEASE = 30
 STALE_INPUT = .55
 MAX_USERS = 40
@@ -67,6 +74,24 @@ def blocked(x, y, r=10, walls=()):
     if x < BOUNDS['l']+r or x > BOUNDS['r']-r or y < BOUNDS['u']+r or y > BOUNDS['d']-r:
         return True
     return any(hit_rect(x,y,r,rect) for rect in GRID[x//64,y//64]) or any(hit_rect(x,y,r,w['rect']) for w in walls)
+
+def grave_layout():
+    # Deterministic tile jitter shared with the offline map. Check alternate
+    # positions to retain spots between buildings throughout the town.
+    spots=[]
+    for row,y in enumerate(range(BOUNDS['u']+78,BOUNDS['d']-77,GRAVE_SPACING)):
+        for col,x in enumerate(range(BOUNDS['l']+78,BOUNDS['r']-77,GRAVE_SPACING)):
+            jx=(col*53+row*17)%55-27
+            jy=(col*23+row*43)%55-27
+            for dx,dy in ((jx,jy),(0,0),(34,0),(-34,0),(0,34),(0,-34)):
+                gx,gy=x+dx,y+dy
+                if (not blocked(gx,gy,18)
+                        and all(math.hypot(gx-d['x'],gy-d['y'])>d['r']+20 for d in DREAMS)):
+                    spots.append(dict(id=f'g{row}-{col}',x=gx,y=gy))
+                    break
+    return tuple(spots)
+
+BONE_GRAVES=grave_layout()
 
 def line_of_sight(x,y,xx,yy,walls=(),radius=3):
     n=max(1,math.ceil(math.hypot(xx-x,yy-y)/(6 if walls else 9)))
@@ -427,10 +452,12 @@ class Game:
         if not self.players:
             return
         for p in self.players.values():
-            delta=self.room_delta(self.rooms.get(p['room']),now,dt)
+            room=self.rooms.get(p['room'])
+            delta=self.room_delta(room,now,dt)
             if now-p['input_at']<=STALE_INPUT and p['hp']>0 and delta>0:
                 x,y=p['x'],p['y']
-                move(p,p['mx']*136*delta,p['my']*136*delta)
+                speed=136*(.55 if room and p.get('slow_until',0)>self.room_now(room,now) else 1)
+                move(p,p['mx']*speed*delta,p['my']*speed*delta)
                 p.update(vx=round((p['x']-x)/delta,2),vy=round((p['y']-y)/delta,2))
                 if abs(p['mx'])>.06:
                     p['face']=1 if p['mx']>0 else -1
@@ -584,6 +611,8 @@ class Game:
         p['reward_ui']=type(data.get('rewardUi')) is int and data['rewardUi']==1
         p['loot_ui']=type(data.get('lootUi')) is int and data['lootUi']==1
         p['gear_fx_ui']=type(data.get('gearFxUi')) is int and data['gearFxUi']==1
+        p['dragon_ui']=type(data.get('dragonUi')) is int and data['dragonUi']==1
+        p['boss_ui']=type(data.get('bossUi')) is int and data['bossUi']==1
         p['pause_ui']=type(data.get('pauseUi')) is int and data['pauseUi']==1
         p['inventory_ui']=bool(character is not None and type(data.get('inventoryUi')) is int and data['inventoryUi']==1)
         if p['inventory_ui']:
@@ -733,15 +762,16 @@ class Game:
                hazard_ui=all(q['hazard_ui'] for q in peers),reward_ui=all(q['reward_ui'] for q in peers),completed=False,
                pause_ui=all(q['pause_ui'] for q in peers),paused_at=None,paused_total=0.,resumed_at=now,
                loot_tier=DREAM_TIERS[d['id']] if all(q['loot_ui'] for q in peers) else 0,
-               gear_fx_ui=all(q['gear_fx_ui'] for q in peers))
+               gear_fx_ui=all(q['gear_fx_ui'] for q in peers),boss_ui=all(q['boss_ui'] for q in peers),
+               dragon_ui=all(q['dragon_ui'] or q['boss_ui'] for q in peers))
         self.rooms[rid]=r
         for q in peers:
-            q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,message='entered',kills=0)
+            q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,slow_until=0,grave_layout_packets=0,message='entered',kills=0)
 
     def leave_dream(self,p,r,reason):
         sustained.drop_owner(r,p['id'])
         x,y=p['origin']
-        p.update(x=x,y=y,room=None,hp=100,mx=0,my=0,vx=0,vy=0,cd={},shield=0,inv=0,message=reason)
+        p.update(x=x,y=y,room=None,hp=100,mx=0,my=0,vx=0,vy=0,cd={},shield=0,inv=0,slow_until=0,message=reason)
         if not self.members(r):
             self.rooms.pop(r['id'],None)
 
@@ -775,31 +805,79 @@ class Game:
             p['hp']=max(1,p['hp'])
             p['message']='win'
 
+    def mob_snapshot(self,r,m,now):
+        snapshot={k:m[k] for k in ('id','x','y','theme','hp','max','boss','phase')}
+        if m.get('variant'):
+            snapshot['bossKind']=m['variant']
+            if r['dream'].get('bossName'):
+                snapshot['bossName']=r['dream']['bossName']
+        if m.get('grave') and m['emerge_until']>now:
+            snapshot.update(grave=m['grave'],emerge=max(0.,min(1.,1-(m['emerge_until']-now)/GRAVE_EMERGENCE)))
+        return snapshot
+
     def state(self,p):
         real_now=self.now()
         r=self.rooms.get(p['room'])
         now=self.room_now(r,real_now)
-        players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q,p['loot_ui'])) for q in self.players.values() if q is not p and q['room']==p['room']]
-        snap=dict(me=player_snapshot(p,'kills','xp','level'),players=players,room=None,simTime=round(real_now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
+        players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q,p['loot_ui']),
+                      slow=max(0,q.get('slow_until',0)-now)) for q in self.players.values() if q is not p and q['room']==p['room']]
+        snap=dict(me=dict(player_snapshot(p,'kills','xp','level'),slow=max(0,p.get('slow_until',0)-now)),players=players,room=None,simTime=round(real_now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         p['message']=None
         if p.get('character_id'):
             snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui']))
         snap.update(self.inventory.snapshot(p,r,now))
         if r:
             snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=0 if r['completed'] else max(0,DURATION-(now-r['start'])),kills=r['kills'],completed=r['completed'],paused=r['paused_at'] is not None,pauseSupported=r['pause_ui'] and not r['completed'],
-              mobs=[{k:m[k] for k in ('id','x','y','theme','hp','max','boss','phase')} for m in r['mobs']],
+              mobs=[self.mob_snapshot(r,m,now) for m in r['mobs']],
               warnings=[{**z,'at':z['at']-r['start'],'start':z['start']-r['start']} for z in r['warnings']],
               effects=[f for f in r['fx']],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
               walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now)) for w in r['walls'] if w['end']>now],
               orbs=[{k:o[k] for k in ('id','x','y')} for o in r['orbs']],
               hazards=[dict(id=h['id'],x=h['x'],y=h['y'],r=h['r'],kind=h['kind'],start=h['start']-r['start'],end=h['end']-r['start']) for h in r['hazards'] if h['end']>now],
               magicZones=sustained.zones(r,now))
+            if self.graves_enabled(r):
+                snap['room']['graveLayout']='bone-v1'
+                if p.get('grave_layout_packets',0)<4:
+                    snap['room']['graves']=[g.copy() for g in BONE_GRAVES]
+                    p['grave_layout_packets']=p.get('grave_layout_packets',0)+1
         return snap
+
+    @staticmethod
+    def graves_enabled(r):
+        return r['dream']['theme']=='bone' and r.get('boss_ui')
+
+    def choose_grave(self,r,p,now):
+        ready=r.setdefault('grave_ready',{})
+        players=[q for q in self.members(r) if q['hp']>0]
+        nearby=[]
+        fallback=[]
+        for grave in BONE_GRAVES:
+            d=distance(grave,p)
+            if (not 90<d<=550 or ready.get(grave['id'],0)>now
+                    or any(distance(grave,q)<=90 for q in players)
+                    or any(distance(grave,m)<19 for m in r['mobs'])
+                    or blocked(grave['x'],grave['y'],12,r['walls'])):
+                continue
+            (nearby if 140<=d<=340 else fallback).append(grave)
+        if not nearby and not fallback:
+            return None
+        chosen=self.rng.choice(nearby or fallback)
+        ready[chosen['id']]=now+3.2
+        return chosen
 
     def make_mob(self,r,p,is_boss,wave,now):
         d=r['dream']
-        x,y=free_near(p['x'],p['y'],self.rng,110 if is_boss else 140,180 if is_boss else 280)
+        grave=self.choose_grave(r,p,now) if not is_boss and self.graves_enabled(r) else None
+        if grave:
+            x,y=grave['x'],grave['y']
+        else:
+            x,y=free_near(p['x'],p['y'],self.rng,110 if is_boss else 140,180 if is_boss else 280)
         th=d['theme']
+        variant=None
+        if is_boss:
+            declared=d.get('bossKind',DEFAULT_BOSS_VARIANTS.get(th))
+            if declared in UPGRADED_BOSSES and (r.get('boss_ui') or (declared=='dragon' and r.get('dragon_ui'))):
+                variant=th=declared
         if not is_boss and th=='bat' and wave>=2 and self.rng.random()<.29:
             th='vampire'
         if not is_boss and th=='bone' and r.get('hazard_ui') and wave>=3 and self.rng.random()<.24:
@@ -808,11 +886,99 @@ class Game:
         speed=d['s'] if is_boss else 43+self.rng.random()*19+wave*4+d['pace']
         if th=='zombie':
             speed*=.68
-        return dict(id=self.next_id(),x=x,y=y,theme=th,hp=hp,max=hp,s=speed,phase=self.rng.random()*9,boss=is_boss,next=now+1.2,cycle=0,slow=0)
+        mob=dict(id=self.next_id(),x=x,y=y,theme=th,hp=hp,max=hp,s=speed,phase=self.rng.random()*9,boss=is_boss,variant=variant,next=now+1.2,cycle=0,slow=0)
+        if grave:
+            mob.update(grave=grave['id'],emerge_until=now+GRAVE_EMERGENCE)
+        return mob
+
+    def boss_line(self,r,x,y,a,maximum):
+        u,v=math.cos(a),math.sin(a)
+        for depth in range(6,int(maximum)+1,6):
+            if blocked(x+u*depth,y+v*depth,4,r['walls']):
+                return max(4,depth-4)
+        return maximum
+
+    def elemental_warnings(self,r,m,p,now):
+        mx,my=m['x'],m['y']
+        px,py=p['x'],p['y']
+        a=math.atan2(py-my,px-mx)
+        cycle=m['cycle']%3
+        m['cycle']+=1
+        def zone(kind,x,y,radius,delay,damage,**shape):
+            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=damage,**shape))
+        def beam(kind,q,radius,length,delay,damage):
+            zone(kind,mx,my,radius,delay,damage,a=q,size=self.boss_line(r,mx,my,q,length))
+        if m['variant']=='iceking':
+            if cycle==1:
+                for offset in (-.27,0.,.27):
+                    beam('iceShard',a+offset,14,185,1.50,14)
+            else:
+                zone('iceFreeze',mx,my,110 if cycle==0 else 124,1.65 if cycle==0 else 1.82,12,slow=2.3)
+        elif cycle==0:
+            beam('stormBolt',a,16,208,1.35,16)
+        elif cycle==1:
+            for i,offset in enumerate((-.30,.30)):
+                beam('stormBolt',a+offset,13,190,1.48+i*.08,14)
+        else:
+            for i,(x,y) in enumerate(((px,py),(px-math.sin(a)*71,py+math.cos(a)*71),
+                                      (px+math.sin(a)*71,py-math.cos(a)*71))):
+                if not blocked(x,y,8,r['walls']) and line_of_sight(mx,my,x,y,r['walls']):
+                    zone('stormBurst',x,y,27,1.55+i*.13,16)
+        due=[z['at'] for z in r['warnings'] if z['kind'] in ELEMENTAL_BOSS_WARNINGS]
+        m['next']=(max(due)+1.1) if due else now+.8
+
+    def dragon_warnings(self,r,m,p,now):
+        mx,my=m['x'],m['y']
+        px,py=p['x'],p['y']
+        walls=r['walls']
+        a=math.atan2(py-my,px-mx)
+        cycle=m['cycle']%3
+        m['cycle']+=1
+        def warning(kind,x,y,radius,delay,damage,**shape):
+            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=damage,**shape))
+        if cycle==0:
+            warning('dragonBreath',mx,my,25,1.65,18,a=a,size=self.boss_line(r,mx,my,a,235))
+        elif cycle==1:
+            warning('dragonWind',mx,my,110,1.45,15,inner=55)
+        else:
+            # Look for several readable, nonoverlapping impacts in the open
+            # around the target; don't paint isolated spots through buildings.
+            spots=[]
+            candidates=[(px,py)]
+            for dist in (68,94,116):
+                for i in range(8):
+                    q=a+math.pi*i/4
+                    candidates.append((px+math.cos(q)*dist,py+math.sin(q)*dist))
+            for x,y in candidates:
+                if (blocked(x,y,8,walls) or not line_of_sight(px,py,x,y,walls)
+                        or any(math.hypot(x-xx,y-yy)<65 for xx,yy in spots)):
+                    continue
+                exits=0
+                for i in range(8):
+                    q=math.pi*i/4
+                    xx,yy=x+math.cos(q)*35,y+math.sin(q)*35
+                    if not blocked(xx,yy,9,walls) and line_of_sight(x,y,xx,yy,walls,6):
+                        exits+=1
+                if exits<3:
+                    continue
+                spots.append((x,y))
+                warning('dragonMeteor',x,y,27,1.55+(len(spots)-1)*.11,16)
+                if len(spots)==4:
+                    break
+        due=[z['at'] for z in r['warnings'] if z['kind'] in DRAGON_WARNINGS]
+        m['next']=(max(due)+1.1) if due else now+.8
 
     def add_warnings(self,r,m,p,now):
+        if m.get('variant')=='dragon':
+            self.dragon_warnings(r,m,p,now)
+            return
+        if m.get('variant') in ('iceking','mirror'):
+            self.elemental_warnings(r,m,p,now)
+            return
         a=math.atan2(p['y']-m['y'],p['x']-m['x'])
-        th=m['theme']; cycle=m['cycle']%4; m['cycle']+=1
+        th='bat' if m['theme']=='vampire' else m['theme']
+        cycle=m['cycle']%4
+        m['cycle']+=1
         def circle(x,y,rad,delay,kind):
             r['warnings'].append(dict(x=x,y=y,r=rad,at=now+delay,start=now,kind=kind,damage=16))
         if cycle==0:
@@ -935,14 +1101,18 @@ class Game:
                 continue
             for p in live:
                 x,y=p['x']-z['x'],p['y']-z['y']
-                if z['kind']=='strip':
+                if z['kind'] in ('strip','dragonBreath','iceShard','stormBolt'):
                     u,v=math.cos(z['a']),math.sin(z['a']); off=x*u+y*v
                     hit=0<=off<=z['size'] and abs(-x*v+y*u)<=z['r']
+                elif z['kind']=='dragonWind':
+                    hit=z['inner']<=math.hypot(x,y)<=z['r']
                 else:
                     hit=math.hypot(x,y)<=z['r']
-                walls=r['walls'] if z['kind']=='meteor' else ()
+                walls=r['walls'] if z['kind']=='meteor' or z['kind'] in ELEMENTAL_BOSS_WARNINGS else ()
                 if hit and p['inv']<=now and p['shield']<=now and line_of_sight(z['x'],z['y'],p['x'],p['y'],walls):
                     p.update(hp=hurt_player(p,z['damage']),inv=now+.72)
+                    if z.get('slow'):
+                        p['slow_until']=max(p.get('slow_until',0),now+z['slow'])
             r['warnings'].remove(z)
         self.ambient_fields(r,live,now)
         sustained.update(self,r,live,now,blocked,line_of_sight)
@@ -952,13 +1122,17 @@ class Game:
         if r['completed'] or r['id'] not in self.rooms:
             return
         for m in r['mobs']:
+            if now<m.get('emerge_until',0):
+                continue
             p=min(live,key=lambda p:distance(p,m))
             d=distance(p,m)
             seeing=line_of_sight(m['x'],m['y'],p['x'],p['y'],r['walls'])
             if m['boss']:
                 if any(z['kind'] not in AMBIENT_WARNINGS for z in r['warnings']):
                     continue
-                if not r['warnings'] and now>=m['next'] and seeing and d<=(66 if m['cycle']%4==2 else 216):
+                custom=ELEMENTAL_ATTACK_RANGES.get(m.get('variant'))
+                attack_range=custom[m['cycle']%3] if custom else (66 if m['cycle']%4==2 else 216)
+                if not r['warnings'] and now>=m['next'] and seeing and d<=attack_range:
                     self.add_warnings(r,m,p,now)
                     continue
             speed=m['s']*dt*(.5 if m['slow']>now else 1)
@@ -1041,6 +1215,8 @@ class Game:
         budget=life_cap
         recovered=0
         for i,m in enumerate(targets):
+            if now<m.get('emerge_until',0):
+                continue
             if slow:
                 m['slow']=max(m['slow'],now+slow)
             damage=max(0,amount(i))

@@ -134,13 +134,64 @@ for(let i=0;i<dreamSites.length;i++){
   assert.ok(ellipses.length>0,'moonlit rooftop decoration remains visible');
   assert.ok(ellipses.every(([rx,ry])=>rx===15&&ry===13||rx===12&&ry===11),'only rooftop crescent shapes, no circular ground decorations');
  }
- t=299.99;tick(.02);assert.equal(mode,'play');assert.equal(boss.theme,d.theme);assert.equal(boss.hp,d.hp);paintDreamEnemy(boss);
- const b=boss;b.x=180;b.y=245;player.x=220;player.y=245;for(const a of ['strip','web','paw','spray']){bossWarnings=[];armBoss(b,a);assert.ok(bossWarnings.length);assert.ok(bossWarnings.every(z=>z.at-t>=1&&z.at-t<=2));paintBossAttacks();}
+ t=299.99;tick(.02);assert.equal(mode,'play');assert.equal(boss.theme,d.bossKind||d.theme);assert.equal(boss.hp,d.hp);paintDreamEnemy(boss);
+ const b=boss;b.x=180;b.y=245;player.x=220;player.y=245;for(const a of (SPECIAL_BOSS_ATTACKS[b.theme]?.map(([name])=>name)||['strip','web','paw','spray'])){bossWarnings=[];armBoss(b,a);assert.ok(bossWarnings.length);assert.ok(bossWarnings.every(z=>z.at-t>=1&&z.at-t<=2));paintBossAttacks();}
  hit(b,d.hp);tick(.02);assert.ok(soloWon&&twilight);assert.ok(dreamWins.has(d.id));assert.equal(groundGear().length,1);const loot=groundGear()[0];player.x=loot.x;player.y=loot.y;assert.ok(itemAction('pickup',loot.id));assert.equal(groundGear().length,0);$('veil').onclick();assert.equal(mode,'play');assert.equal(player.x,d.x);
 }
 assert.ok(ctxCalls.includes('stroke'));assert.equal(nextDream(),null);
 $('quickDream').value='4';$('launchQuick').onclick();assert.equal(total,45);assert.equal(nearDream().id,dreamSites[4].id);assert.equal(startNightmare(),true);t=44.99;tick(.02);assert.equal(boss.theme,'mirror');assert.equal(dreamWins.size,0);leaveNightmare();
 
+// The same player-facing Polygon launch jumps to all five bosses without changing campaign progress.
+{
+ const drawn=[];
+ globalThis.NightmareBossArt={draw(_ctx,pose){drawn.push(pose);return true}};
+ for(const [i,kind] of ['spider','vampire','dragon','iceking','mirror'].entries()){
+  $('quickDream').value=String(i);$('launchBossPreview').onclick();
+  assert.equal(dreamLook(),['night','night','fire','winter','city'][i]);
+  assert.equal(mode,'play');assert.equal(bossKind(boss),kind);assert.equal(clock,0);assert.equal(t,45);
+  paintDreamEnemy(boss);assert.equal(drawn.at(-1).kind,kind);assert.equal(drawn.at(-1).now,45);
+  boss.x+=5;paintDreamEnemy(boss);assert.equal(drawn.at(-1).dir,'right');assert.equal(drawn.at(-1).moving,true);
+  if(kind==='dragon'){
+   bossWarnings=[];boss.x=180;boss.y=245;player.x=215;player.y=245;
+   armBoss(boss,'dragonBreath');const z=bossWarnings[0];
+   assert.equal(z.r,25);assert.ok(z.size<=235);assert.ok(inBossZone(z,211,245));assert.ok(!inBossZone(z,211,271));
+   paintBossAttacks();
+   bossWarnings=[];armBoss(boss,'dragonWind');const w=bossWarnings[0];
+   assert.equal(w.inner,55);assert.equal(w.r,110);assert.ok(!inBossZone(w,200,245));assert.ok(inBossZone(w,245,245));assert.ok(!inBossZone(w,320,245));
+   paintBossAttacks();bossWarnings=[];armBoss(boss,'dragonMeteor');assert.ok(bossWarnings.length>=1&&bossWarnings.length<=5);assert.ok(bossWarnings.every(z=>z.r===27));paintBossAttacks();
+  }
+  if(kind==='iceking'){
+   bossWarnings=[];boss.x=180;boss.y=245;boss.next=t+100;player.x=211;player.y=245;
+   shield=inv=0;armBoss(boss,'iceFreeze');const z=bossWarnings[0];assert.equal(z.slow,2.3);assert.equal(z.r,110);
+   t=z.at;const hp=player.hp;tickBoss(0);assert.ok(playerSlowUntil>t+2.2);assert.ok(player.hp<hp);
+   bossWarnings=[];armBoss(boss,'iceShard');assert.equal(bossWarnings.length,3);
+  }
+  if(kind==='mirror'){
+   bossWarnings=[];armBoss(boss,'stormBolt');assert.equal(bossWarnings.length,1);paintBossAttacks();
+   bossWarnings=[];armBoss(boss,'stormFork');assert.equal(bossWarnings.length,2);paintBossAttacks();
+   bossWarnings=[];armBoss(boss,'stormBurst');assert.equal(bossWarnings[0].r,27);paintBossAttacks();
+  }
+  assert.equal(dreamWins.size,0);leaveNightmare();
+ }
+ delete globalThis.NightmareBossArt;
+ $('quickDream').value='2';$('launchBossPreview').onclick();paintDreamEnemy(boss);assert.equal(bossKind(boss),'dragon');leaveNightmare();
+}
+// Stage-four markers share the deterministic layout and emerging enemies cannot slide or take hits.
+{
+ $('quickDream').value='3';$('launchQuick').onclick();assert.ok(startNightmare());
+ const graves=boneGraves();
+ assert.ok(graves.length>40&&new Set(graves.map(g=>g.id)).size===graves.length);
+ assert.ok(graves.every(g=>!blocked(g.x,g.y,18)&&dreamSites.every(d=>dist(g.x,g.y,d.x,d.y)>d.r+20)));
+ assert.equal(activeGraves().length,graves.length);paintGraves();
+ player.x=180;player.y=245;t=spawnAt-.012;tick(.025);
+ assert.ok(mobs.length>=3);
+ const graveMob=mobs.find(m=>m.grave);assert.ok(graveMob&&graveMob.emergeUntil>t+.8);
+ const {x,y,hp}=graveMob;assert.ok(graves.some(g=>g.id===graveMob.grave&&g.x===x&&g.y===y));
+ hit(graveMob,1);assert.equal(graveMob.hp,hp);tick(.08);
+ assert.equal(graveMob.x,x);assert.equal(graveMob.y,y);assert.ok(emergeProgress(graveMob)>0&&emergeProgress(graveMob)<1);paintRisingEnemy(graveMob);
+ t=graveMob.emergeUntil+.001;hit(graveMob,1);assert.equal(graveMob.hp,hp-1);
+ leaveNightmare();assert.equal(activeGraves().length,0);
+}
 // Fourth dream: distinguish genuine danger from decoration, with clean reset.
 {
  const d=dreamSites[3], oldRandom=Math.random;
