@@ -157,7 +157,7 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
   assert.equal(dreamLook(),['night','night','fire','winter','alien','city'][i]);
   assert.equal(mode,'play');assert.equal(bossKind(boss),kind);assert.equal(clock,0);assert.equal(t,45);
   if(kind==='alien'){
-   const previous=drawn.length;paintDreamEnemy(boss);assert.equal(drawn.length,previous,'alien boss procedural renderer');
+   const previous=drawn.length;paintDreamEnemy(boss);assert.equal(drawn.length,previous+1,'alien boss uses the modular renderer');assert.equal(drawn.at(-1).kind,'alien');
    boss.x=180;boss.y=245;player.x=220;player.y=245;bossWarnings=[];armBoss(boss,'strip');
    assert.equal(bossWarnings.length,3);assert.ok(bossWarnings.every(z=>z.kind==='strip'&&z.r===18));paintBossAttacks();
    bossWarnings=[];armBoss(boss,'web');assert.equal(bossWarnings[0].kind,'alien');assert.equal(bossWarnings[0].r,48);paintBossAttacks();

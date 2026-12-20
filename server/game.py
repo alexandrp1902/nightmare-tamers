@@ -35,6 +35,7 @@ BOOK = json.loads(BOOK_PATH.read_text(encoding='utf-8')) if BOOK_PATH.exists() e
 
 DURATION = 300
 AMBIENT_WARNINGS = ('meteor','puddle')
+MOB_ANIMATION_SWING = .36
 GRAVE_EMERGENCE = .85
 GRAVE_SPACING = 156
 DRAGON_WARNINGS = ('dragonBreath','dragonWind','dragonMeteor')
@@ -817,6 +818,9 @@ class Game:
                 snapshot['bossName']=r['dream']['bossName']
         if m.get('grave') and m['emerge_until']>now:
             snapshot.update(grave=m['grave'],emerge=max(0.,min(1.,1-(m['emerge_until']-now)/GRAVE_EMERGENCE)))
+        swing=m.get('swing')
+        if swing and swing[2]>now:
+            snapshot['swing']=[round(swing[0],1),round(swing[1],1),round(swing[2]-now,4)]
         return snapshot
 
     def state(self,p):
@@ -1150,6 +1154,7 @@ class Game:
                     sign=-1 if m['id']%2 else 1
                     move(m,-dy*speed*sign,dx*speed*sign,7,r['walls'])
             if not m['boss'] and d<22 and seeing and p['inv']<=now and p['shield']<=now:
+                m['swing']=(p['x'],p['y'],now+MOB_ANIMATION_SWING)
                 p.update(hp=hurt_player(p,6+wave),inv=now+.84)
         # The boss gets first choice of each telegraph window. Do not schedule
         # a weather warning over a boss warning or another weather warning.

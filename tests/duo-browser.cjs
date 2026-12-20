@@ -20,7 +20,7 @@ function jitterPipe(input,output,direction){
 const awaitFor=async fn=>{for(let i=0;i<90;i++){const v=await fn();if(v)return v;await delay(135)}throw Error('Condition timed out');};
 let proc,web,clients=[],otherBrowser;
 async function localPage(){
- web=http.createServer((req,res)=>{const p=new URL(req.url,'http://localhost').pathname;if(p==='/'){res.setHeader('content-type','text/html;charset=utf-8');return res.end(fs.readFileSync('client/index.html'));}const assets={'/boss-art.js':'text/javascript;charset=utf-8','/boss-atlas-v1.png':'image/png'};if(Object.hasOwn(assets,p)){res.setHeader('content-type',assets[p]);return res.end(fs.readFileSync('client'+p));}res.statusCode=404;res.end()});
+ web=http.createServer((req,res)=>{const p=new URL(req.url,'http://localhost').pathname;if(p==='/'){res.setHeader('content-type','text/html;charset=utf-8');return res.end(fs.readFileSync('client/index.html'));}const assets={'/boss-art.js':'text/javascript;charset=utf-8','/boss-atlas-v1.png':'image/png','/enemy-rig.js':'text/javascript;charset=utf-8','/town-rig.js':'text/javascript;charset=utf-8'};if(Object.hasOwn(assets,p)){res.setHeader('content-type',assets[p]);return res.end(fs.readFileSync('client'+p));}res.statusCode=404;res.end()});
  await new Promise(r=>web.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+web.address().port;
  const api='http://127.0.0.1:5195';
  proc=spawn('py',['-3','server/game.py','--host','127.0.0.1','--port','5195','--origin',origin],{windowsHide:true,stdio:'ignore',env:{...process.env,NIGHTMARES_DB_PATH:path.join(dir,'profiles.sqlite3')}});
@@ -318,7 +318,7 @@ async function uiBossArt(debug,url) {
   await t.ev("document.getElementById('launchBossPreview').scrollIntoView({block:'center',behavior:'instant'});true"); await tapReal(t,'#launchBossPreview');
   await awaitFor(()=>t.ev('!!boss&&mode==="play"'));
   assert.deepEqual(await t.ev('[bossKind(boss),bossLabel(boss),dreamInfo().i]'),[kind,label,i]);
-  const results=kind==='alien'?4:await awaitFor(()=>t.ev(`(()=>{
+  const results=await awaitFor(()=>t.ev(`(()=>{
    const c=document.createElement('canvas');c.width=c.height=160;
    const ctx=c.getContext('2d');
    const frames=[];
@@ -338,7 +338,48 @@ async function uiBossArt(debug,url) {
   assert.deepEqual(t.errors,[]);
   await t.cmd('Page.navigate',{url:'about:blank'});
  }
- console.log('PASS '+roster.length+' touch-accessible practice bosses; all four directional frames draw for the five illustrated bosses');
+ console.log('PASS '+roster.length+' touch-accessible practice bosses; each renders four directional poses');
+}
+
+async function uiCharacterParts(debug,url){
+ const t=await tab(debug,url,24);
+ const types=['spider','bat','hand','vampire','snake','bone','zombie','mirror','alien'];
+ const sample=await awaitFor(()=>t.ev(`(()=>{
+  if(!window.NightmareEnemyRig||!window.NightmareTownRig)return null;
+  const c=document.createElement('canvas');c.width=c.height=128;
+  const ctx=c.getContext('2d');
+  const get=(scope,pose)=>{ctx.clearRect(0,0,128,128);return scope(ctx,pose)?c.toDataURL():null;};
+  const types=${JSON.stringify(types)},out={},portraits=[];
+  for(const kind of types){
+   const p={kind,x:64,y:70,dir:'right',now:1.14,phase:1.3,moving:false,attack:0};
+   const base=get(NightmareEnemyRig.draw,p);if(!base)return null;
+   portraits.push(base);
+   const poses=[get(NightmareEnemyRig.draw,{...p,moving:true}),get(NightmareEnemyRig.draw,{...p,attack:.9}),get(NightmareEnemyRig.draw,{...p,dir:'left'}),get(NightmareEnemyRig.draw,{...p,dir:'up'}),get(NightmareEnemyRig.draw,{...p,dir:'down'})];
+   if(new Set([base,...poses.slice(2)]).size!==4)return null;
+   out[kind]=poses.map(x=>!!x&&x!==base);
+  }
+  const city=dreamSites.map(d=>{
+   const p={kind:d.id,x:64,y:64,now:.1,phase:d.i};
+   return [get(NightmareTownRig.drawSleep,p),get(NightmareTownRig.drawSleep,{...p,now:1.7})];
+  });
+  return {out,enemyCount:new Set(portraits).size,cityCount:new Set(city.map(p=>p[0])).size,cityMotion:city.every(([a,b])=>!!a&&!!b&&a!==b)};
+ })()`));
+ assert.equal(sample.enemyCount,9);assert.equal(sample.cityCount,6);assert.equal(sample.cityMotion,true);
+ for(const k of types)assert.deepEqual(sample.out[k],[true,true,true,true,true],k+' idle/walk/hit/facing should have distinct poses');
+ await tapReal(t,'#homePlay');
+ await t.ev("document.getElementById('launchBossPreview').scrollIntoView({block:'center',behavior:'instant'});true");
+ await tapReal(t,'#launchBossPreview');await awaitFor(()=>t.ev('!!boss&&mode==="play"'));
+ await awaitFor(()=>t.ev('(net?.avatar.parts??liveSprites).length===6'));
+ // Draw the ordinary rigs through the actual game renderer, not just the API.
+ await t.ev(`(()=>{
+  boss=null;bossWarnings=[];bossImpacts=[];t=13;clock=32;spawnAt=Infinity;
+  mobs=${JSON.stringify(types)}.map((theme,i)=>({theme,id:9800+i,x:player.x+(i%3-1)*53,y:player.y+((i/3|0)-1)*43,hp:3,max:3,boss:false,phase:i+.4,flash:0,artHit:i%2?{x:player.x+40,y:player.y,end:t+.22}:null}));
+  mode='paused';draw();return true;
+ })()`);
+ const shot=await t.cmd('Page.captureScreenshot',{format:'png'});
+ fs.writeFileSync(path.join(os.tmpdir(),'nightmare-enemy-rig-scene.png'),Buffer.from(shot.data,'base64'));
+ assert.deepEqual(t.errors,[]);
+ console.log('PASS mobile browser: independently animated walk, contact, and facing of 9 mob types, 6 animated sleeping NPCs, existing six-layer hero');
 }
 
 function assertMotion(data,sign){
@@ -357,6 +398,7 @@ function assertMotion(data,sign){
  const url=process.argv[2]||await localPage();
  const port=await awaitFor(()=>{try{return fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
  const debug='http://127.0.0.1:'+port;
+ if(process.env.NIGHTMARE_TEST_CHARACTER_PARTS==='1'){await uiCharacterParts(debug,url);return;}
  if(process.env.NIGHTMARE_TEST_BOSSES==='1'){await uiBossArt(debug,url);return;}
  if(process.env.NIGHTMARE_TEST_ACCOUNT==='1'){
   const work=await tab(debug,url,20);await uiAccount(work);return;

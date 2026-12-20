@@ -257,10 +257,10 @@ main.focus-game #inventoryToggle{top:126px}
 <footer><div id="stick" aria-label="Джойстик"><span>✦</span><div id="knob"></div></div><div class="controls"></div></footer>
 <div id="home" class="front" hidden>
  <section class="hero-menu" aria-labelledby="gameName">
-  <div class="season"><span></span> ПЯТЬ КОШМАРОВ · НАЧНИ С ЛЁВЫ</div>
+  <div class="season"><span></span> ШЕСТЬ КОШМАРОВ · НАЧНИ С ЛЁВЫ</div>
   <div class="moon-icon" aria-hidden="true">☾</div>
   <h1 id="gameName">Укротители<br><em>кошмаров</em></h1>
-  <p>Город уснул. Пять детей застряли в кошмарах. Начни с дома у перекрёстка: Лёве снятся пауки.</p>
+  <p>Город уснул. Шестеро детей застряли в кошмарах. Начни с дома у перекрёстка: Лёве снятся пауки.</p>
   <div class="home-actions"><button class="action" id="homePlay">Начать игру <span>→</span></button><button class="action secondary" id="homeCreate">Создать персонажа</button><button class="action" id="homeOnline">Общий город · онлайн</button></div>
  </section>
 </div>
@@ -315,7 +315,9 @@ main.focus-game #inventoryToggle{top:126px}
 </div></section>
 <section id="screenHelp" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden><div class="card"><button id="closeHelp" aria-label="Закрыть подсказку">×</button><h2 id="helpTitle">Как убрать панели браузера</h2><p>Этот браузер не позволяет скрыть свои панели кнопкой игры.</p><p><strong>На iPhone:</strong> открой игру в Safari → «Поделиться» → «На экран „Домой“». Оставь включённым «Открыть как веб-приложение», если этот переключатель есть. После этого запускай игру с иконки.</p><button class="action" id="continueScreen">Продолжить здесь</button></div></section>
 </main>
-<script src="./boss-art.js" defer></script>
+<script src="./boss-art.js?v=2" defer></script>
+<script src="./enemy-rig.js" defer></script>
+<script src="./town-rig.js" defer></script>
 <script>
 'use strict';
 const gameRoot=document.querySelector('main');
@@ -572,7 +574,7 @@ function pause(){
 $('resumeDream').onclick=()=>requestDreamPause('resume');
 $('leavePausedDream').onclick=()=>{if(roomPaused()){net.pausePending=0;leaveNightmare()}};
 function finish(win){if(treeOpen)closeTree();closeInventory();if(win&&total===300&&activeDream)dreamWins.add(activeDream.id);clearBoss();if(activeDream){player.x=activeDream.origin.x;player.y=activeDream.origin.y;twilight=0}if(win)twilight=0;mode=win?'win':'lose';resetInput();finger=null;cast='';aim=null;if(win){mobs=[];marks=[];fx=[];orbs=[]}panel()}
-function panel(){if(mode==='menu'){displayFront('home');return}const paused=mode==='paused',menu=mode==='menu',win=mode==='win';$('pause').disabled=mode!=='play';$('modal').hidden=false;$('title').innerHTML=menu?'Пять минут<br>до рассвета':paused?'Пауза':win?'Сон спасён!':'Ты проснулся';$('intro').textContent=menu?'Найди дом Лёвы у перекрёстка. Встань в светящийся круг на улице и войди в сон.':paused?(net?'В общем городе и кошмаре время не останавливается.':'Время остановлено.'):win?dreamInfo().boss+' побеждён! '+(total===300?(nextDream()?'Открыт кошмар «'+nextDream().trial+'».':'Все пять кошмаров рассеялись.'):'Испытание пройдено.'):'Продержался: '+fmt(t)+'. Отогнано: '+kills+'.';$('how').hidden=!menu;$('desktop').hidden=!menu;$('start').textContent=paused?'Продолжить':activeDream?'Вернуться к дому':progression?'Вернуться в город':'В конструктор';$('quick').textContent=paused?(net?.savedHero?'Сменить героя':net?'Отключиться от сети':'В главное меню'):activeDream?'В конструктор':'Быстрый тест · 45 секунд'}
+function panel(){if(mode==='menu'){displayFront('home');return}const paused=mode==='paused',menu=mode==='menu',win=mode==='win';$('pause').disabled=mode!=='play';$('modal').hidden=false;$('title').innerHTML=menu?'Пять минут<br>до рассвета':paused?'Пауза':win?'Сон спасён!':'Ты проснулся';$('intro').textContent=menu?'Найди дом Лёвы у перекрёстка. Встань в светящийся круг на улице и войди в сон.':paused?(net?'В общем городе и кошмаре время не останавливается.':'Время остановлено.'):win?dreamInfo().boss+' побеждён! '+(total===300?(nextDream()?'Открыт кошмар «'+nextDream().trial+'».':'Все кошмары рассеялись.'):'Испытание пройдено.'):'Продержался: '+fmt(t)+'. Отогнано: '+kills+'.';$('how').hidden=!menu;$('desktop').hidden=!menu;$('start').textContent=paused?'Продолжить':activeDream?'Вернуться к дому':progression?'Вернуться в город':'В конструктор';$('quick').textContent=paused?(net?.savedHero?'Сменить героя':net?'Отключиться от сети':'В главное меню'):activeDream?'В конструктор':'Быстрый тест · 45 секунд'}
 $('start').onclick=()=>{if(mode==='paused'){mode='play';last=0;$('modal').hidden=true;$('pause').disabled=false}else if(activeDream)leaveNightmare(mode==='win');else if(progression)returnCareer();else openCreator()};$('quick').onclick=()=>{if(mode==='paused'){if(net){stopOnline();return;}mode='menu';panel()}else if(activeDream){activeDream=null;openCreator()}else launchCreator(45)};$('pause').onclick=pause;
 $('veil').onclick=()=>{if(mode==='play'){if(twilight)leaveNightmare(rewardPhase());else startNightmare()}};
 function fmt(s){s=Math.ceil(s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
@@ -970,14 +972,44 @@ function paintSaucer(x,y,scale,phase,active=false){
  for(let i=-2;i<=2;i++)oval(i*8,3+2*(1-Math.abs(i)/2),1.8,1.4,Math.sin(t*9+i+phase)>.1?'#edfcaa':'#3a7575');
  ctx.restore();
 }
+const ART_ATTACK=.36;
+const directionArt=(dx,dy)=>Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
+const stageArt={spider:['spider'],bat:['bat','hand','vampire'],snake:['snake'],bone:['bone','zombie'],alien:['alien'],mirror:['mirror']};
+function warmStageArt(theme){
+ const art=globalThis.NightmareEnemyRig;
+ if(!art?.warm)return;
+ for(const k of stageArt[theme]||[])art.warm(k);
+}
+function paintEnemyRig(m,kind){
+ const renderer=globalThis.NightmareEnemyRig;
+ if(!renderer?.draw)return false;
+ const pose=m.art||(m.art={x:m.x,y:m.y,dir:'down',until:t});
+ const dx=m.x-pose.x,dy=m.y-pose.y,delta=dx*dx+dy*dy;
+ if(delta>.028&&delta<2500){pose.dir=directionArt(dx,dy);pose.until=t+.11;}
+ pose.x=m.x;pose.y=m.y;
+ const swing=m.artHit, progress=swing&&swing.end>t?clamp(1-(swing.end-t)/ART_ATTACK,0,1):null;
+ const rising=Number.isFinite(m.artRise)&&m.artRise<1;
+ const hitDir=progress!==null&&dist(m.x,m.y,swing.x,swing.y)>1?directionArt(swing.x-m.x,swing.y-m.y):pose.dir;
+ const painted=renderer.draw(ctx,{kind,x:m.x,y:m.y,dir:hitDir,face:hitDir==='left'?-1:1,now:t,
+  moving:!rising&&pose.until>t,attack:progress!==null?Math.max(.03,Math.sin(progress*Math.PI)):rising ? .5+.4*Math.sin(m.artRise*Math.PI) : 0,phase:m.phase||0,
+  rise:rising?m.artRise:1,flash:m.flash>t});
+ if(painted&&m.id===target){ring(m.x,m.y+2,17,'#ffe7a5',2);line(m.x-11,m.y-24,m.x-11+22*Math.max(0,m.hp)/m.max,m.y-24,'#ffd48b',2);}
+ return painted;
+}
 function paintDreamEnemy(m){
  if(m.boss){
   const kind=bossKind(m);
-  if(kind==='alien'){paintSaucer(m.x,m.y,1.60,m.phase||0,m.flash>t||bossWarnings.some(z=>!ambientHazard(z)));ring(m.x,m.y+5,target===m.id?32:28,target===m.id?'#ffe7a5':'#c8ffa7af',1.7);return}
   if(paintNewBoss(m))return;
+  if(kind==='alien'){paintSaucer(m.x,m.y,1.60,m.phase||0,m.flash>t||bossWarnings.some(z=>!ambientHazard(z)));ring(m.x,m.y+5,target===m.id?32:28,target===m.id?'#ffe7a5':'#c8ffa7af',1.7);return}
   if(kind==='dragon'||kind==='iceking'){paintBossPlaceholder(m,kind);return}
  }
  const v=m.boss&&m.theme==='bat'?'vampire':m.theme||'spider';
+ if(!m.boss&&paintEnemyRig(m,v))return;
+ if(m.boss&&!bossKind(m)){
+  ctx.save();ctx.translate(m.x,m.y);ctx.scale(2.38,2.38);ctx.translate(-m.x,-m.y);
+  const lifted=paintEnemyRig(m,v);ctx.restore();
+  if(lifted){ring(m.x,m.y+4,28,target===m.id?'#ffe7a5':dreamInfo().tone,1.8);return;}
+ }
  if(v==='spider'){(m.boss?paintBoss:spider)(m);return}
  const huge=m.boss,scale=huge?2.38:1, step=Math.sin(t*(v==='bat'?20:12)+m.phase), bright=m.flash>t;
  const coat=bright?'#f7dfb7':v==='mirror'?'#6764a6':'#343056';
@@ -1147,7 +1179,7 @@ function paintRisingEnemy(m){
  }
  ctx.translate(0,lift);
  if(p<.2)ctx.globalAlpha=Math.min(1,p*3+.4);
- paintDreamEnemy(m);ctx.restore();
+ m.art||={x,y,dir:'down',until:t};paintDreamEnemy({...m,artRise:p});ctx.restore();
  for(let i=0;i<6;i++){
   const a=i*2.39+m.phase,u=(p+i*.13)%1,s=(8+i*2)*u;
   const shade=i%2?'#bfdde7cf':'#56617cd4';
@@ -1241,7 +1273,7 @@ marks=marks.filter(m=>m.end>t);orbs=orbs.filter(p=>{if(p.end>t)return true;epice
 if(!soloHazards())return;
 localAutoAttack();tickSustained();
 if(boss){tickBoss(dt);return}
-for(let i=0;i<mobs.length;i++){const m=mobs[i];if(emergeProgress(m)<1)continue;const d=dist(m.x,m.y,player.x,player.y),dx=(player.x-m.x)/(d||1),dy=(player.y-m.y)/(d||1);let rx=0,ry=0;for(let j=0;j<mobs.length;j++){if(i===j)continue;const b=mobs[j],a=m.x-b.x,z=m.y-b.y,s=a*a+z*z;if(s<289&&s>.03){rx+=a/17;ry+=z/17}}const trap=marks.find(z=>dist(m.x,m.y,z.x,z.y)<z.r),slow=trap?(trap.earth&&t-trap.born<1.6?0:.40):(m.chill>t?.50:1);steer(m,dt,rx,ry,slow*(m.theme==='bat'?1+Math.max(0,Math.sin(t*3+m.phase))*.29:m.theme==='snake'?1+Math.sin(t*5+m.phase)*.22:1));if(d<21&&t>=inv&&t>=shield&&sight(m.x,m.y,player.x,player.y)&&trace(m.x,m.y,player.x,player.y,magicWallAt,1)){localDamage(6+wave+(m.theme==='bone'?2:0));inv=t+.82;if(player.hp===0){finish(false);return}}}
+for(let i=0;i<mobs.length;i++){const m=mobs[i];if(emergeProgress(m)<1)continue;const d=dist(m.x,m.y,player.x,player.y),dx=(player.x-m.x)/(d||1),dy=(player.y-m.y)/(d||1);let rx=0,ry=0;for(let j=0;j<mobs.length;j++){if(i===j)continue;const b=mobs[j],a=m.x-b.x,z=m.y-b.y,s=a*a+z*z;if(s<289&&s>.03){rx+=a/17;ry+=z/17}}const trap=marks.find(z=>dist(m.x,m.y,z.x,z.y)<z.r),slow=trap?(trap.earth&&t-trap.born<1.6?0:.40):(m.chill>t?.50:1);steer(m,dt,rx,ry,slow*(m.theme==='bat'?1+Math.max(0,Math.sin(t*3+m.phase))*.29:m.theme==='snake'?1+Math.sin(t*5+m.phase)*.22:1));if(d<21&&t>=inv&&t>=shield&&sight(m.x,m.y,player.x,player.y)&&trace(m.x,m.y,player.x,player.y,magicWallAt,1)){m.artHit={x:player.x,y:player.y,end:t+ART_ATTACK};localDamage(6+wave+(m.theme==='bone'?2:0));inv=t+.82;if(player.hp===0){finish(false);return}}}
 }
 const bounds={l:-540,r:900,u:-735,d:1225}, TILE=24, NX=60, NY=82;
 const cover=[
@@ -1346,13 +1378,16 @@ function childSleeping(d){
  const room=interiors[d.room], bed=room.furniture.find(x=>x.kind==='bed'||x.kind==='sleeper');
  const x=d.i===0?room.x+173:bed?bed.x+bed.w/2:room.x+room.w*.76;
  const y=d.i===0?room.y+47:bed?bed.y+bed.h/2:room.y+room.h*.30;
- const skin=d.i===4?'#c8906c':'#dfae87',hair=d.i===4?'#392749':'#68504e';
+ const rendered=globalThis.NightmareTownRig?.drawSleep(ctx,{kind:d.id,x,y,now:t,phase:d.i});
+ if(!rendered){
+ const skin=d.id==='mirror-dream'?'#c8906c':'#dfae87',hair=d.id==='mirror-dream'?'#392749':'#68504e';
  ctx.fillStyle='#5e536f';ctx.fillRect(x-17,y-16,38,41);
  ctx.fillStyle='#d3afd6';ctx.fillRect(x-15,y-14,34,36);
  ctx.fillStyle='#efe0ce';ctx.fillRect(x-11,y-12,25,13);
  oval(x+1,y-4,8,8,skin);oval(x+1,y-9,9,5,hair);line(x-4,y-3,x-1,y-2,'#594154',1.2);line(x+4,y-2,x+6,y-3,'#594154',1.2);
  ctx.fillStyle=d.blanket;ctx.fillRect(x-12,y+2,28,16);line(x-8,y+7,x+12,y+7,'#bec6e1',1.5);
- ctx.fillStyle='#f5e7cf';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(d.child,x,y-21);
+ }
+ ctx.fillStyle='#f5e7cf';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(d.child,x,y-25);
 }
 function dreamGuide(){
  if(twilight)return;
@@ -1386,6 +1421,7 @@ function resetDreamCombat(){
 function startNightmare(){
  if(mode!=='play'||twilight||treeOpen)return false;
  const d=nearDream();if(!d)return false;
+ warmStageArt(d.theme);
  if(net){networkAction('enter');return true;}
  activeDream={id:d.id,origin:{x:player.x,y:player.y},length:total};
  localDropLayers.dream=[];localSwingAt=0;localGearNext={};
@@ -1397,7 +1433,7 @@ function leaveNightmare(completed=false){
  const origin=activeDream?.origin;if(!origin)return false;
  closeInventory();localDropLayers.dream=[];stopContacts();resetDreamCombat();twilight=0;activeDream=null;player.x=origin.x;player.y=origin.y;
  mode='play';$('modal').hidden=true;$('pause').disabled=false;
- hint(completed?(total===45?'Полигон пройден!':nextDream()?'Следующий сон: '+nextDream().child+' · '+nextDream().where:'Все пять снов спасены!'):'Ты вернулся из кошмара. Можно попробовать снова.',3.8);return true;
+ hint(completed?(total===45?'Полигон пройден!':nextDream()?'Следующий сон: '+nextDream().child+' · '+nextDream().where:'Все сны спасены!'):'Ты вернулся из кошмара. Можно попробовать снова.',3.8);return true;
 }
 
 // Roofs are drawings only. The exterior shell, doors, room partitions and furniture are separate colliders.
@@ -1696,7 +1732,7 @@ if(pending)for(const side of pending){const a=[[player.x,cam.y+40],[cam.x+cam.sp
 for(const m of marks){oval(m.x,m.y,m.r,m.r,m.earth?'#95e7884d':'#73deff4d');ring(m.x,m.y,m.r,m.earth?'#c5f298':'#97efff',2);ctx.fillStyle='#b9f6ff';ctx.font='25px system-ui';ctx.textAlign='center';ctx.fillText(m.earth?'✿':'❄',m.x,m.y+8)}
 for(const d of drops){oval(d.x,d.y,9,9,'#275e61');ring(d.x,d.y,9,'#a0f5ba');line(d.x-4,d.y,d.x+4,d.y,'#a0f5ba');line(d.x,d.y-4,d.x,d.y+4,'#a0f5ba')}
 if(aim&&cast){const v=catalog[cast],ground=sp[cast][3]==='ground',d=dist(player.x,player.y,aim.x,aim.y),reach=v.range|| (ground?160:250),col=d>reach&&ground?'#ffac92':'#a5f6ff';ctx.setLineDash([6,5]);if(v.mode==='wall'){const wide=Math.abs(aim.y-player.y)>Math.abs(aim.x-player.x),rx=wide?48:7,ry=wide?7:48;ctx.strokeStyle=col;ctx.strokeRect(aim.x-rx,aim.y-ry,rx*2,ry*2)}else if(ground)ring(aim.x,aim.y,v.radius||(v.mode==='blink'?15:cast==='ember'?55:59),col);else if(d>4)line(player.x,player.y,player.x+(aim.x-player.x)/d*reach,player.y+(aim.y-player.y)/d*reach,col);ctx.setLineDash([])}
-paintGroundHazards();paintSpellZones();paintBossAttacks();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y);const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintRisingEnemy(m)];return [q.sy,()=>paintRisingEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside)sprites.push([p.sy,()=>paintPeer(p)]);}sprites.push([player.y,()=>{hero();if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
+paintGroundHazards();paintSpellZones();paintBossAttacks();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y);const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintRisingEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintRisingEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside)sprites.push([p.sy,()=>paintPeer(p)]);}sprites.push([player.y,()=>{hero();if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
 for(const f of fx){const p=Math.max(0,(f.end-t)/(f.kind==='ray'?.32:.45));ctx.globalAlpha=Math.min(1,p*1.6);if(f.kind==='ray'){line(f.x,f.y,f.ex,f.ey,f.color||'#fff0a8',10);line(f.x,f.y,f.ex,f.ey,'#fffceb',4)}if(f.kind==='wave')ring(f.x,f.y,15+(1-p)*80,f.color,5);if(f.kind==='pop')for(let i=0;i<6;i++){const a=i*Math.PI/3;oval(f.x+Math.cos(a)*(1-p)*25,f.y+Math.sin(a)*(1-p)*25,3,3,i%2?'#fff0b8':'#dda9f9')}ctx.globalAlpha=1}
  drawWalls();paintEssence();drawMagic();
 }
@@ -2306,7 +2342,7 @@ function applySnapshot(s,received=performance.now(),rtt=0){
  if(old!==next){
    if(treeOpen)closeTree();closeInventory();stopContacts();resetDreamCombat();n.peers.clear();n.actors.clear();n.fxId=0;n.room=next;n.graves=[];
   twilight=room?1:0;activeDream=room?{id:room.dream,origin:{x:s.me.x,y:s.me.y},length:300}:null;
-  if(room)hint(dreamInfo().trial+' · общий кошмар',3);
+  if(room){const d=dreamInfo();warmStageArt(d.theme);hint(d.trial+' · общий кошмар',3);}
   else {
    const labels={win:'Победа! Вся команда вернулась в город.',lose:'Команда вернулась из кошмара.',exit:'Ты вернулся в город. Другие игроки могут продолжать кошмар.'};
    hint(labels[s.message]||'Ты снова в городе.',4);
@@ -2335,7 +2371,10 @@ function applySnapshot(s,received=performance.now(),rtt=0){
   if(Array.isArray(room.graves))n.graves=room.graves;
   t=paused||wasPaused!==paused?room.elapsed:Math.max(t,room.elapsed);walls=(room.walls||[]).map(w=>({...w,end:t+w.remaining}));essence=(room.orbs||[]).map(o=>({...o,ready:0}));wave=Math.min(5,1+Math.floor(t/60));kills=room.kills;
   const prev=new Map(mobs.map(m=>[m.id,m]));
-  mobs=room.mobs.map(m=>({...m,flash:(prev.get(m.id)?.hp??m.hp)>m.hp?t+.15:prev.get(m.id)?.flash||0}));
+  mobs=room.mobs.map(m=>{
+   const prior=prev.get(m.id),swing=m.swing;
+   return {...m,art:prior?.art,artHit:Array.isArray(swing)?{x:swing[0],y:swing[1],end:room.elapsed+swing[2]}:null,flash:(prior?.hp??m.hp)>m.hp?t+.15:prior?.flash||0};
+  });
   const activeIds=new Set(mobs.map(m=>m.id));
   for(const id of n.actors.keys())if(!activeIds.has(id))n.actors.delete(id);
   for(const m of mobs)trackEnemy(n,m,sec);
