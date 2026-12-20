@@ -215,8 +215,32 @@ main.focus-game #bossBar{top:104px}
 .account-bar b,.account-bar small{display:block;overflow-wrap:anywhere}.account-bar small,.account-pane p{color:#d7d0eb;font-size:11px;margin:3px 0}
 .account-bar .mini{flex:none;min-height:37px}.account-tabs{display:flex;gap:5px}.account-tabs .mini{min-height:38px}
 .account-tabs .mini:last-child{margin-left:auto}.account-tabs [aria-pressed=true]{background:#ffe0a2;color:#271f38}
+
+#inventoryToggle{position:absolute;z-index:2;left:max(12px,env(safe-area-inset-left));top:76px;min-height:36px}
+main.focus-game #inventoryToggle{top:126px}
+#nearItem{position:absolute;z-index:3;bottom:max(166px,21vh);left:50%;transform:translateX(-50%);max-width:88%;min-height:42px;background:#383457;border:1px solid #f6c47f;color:#ffe2a1}
+@media(orientation:landscape){#nearItem{bottom:20px}}
+#inventoryPanel{z-index:7;background:#13172cdb;align-items:start}
+#inventoryPanel .bag-card{width:min(100%,520px)}
+#treePanel.during-fight,#inventoryPanel.during-fight{top:auto;height:min(58dvh,510px);border-top:1px solid #9b8db9;border-radius:19px 19px 0 0;box-shadow:0 -10px 25px #12142688}
+#inventoryPanel.during-fight{padding-top:7px;background:#151a33f7}
+#treePanel.during-fight .tree-top .kicker{display:none}
+#treePanel.during-fight .tree-top{padding-top:6px}
+@media(orientation:landscape) and (max-height:490px){#treePanel.during-fight,#inventoryPanel.during-fight{height:78dvh;width:min(100%,525px);left:auto}}
+.school-guide{text-align:center;color:#d7cdec;font-size:12px;padding:0 0 4px}
+.bag-mode,#itemDetails p{font-size:12px;color:#e4d7f3;margin:6px 0}
+#bagTabs{display:flex;gap:6px;margin:9px 0 6px}
+#bagTabs button[aria-pressed=true]{background:#ffe0a2;color:#262140}
+#equipmentCells,#itemCells{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#itemCells{grid-template-columns:repeat(4,minmax(0,1fr))}
+.gear-cell{border:1px solid #73729a;border-radius:10px;background:linear-gradient(#39365a,#232847);color:#f9ebcd;padding:5px 2px;min-width:0;text-align:center;display:grid;justify-items:center;align-content:start;gap:2px;min-height:64px;font-size:10px;line-height:1.16;overflow-wrap:anywhere}
+.gear-cell[aria-pressed=true]{border-color:#f4cc8e;background:#635372;box-shadow:inset 0 0 0 1px #f4cc8e}.gear-cell span:first-child{font-size:25px;line-height:30px;color:#ffdbad}
+.gear-cell:disabled{opacity:.6}
+#itemDetails{border-top:1px solid #62638a;padding:7px 0 2px;margin-top:9px}
+.gear-actions{display:flex;flex-wrap:wrap;gap:5px}
+.gear-actions .mini{min-height:41px}
 </style>
-<main><header><div><b id="hp">♥ 100 / 100</b><meter id="life" min="0" max="100" value="100"></meter></div><div id="clock">05:00</div><div><b id="round">Волна 1</b><small id="score">Паучков: 0</small></div><button id="pause" aria-label="Пауза">Ⅱ</button><button id="screen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">⛶</button></header><div id="field"><span id="onlineTag" hidden>Сеть</span><div id="bossBar" hidden><b id="bossName">Паук-кошмар</b><progress id="bossHp" max="36" value="36" aria-label="Здоровье паука-кошмара"></progress></div><button id="veil" hidden>☾ Войти в Сумрак</button><button id="skillsToggle" class="mini" hidden>✦ Навыки</button><canvas id="map" aria-label="Игровое поле"></canvas><div id="cue"><span>Укротители кошмаров</span></div></div>
+<main><header><div><b id="hp">♥ 100 / 100</b><meter id="life" min="0" max="100" value="100"></meter></div><div id="clock">05:00</div><div><b id="round">Волна 1</b><small id="score">Паучков: 0</small></div><button id="pause" aria-label="Пауза">Ⅱ</button><button id="screen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">⛶</button></header><div id="field"><span id="onlineTag" hidden>Сеть</span><div id="bossBar" hidden><b id="bossName">Паук-кошмар</b><progress id="bossHp" max="36" value="36" aria-label="Здоровье паука-кошмара"></progress></div><button id="veil" hidden>☾ Войти в Сумрак</button><button id="skillsToggle" class="mini" hidden>✦ Навыки</button><button id="inventoryToggle" class="mini" hidden>▣ Рюкзак</button><button id="nearItem" class="mini" hidden></button><canvas id="map" aria-label="Игровое поле"></canvas><div id="cue"><span>Укротители кошмаров</span></div></div>
 <footer><div id="stick" aria-label="Джойстик"><span>✦</span><div id="knob"></div></div><div class="controls"></div></footer>
 <div id="home" class="front" hidden>
  <section class="hero-menu" aria-labelledby="gameName">
@@ -263,6 +287,12 @@ main.focus-game #bossBar{top:104px}
 <div id="modal"><section class="card" aria-labelledby="title"><div class="kicker">УКРОТИТЕЛИ КОШМАРОВ · ИСПЫТАНИЕ 01</div><h1 id="title">Пять минут<br>до рассвета</h1><p id="intro">Найди дом Лёвы у перекрёстка. Встань в светящийся круг на улице и войди в сон.</p><p id="how">Левый стик двигает героя. Выбери Луч или Лужу один раз, затем касайся поля для каждого удара. Щит и Волна срабатывают сразу.</p><button class="action" id="start">Играть · 5 минут</button><button class="action secondary" id="quick">Быстрый тест · 45 секунд</button><p class="note" id="desktop">На компьютере: WASD / стрелки, 1–4 и мышь.</p></section></div>
 <div id="netDebug" hidden></div>
 <div id="treePanel" class="front" hidden><section class="creator-card skill-card" aria-labelledby="treeTitle"><div class="tree-top"><div class="creator-head"><div><div class="kicker">АКАДЕМИЯ МАГИИ</div><h2 id="treeTitle">Дерево навыков</h2></div><button id="treeClose" class="mini">← В город</button></div><p id="treeStatus" role="status"></p><div id="learnedDeck"></div><nav id="treeTabs" aria-label="Стихии"></nav></div><div id="treeScroll"><section id="learnedLibrary"></section><div id="treeBranches"></div></div></section></div>
+<div id="inventoryPanel" class="front" hidden><section class="creator-card bag-card" aria-labelledby="inventoryTitle">
+ <div class="creator-head"><div><div class="kicker">СНАРЯЖЕНИЕ УКРОТИТЕЛЯ</div><h2 id="inventoryTitle">Рюкзак</h2></div><button id="closeInventory" class="mini">← Назад</button></div>
+ <div id="inventoryMode" class="bag-mode"></div>
+ <div id="equipmentCells"></div>
+ <div id="bagTabs"></div><div id="itemCells"></div><div id="itemDetails" aria-live="polite"></div>
+</section></div>
 <section id="screenHelp" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden><div class="card"><button id="closeHelp" aria-label="Закрыть подсказку">×</button><h2 id="helpTitle">Как убрать панели браузера</h2><p>Этот браузер не позволяет скрыть свои панели кнопкой игры.</p><p><strong>На iPhone:</strong> открой игру в Safari → «Поделиться» → «На экран „Домой“». Оставь включённым «Открыть как веб-приложение», если этот переключатель есть. После этого запускай игру с иконки.</p><button class="action" id="continueScreen">Продолжить здесь</button></div></section>
 </main>
 <script>
@@ -279,6 +309,10 @@ const spellText={
  ice:['Лёд · область','Ледяное пятно: задевает и замедляет паучков. Огненный шар на льду создаёт пар.','#a8f3ff'],ray:['Свет · линия','Слабый луч сквозь ряд паучков. Быстро откатывается.','#ffdf94'],wave:['Свет · вокруг себя','Расчищает круг вокруг героя и отталкивает паучков.','#ffe0a6'],shield:['Свет · на себя','Щит от прикосновений на 3,5 секунды.','#abd9ff'],spark:['Электричество · цель','Выбери паучка, затем ударь его искрой.','#ffe28c'],fire:['Огонь · линия','Широкая огненная полоса поражает всех на пути.','#ff9e7b'],earth:['Земля · область','Корни ненадолго останавливают паучков, затем замедляют их.','#b6ec8f'],shadow:['Тьма · линия','Частый слабый луч поражает ряд паучков.','#d7adff'],mist:['Тьма · вокруг себя','Отталкивает ближайших паучков тёмной волной.','#e0aaff'],veil:['Тьма · на себя','Теневой покров защищает 3,5 секунды.','#c5a6ff'],ember:['Огонь · область','Шар летит к точке и взрывается. По льду удар сильнее.','#ffab77'],chain:['Электричество · цель','От выбранного паучка молния перескакивает ещё на трёх.','#ffec98'],shards:['Лёд · конус','Три ледяных осколка разлетаются веером и тормозят паучков.','#9ae9ff'],heal:['Свет · на себя','Восстанавливает 24 здоровья. Не тратится при полном здоровье.','#c0f397'],dash:['Тьма · направление','Короткий рывок через паучков с уроном по пути.','#dbabff'],frostline:['Лёд · линия','Холодная струя задевает и долго замедляет строй паучков.','#9debff'],voltline:['Электричество · линия','Узкая электрическая дуга проходит через строй паучков.','#ffed99']
 };
 const catalog={"fire":{"school":"fire","requires":[]},"ember":{"school":"fire","requires":["fire"]},"ice":{"school":"ice","requires":[]},"shards":{"school":"ice","requires":["ice"]},"frostline":{"school":"ice","requires":["shards"]},"earth":{"school":"earth","requires":[]},"spark":{"school":"storm","requires":[]},"chain":{"school":"storm","requires":["spark"]},"voltline":{"school":"storm","requires":["chain"]},"ray":{"school":"light","requires":[]},"shield":{"school":"light","requires":["ray"]},"wave":{"school":"light","requires":["shield"]},"heal":{"school":"light","requires":["shield"]},"shadow":{"school":"dark","requires":[]},"veil":{"school":"dark","requires":["shadow"]},"mist":{"school":"dark","requires":["veil"]},"dash":{"school":"dark","requires":["veil"]},"firefly":{"icon":"✦","label":"Огонёк","school":"fire","mode":"target","cd":1,"damage":1,"range":165,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":[],"note":"Огонёк в одну цель. Если цель не выбрана, летит в ближайшего врага."},"scatterfire":{"icon":"✹","label":"Искры вокруг","school":"fire","mode":"selfArea","cd":3.2,"damage":0.8,"range":0,"radius":70,"width":0,"slow":0,"duration":0,"heal":0,"requires":["firefly"],"note":"Быстрая россыпь огоньков задевает врагов вокруг мага."},"inferno":{"icon":"🔥","label":"Огненная струя","school":"fire","mode":"line","cd":8,"damage":4,"range":270,"radius":0,"width":29,"slow":0,"duration":0,"heal":0,"requires":["fire","scatterfire"],"note":"Широкая и мощная струя пламени. Долго восстанавливается."},"frostRing":{"icon":"❄","label":"Морозное кольцо","school":"ice","mode":"selfArea","cd":4.4,"damage":1.5,"range":0,"radius":81,"width":0,"slow":2.3,"duration":0,"heal":0,"requires":["ice"],"note":"Волна мороза вокруг мага наносит урон и замедляет."},"glacier":{"icon":"❅","label":"Ледяной поток","school":"ice","mode":"line","cd":8,"damage":3.4,"range":245,"radius":0,"width":26,"slow":3.2,"duration":0,"heal":0,"requires":["frostRing"],"note":"Мощная холодная струя замедляет всех на линии."},"stoneWall":{"icon":"▥","label":"Каменная стена","school":"earth","mode":"wall","cd":9,"damage":0,"range":130,"radius":0,"width":14,"slow":0,"duration":5,"heal":0,"requires":["earth"],"note":"Временная преграда поперёк направления. Паучки обходят её; урона нет."},"quake":{"icon":"◉","label":"Землетрясение","school":"earth","mode":"point","cd":9,"damage":3.5,"range":155,"radius":70,"width":0,"slow":1.9,"duration":0,"heal":0,"requires":["stoneWall"],"note":"Земля дрожит в отмеченной области, замедляя врагов."},"thorn":{"icon":"❋","label":"Колючка","school":"earth","mode":"target","cd":1.7,"damage":1.2,"range":155,"radius":0,"width":0,"slow":1.2,"duration":0,"heal":0,"requires":[],"note":"Быстрый точечный удар растением. Ненадолго тормозит цель."},"staticTap":{"icon":"ϟ","label":"Щелчок","school":"storm","mode":"target","cd":1.1,"damage":1,"range":170,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":[],"note":"Слабый, зато частый электрический разряд в одну цель."},"thunder":{"icon":"ϟ","label":"Громовой луч","school":"storm","mode":"line","cd":8.5,"damage":4.6,"range":260,"radius":0,"width":21,"slow":0,"duration":0,"heal":0,"requires":["voltline"],"note":"Сильный разряд на длинной линии."},"blink":{"icon":"✧","label":"Скачок","school":"storm","mode":"blink","cd":8,"damage":0,"range":116,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":["staticTap"],"note":"Мгновенный скачок в отмеченную точку. Сквозь стены не проходит."},"dawn":{"icon":"✚","label":"Тёплый свет","school":"light","mode":"healTarget","cd":5.7,"damage":0,"range":175,"radius":0,"width":0,"slow":0,"duration":0,"heal":29,"requires":["heal"],"note":"Коснись союзника в кошмаре и нажми умение. Без выбора лечит ближайшего раненого или себя."},"sanctuary":{"icon":"❋","label":"Светлая поляна","school":"light","mode":"healPoint","cd":10,"damage":0,"range":162,"radius":79,"width":0,"slow":0,"duration":0,"heal":26,"requires":["dawn"],"note":"Отметь область: восстанавливает здоровье всем союзникам в круге."},"renewal":{"icon":"✺","label":"Круг заботы","school":"light","mode":"healAura","cd":8,"damage":0,"range":0,"radius":97,"width":0,"slow":0,"duration":0,"heal":22,"requires":["dawn"],"note":"Сразу лечит себя и союзников вокруг."},"sunbeam":{"icon":"☀","label":"Солнечный луч","school":"light","mode":"line","cd":7.5,"damage":5,"range":258,"radius":0,"width":24,"slow":0,"duration":0,"heal":0,"requires":["wave"],"note":"Редкий мощный луч света."},"dusk":{"icon":"☾","label":"Луч затмения","school":"dark","mode":"line","cd":7.5,"damage":4.8,"range":253,"radius":0,"width":23,"slow":0,"duration":0,"heal":0,"requires":["mist"],"note":"Сильный фиолетовый луч тёмной магии."},"nightstep":{"icon":"✦","label":"Шаг по тени","school":"dark","mode":"blink","cd":6.5,"damage":0,"range":130,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":["dash"],"note":"Перепрыгни в выбранную точку. Не работает сквозь стены."},"siphon":{"icon":"◈","label":"Похититель теней","school":"dark","mode":"target","cd":5.8,"damage":2.5,"range":173,"radius":0,"width":0,"slow":0,"duration":0,"heal":17,"requires":["veil"],"note":"Бьёт по цели и возвращает здоровье магу."},"eclipse":{"icon":"◉","label":"Пятно затмения","school":"dark","mode":"point","cd":11,"damage":3.9,"range":155,"radius":72,"width":0,"slow":2,"duration":0,"heal":0,"requires":["dusk"],"note":"Тёмная область притормаживает и задевает всех врагов внутри."}};
+catalog.siphon.heal=0;catalog.siphon.lifesteal=.55;catalog.siphon.lifestealCap=10;
+catalog.siphon.note='Наносит урон цели и возвращает 55% фактически снятого здоровья.';
+catalog.darkMercy={icon:'✚',label:'Тёмная милость',school:'dark',mode:'healTarget',cd:8.5,damage:0,range:140,radius:0,width:0,slow:0,duration:0,heal:12,requires:['veil'],note:'Немного лечит выбранного союзника. Если рядом нет раненых, лечит тебя.'};
+catalog.bloodRing={icon:'◉',label:'Кольцо вампиризма',school:'dark',mode:'selfArea',cd:9,damage:2.2,range:0,radius:70,width:0,slow:0,duration:0,heal:0,lifesteal:.33,lifestealCap:13,requires:['siphon'],note:'Задевает врагов вокруг и возвращает 33% действительно нанесённого урона.'};
 const schoolTones={fire:'#ffb17e',ice:'#a8f3ff',earth:'#b9efa0',storm:'#fff09b',light:'#fff0ad',dark:'#d7adff'};
 for(const [k,v] of Object.entries(catalog))if(v.mode){
  const type=['wall','blink','point','healPoint'].includes(v.mode)?'ground':v.mode==='line'?'line':v.mode==='target'?'target':'self';
@@ -451,7 +485,7 @@ async function toggleScreen(){if(fullBusy)return;stopContacts();const native=nat
 }
 $('screen').onclick=toggleScreen;$('closeHelp').onclick=closeScreenHelp;$('continueScreen').onclick=closeScreenHelp;
 document.addEventListener('fullscreenchange',onFullscreenChange);document.addEventListener('webkitfullscreenchange',onFullscreenChange);
-gameRoot.addEventListener('touchmove',e=>{if(mode==='play'&&!treeOpen&&$('screenHelp').hidden&&e.cancelable)e.preventDefault()},{passive:false});
+gameRoot.addEventListener('touchmove',e=>{if(mode==='play'&&!treeOpen&&!inventoryOpen&&$('screenHelp').hidden&&e.cancelable)e.preventDefault()},{passive:false});
 function resetInput(){stick.id=null;moveStick(0,0);for(const k in key)delete key[k]}
 function moveStick(x,y){stick.x=x;stick.y=y;$('knob').style.transform='translate('+x*32+'px,'+y*32+'px)'}
 function readStick(e){let r=$('stick').getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.36),y=(e.clientY-r.top-r.height/2)/(r.height*.36),n=Math.hypot(x,y);moveStick(n<.11?0:x/Math.max(n,1),n<.11?0:y/Math.max(n,1))}
@@ -460,11 +494,11 @@ $('stick').addEventListener('pointermove',e=>{if(stick.id===e.pointerId)readStic
 for(const event of ['pointerup','pointercancel','lostpointercapture'])$('stick').addEventListener(event,e=>{if(stick.id===e.pointerId){stick.id=null;moveStick(0,0)}});
 let aim=null, finger=null;
 function point(e){const r=c.getBoundingClientRect();return{x:cam.x+(e.clientX-r.left)*cam.span/r.width,y:cam.y+(e.clientY-r.top)*cam.high/r.height}}
-c.addEventListener('pointerdown',e=>{if(mode!=='play'||treeOpen||finger!==null)return;e.preventDefault();finger=e.pointerId;aim=point(e);c.setPointerCapture(e.pointerId)});
+c.addEventListener('pointerdown',e=>{if(mode!=='play'||treeOpen||inventoryOpen||finger!==null)return;e.preventDefault();finger=e.pointerId;aim=point(e);c.setPointerCapture(e.pointerId)});
 c.addEventListener('pointermove',e=>{if(mode==='play'&&(finger===e.pointerId||e.pointerType==='mouse'))aim=point(e)});
-c.addEventListener('pointerup',e=>{if(finger!==e.pointerId)return;finger=null;const q=point(e);if(mode!=='play'||treeOpen)return;if(!twilight&&tapDream(q))return;const ally=net&&twilight&&[...net.peers.values()].filter(p=>p.hp>0&&dist(p.sx,p.sy,q.x,q.y)<21).sort((a,b)=>dist(a.sx,a.sy,q.x,q.y)-dist(b.sx,b.sy,q.x,q.y))[0];if(ally){allyTarget=ally.id;if(!cast||sp[cast][3]==='line'){hint('Союзник выбран',1.4);return}}if(cast){if((cd[cast]||0)>t){hint('Заклинание ещё отдыхает',.55);return}fire(cast,q);return}const m=mobs.filter(m=>dist(m.x,m.y,q.x,q.y)<(m.boss?43:28)).sort((a,b)=>dist(a.x,a.y,q.x,q.y)-dist(b.x,b.y,q.x,q.y))[0];target=m?.id??null;if(m)hint(m.boss?dreamInfo().boss+' · цель':dreamInfo().mob+' · цель',1.5)});
+c.addEventListener('pointerup',e=>{if(finger!==e.pointerId)return;finger=null;const q=point(e);if(mode!=='play'||treeOpen||inventoryOpen)return;if(tapGroundItem(q)||(!twilight&&tapStash(q)))return;if(!twilight&&tapDream(q))return;const ally=net&&twilight&&[...net.peers.values()].filter(p=>p.hp>0&&dist(p.sx,p.sy,q.x,q.y)<21).sort((a,b)=>dist(a.sx,a.sy,q.x,q.y)-dist(b.sx,b.sy,q.x,q.y))[0];if(ally){allyTarget=ally.id;if(!cast||sp[cast][3]==='line'){hint('Союзник выбран',1.4);return}}if(cast){if((cd[cast]||0)>t){hint('Заклинание ещё отдыхает',.55);return}fire(cast,q);return}const m=mobs.filter(m=>dist(m.x,m.y,q.x,q.y)<(m.boss?43:28)).sort((a,b)=>dist(a.x,a.y,q.x,q.y)-dist(b.x,b.y,q.x,q.y))[0];target=m?.id??null;if(m)hint(m.boss?dreamInfo().boss+' · цель':dreamInfo().mob+' · цель',1.5)});
 for(const ev of ['pointercancel','lostpointercapture'])c.addEventListener(ev,e=>{if(finger===e.pointerId){finger=null;aim=null}});
-addEventListener('keydown',e=>{if(treeOpen){if(e.code==='Escape')closeTree();return}if(!$('screenHelp').hidden){if(e.code==='Escape')closeScreenHelp();return}if(mode!=='play')return;let k=e.code;if(/^(Arrow|Key[WASD]|Digit[1-4])/.test(k))e.preventDefault();key[k]=true;if(!e.repeat&&/^Digit[1-4]$/.test(k))press(slots[+k.at(-1)-1]);if(!e.repeat&&k==='Escape'){if(cast)cast='';else pause()}});
+addEventListener('keydown',e=>{if(inventoryOpen){if(e.code==='Escape'||e.code==='KeyI')closeInventory();return}if(mode==='play'&&e.code==='KeyI'&&!e.repeat){e.preventDefault();openInventory();return}if(treeOpen){if(e.code==='Escape')closeTree();return}if(!$('screenHelp').hidden){if(e.code==='Escape')closeScreenHelp();return}if(mode!=='play')return;let k=e.code;if(/^(Arrow|Key[WASD]|Digit[1-4])/.test(k))e.preventDefault();key[k]=true;if(!e.repeat&&/^Digit[1-4]$/.test(k))press(slots[+k.at(-1)-1]);if(!e.repeat&&k==='Escape'){if(cast)cast='';else pause()}});
 const orientation=typeof matchMedia==='function'?matchMedia('(orientation: landscape)'):null;
 orientation?.addEventListener?.('change',()=>{resetInput();finger=null;aim=null});
 addEventListener('keyup',e=>{delete key[e.code]});addEventListener('blur',()=>{if(mode==='play')pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')pause()});
@@ -474,8 +508,8 @@ let directPointer=false;
 b.addEventListener('pointerdown',e=>{if(e.button>0)return;directPointer=e.pointerType==='touch'||e.pointerType==='pen';if(directPointer){e.preventDefault();press(k)}});
 b.addEventListener('click',e=>{if(e.detail===0||(!directPointer&&!e.sourceCapabilities?.firesTouchEvents))press(k);directPointer=false});
 buttons.append(b)}}
-function press(k){if(mode!=='play'||treeOpen||!k||!slots.includes(k))return;if(!twilight){hint('Магия доступна только в кошмаре');return}const type=sp[k][3];if(type==='line'||type==='ground'){cast=cast===k?'':k;aim=null;tipUntil=0;return}if((cd[k]||0)>t){hint('Заклинание ещё отдыхает');return}fire(k,player)}
-function hit(m,damage,knock=0){m.hp-=damage;m.flash=t+.15;if(knock&&!m.boss){let a=Math.atan2(m.y-player.y,m.x-player.x);moveWorld(m,Math.cos(a)*knock,Math.sin(a)*knock,7)}if(m.hp<=0&&!m.gone){m.gone=true;kills++;if(progression)essence.push({x:m.x,y:m.y,ready:t+.42});fx.push({kind:'pop',x:m.x,y:m.y,end:t+.45});if(kills%10===0)drops.push({x:m.x,y:m.y,end:t+16});if(target===m.id)target=null}}
+function press(k){if(mode!=='play'||treeOpen||inventoryOpen||!k||!slots.includes(k))return;if(!twilight){hint('Магия доступна только в кошмаре');return}const type=sp[k][3];if(type==='line'||type==='ground'){cast=cast===k?'':k;aim=null;tipUntil=0;return}if((cd[k]||0)>t){hint('Заклинание ещё отдыхает');return}fire(k,player)}
+function hit(m,damage,knock=0){m.hp-=damage;m.flash=t+.15;if(knock&&!m.boss){let a=Math.atan2(m.y-player.y,m.x-player.x);moveWorld(m,Math.cos(a)*knock,Math.sin(a)*knock,7)}if(m.hp<=0&&!m.gone){m.gone=true;kills++;if(progression)essence.push({x:m.x,y:m.y,ready:t+.42});fx.push({kind:'pop',x:m.x,y:m.y,end:t+.45});rollLocalLoot(m);if(kills%10===0)drops.push({x:m.x,y:m.y,end:t+16});if(target===m.id)target=null}}
 function fire(k,q){if((cd[k]||0)>t)return;if(net){if(player.hp>0&&twilight){networkAction('cast',{spell:k,x:q.x,y:q.y,target,ally:allyTarget});aim=null;}return;}const upgraded=newMagic(k,q),extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59&&k==='ice')hit(m,1+bonus(k));aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
 if(['ray','shadow','fire','frostline','voltline'].includes(k)){const len=dist(q.x,q.y,player.x,player.y);if(len<10){hint('Покажи направление чуть дальше');return}const dx=(q.x-player.x)/len,dy=(q.y-player.y)/len;fx.push({kind:'ray',color:k==='shadow'?'#c084fa':k==='fire'?'#ffa266':'#fff0a8',x:player.x,y:player.y,ex:player.x+dx*250,ey:player.y+dy*250,end:t+.32});elementalBeam(k,player.x,player.y,player.x+dx*250,player.y+dy*250);for(const m of mobs){const x=m.x-player.x,y=m.y-player.y;if(x*dx+y*dy>=0&&x*dx+y*dy<=250&&Math.abs(x*dy-y*dx)<(m.boss?34:21)&&sight(player.x,player.y,m.x,m.y)){if(k==='frostline')m.chill=t+2.6+bonus(k);hit(m,(k==='fire'||k==='voltline'?2:1)+bonus(k));sparkBurst(m.x,m.y,spellText[k][2],6,22)}sparkBurst(player.x,player.y,spellText[k][2],8,21)}}
 if(k==='wave'||k==='mist'){fx.push({kind:'wave',color:k==='mist'?'#ddabff':'#ffdc9f',x:player.x,y:player.y,end:t+.45});for(const m of mobs)if(dist(m.x,m.y,player.x,player.y)<95)hit(m,2+bonus(k),38)}
@@ -483,8 +517,8 @@ if(k==='shield'||k==='veil'){shield=t+3.5+bonus(k)*1.4;aura(player.x,player.y,sp
 if(k==='spark'){const m=closestTarget();if(!m){hint('Нет цели поблизости');return}if(dist(m.x,m.y,player.x,player.y)>180||!sight(player.x,player.y,m.x,m.y)){hint('Цель далеко или за укрытием');return}arcTrail(player.x,player.y-8,m.x,m.y,'#ffec9d');hit(m,3+bonus(k))}
 cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone)}
 function begin(seconds){walls=[];fields.clear();allyTarget=null;dreamWins.clear();quickDreamIndex=0;clearBoss();activeDream=null;stepPhase=0;moved=false;twilight=0;total=seconds;t=0;clock=seconds;last=0;cast='';aim=null;finger=null;target=null;kills=0;wave=1;spawnAt=3;pending=null;tip='';tipUntil=0;shield=0;inv=0;nearMed=18;cd={};mobs=[];marks=[];drops=[];fx=[];orbs=[];player.x=180;player.y=245;player.hp=100;mage=$('mage').value==='dark'?'dark':'light';slots=progression?[...learnedSlots]:[...sets[mage]];bindSlots();mode='play';resetInput();$('modal').hidden=true;$('pause').disabled=false;hint('Найди дом Лёвы под знаком ☾. Встань в большой круг на улице.',4)}
-function pause(){if(mode!=='play'||treeOpen)return;mode='paused';resetInput();finger=null;aim=null;panel()}
-function finish(win){if(win&&total===300&&activeDream)dreamWins.add(activeDream.id);clearBoss();if(activeDream){player.x=activeDream.origin.x;player.y=activeDream.origin.y;twilight=0}if(win)twilight=0;mode=win?'win':'lose';resetInput();finger=null;cast='';aim=null;if(win){mobs=[];marks=[];fx=[];orbs=[]}panel()}
+function pause(){if(mode!=='play'||treeOpen||inventoryOpen)return;mode='paused';resetInput();finger=null;aim=null;panel()}
+function finish(win){if(treeOpen)closeTree();closeInventory();if(win&&total===300&&activeDream)dreamWins.add(activeDream.id);clearBoss();if(activeDream){player.x=activeDream.origin.x;player.y=activeDream.origin.y;twilight=0}if(win)twilight=0;mode=win?'win':'lose';resetInput();finger=null;cast='';aim=null;if(win){mobs=[];marks=[];fx=[];orbs=[]}panel()}
 function panel(){if(mode==='menu'){displayFront('home');return}const paused=mode==='paused',menu=mode==='menu',win=mode==='win';$('pause').disabled=mode!=='play';$('modal').hidden=false;$('title').innerHTML=menu?'Пять минут<br>до рассвета':paused?'Пауза':win?'Сон спасён!':'Ты проснулся';$('intro').textContent=menu?'Найди дом Лёвы у перекрёстка. Встань в светящийся круг на улице и войди в сон.':paused?(net?'В общем городе и кошмаре время не останавливается.':'Время остановлено.'):win?dreamInfo().boss+' побеждён! '+(total===300?(nextDream()?'Открыт кошмар «'+nextDream().trial+'».':'Все пять кошмаров рассеялись.'):'Испытание пройдено.'):'Продержался: '+fmt(t)+'. Отогнано: '+kills+'.';$('how').hidden=!menu;$('desktop').hidden=!menu;$('start').textContent=paused?'Продолжить':activeDream?'Вернуться к дому':progression?'Вернуться в город':'В конструктор';$('quick').textContent=paused?(net?.savedHero?'Сменить героя':net?'Отключиться от сети':'В главное меню'):activeDream?'В конструктор':'Быстрый тест · 45 секунд'}
 $('start').onclick=()=>{if(mode==='paused'){mode='play';last=0;$('modal').hidden=true;$('pause').disabled=false}else if(activeDream)leaveNightmare(mode==='win');else if(progression)returnCareer();else openCreator()};$('quick').onclick=()=>{if(mode==='paused'){if(net){stopOnline();return;}mode='menu';panel()}else if(activeDream){activeDream=null;openCreator()}else launchCreator(45)};$('pause').onclick=pause;
 $('veil').onclick=()=>{if(mode==='play'){if(twilight)leaveNightmare();else startNightmare()}};
@@ -492,11 +526,8 @@ function fmt(s){s=Math.ceil(s);return String(Math.floor(s/60)).padStart(2,'0')+'
 let boss=null,bossWarnings=[],bossImpacts=[],groundHazards=[],hazardAt=0,hazardTurn=0;
 const ambientHazard=z=>z.kind==='meteor'||z.kind==='puddle';
 function clearBoss(){boss=null;bossWarnings=[];bossImpacts=[];groundHazards=[];hazardAt=0;hazardTurn=0}
-function clearAmbient(){
- bossWarnings=bossWarnings.filter(z=>!ambientHazard(z));bossImpacts=bossImpacts.filter(z=>!ambientHazard(z));groundHazards=[];
-}
 function soloHazards(){
- if(dreamInfo().theme!=='bone'||wave<4||boss)return true;
+ if(dreamInfo().theme!=='bone'||wave<4)return true;
  bossImpacts=bossImpacts.filter(z=>z.end>t);
  for(const z of bossWarnings)if(ambientHazard(z)&&z.at<=t){
   if(z.kind==='puddle')groundHazards.push({...z,start:t,end:t+4,next:t+.75});
@@ -514,7 +545,7 @@ function soloHazards(){
   z.next=t+1;player.hp=Math.max(0,player.hp-6);inv=t+.55;
  }
  if(!player.hp){finish(false);return false}
- if(t<hazardAt||total-t<5.8)return true;
+ if(t<hazardAt||bossWarnings.length||groundHazards.length||(!boss&&total-t<5.8))return true;
  const kind=hazardTurn%2?'puddle':'meteor', r=kind==='meteor'?41:38;
  for(const [dx,dy] of [[0,0],[24,0],[-24,0],[0,24],[0,-24]]){
   const x=player.x+dx,y=player.y+dy;
@@ -527,7 +558,6 @@ function soloHazards(){
  hazardAt=t+1;return true;
 }
 function startBoss(){
- clearAmbient();
  const origin={x:player.x,y:player.y}, f=flowTo(origin.x,origin.y);
  let spot=null, best=Infinity;
  for(const r of [132,106,78,53,32,155,190])for(let i=0;i<16;i++){
@@ -571,7 +601,7 @@ function tickBoss(dt){
  const b=boss;
  if(b.hp<=0){finish(true);return}
  bossImpacts=bossImpacts.filter(z=>z.end>t);
- for(const z of bossWarnings)if(z.at<=t){
+ for(const z of bossWarnings)if(!ambientHazard(z)&&z.at<=t){
   bossImpacts.push({...z,end:t+.42});
   if(inBossZone(z,player.x,player.y)&&t>=shield&&t>=inv&&
    (z.kind==='strip'?sight(z.x,z.y,player.x,player.y):z.kind==='paw'?sight(b.x,b.y,player.x,player.y):sight(z.x,z.y,player.x,player.y))){
@@ -579,7 +609,7 @@ function tickBoss(dt){
    if(player.hp===0){finish(false);return}
   }
  }
- bossWarnings=bossWarnings.filter(z=>z.at>t);
+ bossWarnings=bossWarnings.filter(z=>ambientHazard(z)||z.at>t);
  if(bossWarnings.length)return;
  const d=dist(b.x,b.y,player.x,player.y),seen=sight(b.x,b.y,player.x,player.y),kind=['strip','web','paw','spray','paw'][b.attack%5],reach=kind==='paw'?65:215;
  if(t>=b.next&&d<=reach&&seen){
@@ -800,8 +830,9 @@ if(!boss&&!pending&&t>=spawnAt-1){const first=Math.floor(rand(4)),sides=[first];
 if(!boss&&pending&&t>=spawnAt){let count=wave===1?3:2+wave;pending.forEach(side=>{for(let i=0;i<count&&mobs.length<100;i++){const [x,y]=wavePoint(side);mobs.push(dreamMob(x,y))}});pending=null;spawnAt=t+Math.max(1.9,5.5-wave*.67)*(total===45?.63:1)}
 if(t>nearMed){for(let i=0;i<20;i++){const x=player.x+rand(230)-115,y=player.y+rand(230)-115;if(!blocked(x,y,10)&&dist(x,y,player.x,player.y)>35){drops.push({x,y,end:t+15});break}}nearMed=t+(total===45?12:19)}
 marks=marks.filter(m=>m.end>t);orbs=orbs.filter(p=>{if(p.end>t)return true;epicenter(p);return false});fx=fx.filter(m=>m.end>t);drops=drops.filter(m=>{if(m.end<t)return false;if(player.hp<100&&dist(m.x,m.y,player.x,player.y)<23){player.hp=Math.min(100,player.hp+22);hint('+22 здоровья');return false}return true});
-if(boss){tickBoss(dt);return}
 if(!soloHazards())return;
+localAutoAttack();
+if(boss){tickBoss(dt);return}
 for(let i=0;i<mobs.length;i++){const m=mobs[i],d=dist(m.x,m.y,player.x,player.y),dx=(player.x-m.x)/(d||1),dy=(player.y-m.y)/(d||1);let rx=0,ry=0;for(let j=0;j<mobs.length;j++){if(i===j)continue;const b=mobs[j],a=m.x-b.x,z=m.y-b.y,s=a*a+z*z;if(s<289&&s>.03){rx+=a/17;ry+=z/17}}const trap=marks.find(z=>dist(m.x,m.y,z.x,z.y)<z.r),slow=trap?(trap.earth&&t-trap.born<1.6?0:.40):(m.chill>t?.50:1);steer(m,dt,rx,ry,slow*(m.theme==='bat'?1+Math.max(0,Math.sin(t*3+m.phase))*.29:m.theme==='snake'?1+Math.sin(t*5+m.phase)*.22:1));if(d<21&&t>=inv&&t>=shield&&sight(m.x,m.y,player.x,player.y)&&trace(m.x,m.y,player.x,player.y,magicWallAt,1)){player.hp=Math.max(0,player.hp-(6+wave+(m.theme==='bone'?2:0)));inv=t+.82;if(player.hp===0){finish(false);return}}}
 }
 const bounds={l:-540,r:900,u:-735,d:1225}, TILE=24, NX=60, NY=82;
@@ -948,13 +979,14 @@ function startNightmare(){
  const d=nearDream();if(!d)return false;
  if(net){networkAction('enter');return true;}
  activeDream={id:d.id,origin:{x:player.x,y:player.y},length:total};
+ localDropLayers.dream=[];localSwingAt=0;
  stopContacts();resetDreamCombat();twilight=1;
  hint(d.trial+' · '+(total===45?'45 секунд до босса':'5 минут до босса, собирай опыт'),4);return true;
 }
 function leaveNightmare(completed=false){
  if(net){networkAction('exit');return true;}
  const origin=activeDream?.origin;if(!origin)return false;
- stopContacts();resetDreamCombat();twilight=0;activeDream=null;player.x=origin.x;player.y=origin.y;
+ closeInventory();localDropLayers.dream=[];stopContacts();resetDreamCombat();twilight=0;activeDream=null;player.x=origin.x;player.y=origin.y;
  mode='play';$('modal').hidden=true;$('pause').disabled=false;
  hint(completed?(total===45?'Полигон пройден!':nextDream()?'Следующий сон: '+nextDream().child+' · '+nextDream().where:'Все пять снов спасены!'):'Ты вернулся из кошмара. Можно попробовать снова.',3.8);return true;
 }
@@ -1188,7 +1220,7 @@ function roomArt(){
 function oval(x,y,a,b,col){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()}
 function line(x,y,a,b,col,w=3){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.stroke()}
 function ring(x,y,r,col,w=2){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke()}
-function hero(){const {x,y,face}=player,parts=net?.avatar.parts??liveSprites;if(parts.length===6){drawHeroRig(x,y,face,parts);if(shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}return}ctx.save();ctx.translate(x,y);if(inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.53;oval(0,9,16,7,'#242d4b99');oval(-5,8,4,6,'#edbf6a');oval(5,8,4,6,'#edbf6a');oval(0,2,10,11,mage==='dark'?'#986ada':'#fb955a');oval(-9,3,4,6,'#dc714f');oval(9,3,4,6,'#dc714f');oval(0,-9,12,13,'#ffc69b');oval(-4+face,-8,1.4,2,'#2a304a');oval(4+face,-8,1.4,2,'#2a304a');line(-1+face,-3,2+face,-3,'#b96868',1.5);oval(-1,-16,13,8,'#51a7a7');oval(-4,-23,5,5,'#88d6c8');line(-11,-12,10,-13,'#337d86',3);ctx.restore();if(shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}}
+function hero(){const {x,y,face}=player,parts=net?.avatar.parts??liveSprites;if(parts.length===6){drawHeroRig(x,y,face,parts,stepPhase,moved?1:0,currentGear(),selfGearSwing());if(shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}return}ctx.save();ctx.translate(x,y);if(inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.53;oval(0,9,16,7,'#242d4b99');oval(-5,8,4,6,'#edbf6a');oval(5,8,4,6,'#edbf6a');oval(0,2,10,11,mage==='dark'?'#986ada':'#fb955a');oval(-9,3,4,6,'#dc714f');oval(9,3,4,6,'#dc714f');oval(0,-9,12,13,'#ffc69b');oval(-4+face,-8,1.4,2,'#2a304a');oval(4+face,-8,1.4,2,'#2a304a');line(-1+face,-3,2+face,-3,'#b96868',1.5);oval(-1,-16,13,8,'#51a7a7');oval(-4,-23,5,5,'#88d6c8');line(-11,-12,10,-13,'#337d86',3);ctx.restore();if(shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}}
 function spider(m){const {x,y}=m,step=Math.sin(t*19+m.phase)*2;oval(x,y+5,12,6,'#30315188');for(const side of [-1,1])for(let i=0;i<4;i++){line(x+side*5,y-5+i*3,x+side*11,y-8+i*5+(i%2?step:-step),'#3a2e57',2.5);line(x+side*11,y-8+i*5+(i%2?step:-step),x+side*14,y-6+i*5,'#583f71',2.3)}oval(x,y-3,9,9,m.flash>t?'#ffdfaa':'#8166a4');oval(x,y+1,8,6,'#b28cd1');oval(x-3,y+1,2.3,2.5,'#fff1db');oval(x+3,y+1,2.3,2.5,'#fff1db');oval(x-3,y+1,.9,1.1,'#362448');oval(x+3,y+1,.9,1.1,'#362448');if(m.id===target){ring(x,y+1,17,'#ffe08a',2.5);line(x-10,y-16,x-10+20*m.hp/m.max,y-16,'#ffd48b',2.5)}}
 function glow(x,y,r,col,a){
  const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'#00000000');
@@ -1223,6 +1255,11 @@ function pathFlame(x,y,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x+r*1
 function drawMagic(){
  for(const p of orbs){const u=clamp((t-p.born)/(p.end-p.born),0,1);const x=p.ox+(p.x-p.ox)*u,y=p.oy+(p.y-p.oy)*u-Math.sin(u*Math.PI)*18;for(let i=4;i>=0;i--){const a=Math.max(0,u-i*.043),tx=p.ox+(p.x-p.ox)*a,ty=p.oy+(p.y-p.oy)*a-Math.sin(a*Math.PI)*18;glow(tx,ty,24-i*2,'#ff934fbc',.81-i*.11)}oval(x,y,5,5,'#fff0aa')}
  for(const f of fx){
+  if(f.kind==='gear-strike'){
+   ctx.save();ctx.translate(f.ox,f.oy-8);ctx.rotate(Math.atan2(f.y-f.oy,f.x-f.ox));ctx.globalAlpha=clamp((f.end-t)/.31,0,1);
+   ctx.beginPath();ctx.arc(0,0,27,-.86,.79);ctx.strokeStyle='#c7e8ff';ctx.lineWidth=4;ctx.stroke();ctx.restore();
+   continue
+  }
   if(f.kind==='element'){paintElement(f);continue}if(f.kind==='dart'){const u=clamp((t-f.start)/(f.end-f.start),0,1),x=f.x+(f.ex-f.x)*u,y=f.y+(f.ey-f.y)*u;glow(x,y,18,f.color,.85);oval(x,y,4.5,4.5,f.color);oval(x,y,2,2,'#fff4b8');continue}if(!['burst','aura','arc','shard'].includes(f.kind))continue;
   const u=clamp((t-f.start)/(f.end-f.start),0,1),p=1-u;
   ctx.save();
@@ -1252,12 +1289,12 @@ if(pending)for(const side of pending){const a=[[player.x,cam.y+40],[cam.x+cam.sp
 for(const m of marks){oval(m.x,m.y,m.r,m.r,m.earth?'#95e7884d':'#73deff4d');ring(m.x,m.y,m.r,m.earth?'#c5f298':'#97efff',2);ctx.fillStyle='#b9f6ff';ctx.font='25px system-ui';ctx.textAlign='center';ctx.fillText(m.earth?'✿':'❄',m.x,m.y+8)}
 for(const d of drops){oval(d.x,d.y,9,9,'#275e61');ring(d.x,d.y,9,'#a0f5ba');line(d.x-4,d.y,d.x+4,d.y,'#a0f5ba');line(d.x,d.y-4,d.x,d.y+4,'#a0f5ba')}
 if(aim&&cast){const v=catalog[cast],ground=sp[cast][3]==='ground',d=dist(player.x,player.y,aim.x,aim.y),reach=v.range|| (ground?160:250),col=d>reach&&ground?'#ffac92':'#a5f6ff';ctx.setLineDash([6,5]);if(v.mode==='wall'){const wide=Math.abs(aim.y-player.y)>Math.abs(aim.x-player.x),rx=wide?48:7,ry=wide?7:48;ctx.strokeStyle=col;ctx.strokeRect(aim.x-rx,aim.y-ry,rx*2,ry*2)}else if(ground)ring(aim.x,aim.y,v.radius||(v.mode==='blink'?15:cast==='ember'?55:59),col);else if(d>4)line(player.x,player.y,player.x+(aim.x-player.x)/d*reach,player.y+(aim.y-player.y)/d*reach,col);ctx.setLineDash([])}
-paintGroundHazards();paintBossAttacks();dreamGuide();const inside=buildingAt(player.x,player.y);const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintDreamEnemy(m)];return [q.sy,()=>paintDreamEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside)sprites.push([p.sy,()=>paintPeer(p)]);}sprites.push([player.y,hero]);sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
+paintGroundHazards();paintBossAttacks();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y);const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintDreamEnemy(m)];return [q.sy,()=>paintDreamEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside)sprites.push([p.sy,()=>paintPeer(p)]);}sprites.push([player.y,hero]);sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
 for(const f of fx){const p=Math.max(0,(f.end-t)/(f.kind==='ray'?.32:.45));ctx.globalAlpha=Math.min(1,p*1.6);if(f.kind==='ray'){line(f.x,f.y,f.ex,f.ey,f.color||'#fff0a8',10);line(f.x,f.y,f.ex,f.ey,'#fffceb',4)}if(f.kind==='wave')ring(f.x,f.y,15+(1-p)*80,f.color,5);if(f.kind==='pop')for(let i=0;i<6;i++){const a=i*Math.PI/3;oval(f.x+Math.cos(a)*(1-p)*25,f.y+Math.sin(a)*(1-p)*25,3,3,i%2?'#fff0b8':'#dda9f9')}ctx.globalAlpha=1}
  drawWalls();paintEssence();drawMagic();
 }
-function hud(){const online=$('onlineTag');online.hidden=!net;if(net){online.textContent=(twilight?'Команда: ':'В городе: ')+(net.peers.size+1);}
- $('skillsToggle').hidden=!skillMenuAllowed();if(progression)$('skillsToggle').textContent='✦ Навыки'+(skillPoints?' · '+skillPoints:'');const v=$('veil'),vs=twilight?'Выйти из кошмара':'Войти в сон';v.hidden=mode!=='play'||(!twilight&&!nearDream());if(v.dataset.action!==vs){v.dataset.action=vs;v.innerHTML='<i aria-hidden="true">'+(twilight?'☀':'☾')+'</i> '+vs;v.setAttribute('aria-label',vs);} $('bossBar').hidden=!(boss&&mode==='play');if(boss){$('bossName').textContent=dreamInfo().boss;$('bossHp').setAttribute('aria-label','Здоровье: '+dreamInfo().boss);$('bossHp').max=boss.max;$('bossHp').value=Math.max(0,boss.hp)}$('clock').textContent=boss?'Босс':fmt(clock|| (mode==='menu'?300:0));$('hp').textContent='♥ '+player.hp+' / 100';$('life').value=player.hp;$('round').textContent=boss?'Финал сна':target?'Цель: '+(mobs.find(m=>m.id===target)?.theme==='zombie'?'Зомби':dreamInfo().mob):twilight?'Волна '+wave:(buildingAt(player.x,player.y)?.name??'Город');$('score').textContent=progression?'Ур. '+level+' · опыт '+xp+'/'+xpNeed():'Отогнано: '+kills;const s=$('cue').firstElementChild;const inside=buildingAt(player.x,player.y); const msg=mode==='play'?(tipUntil>t?tip:cast&&sp[cast][3]==='ground'?'Коснись точки':cast?'Коснись в нужном направлении':nearDream()?'Нажми «Войти в сон» или коснись круга':inside?inside.name:!twilight&&total===300&&nextDream()?'☾ '+nextDream().child+' · '+nextDream().where:''):'';s.textContent=msg;s.hidden=!msg;for(const b of buttons.children){const k=b.dataset.spell;if(!k)continue;const n=Math.max(0,Math.ceil((cd[k]||0)-t));b.classList.toggle('cool',!!n);b.classList.toggle('selected',cast===k);b.setAttribute('aria-pressed',String(cast===k));b.lastElementChild.hidden=!n;b.lastElementChild.textContent=(n<=2?Math.max(0,(cd[k]||0)-t).toFixed(1).replace('.',','):n)+'с'}}
+function hud(){gearHud();const online=$('onlineTag');online.hidden=!net;if(net){online.textContent=(twilight?'Команда: ':'В городе: ')+(net.peers.size+1);}
+ $('skillsToggle').hidden=!skillMenuAllowed();if(progression)$('skillsToggle').textContent='✦ Навыки'+(skillPoints?' · '+skillPoints:'');const v=$('veil'),vs=twilight?'Выйти из кошмара':'Войти в сон';v.hidden=mode!=='play'||(!twilight&&!nearDream());if(v.dataset.action!==vs){v.dataset.action=vs;v.innerHTML='<i aria-hidden="true">'+(twilight?'☀':'☾')+'</i> '+vs;v.setAttribute('aria-label',vs);} $('bossBar').hidden=!(boss&&mode==='play');if(boss){$('bossName').textContent=dreamInfo().boss;$('bossHp').setAttribute('aria-label','Здоровье: '+dreamInfo().boss);$('bossHp').max=boss.max;$('bossHp').value=Math.max(0,boss.hp)}$('clock').textContent=boss?'Босс':fmt(clock|| (mode==='menu'?300:0));$('hp').textContent='♥ '+Math.ceil(player.hp)+' / 100';$('life').value=player.hp;$('round').textContent=boss?'Финал сна':target?'Цель: '+(mobs.find(m=>m.id===target)?.theme==='zombie'?'Зомби':dreamInfo().mob):twilight?'Волна '+wave:(buildingAt(player.x,player.y)?.name??'Город');$('score').textContent=progression?'Ур. '+level+' · опыт '+xp+'/'+xpNeed():'Отогнано: '+kills;const s=$('cue').firstElementChild;const inside=buildingAt(player.x,player.y); const msg=mode==='play'?(tipUntil>t?tip:cast&&sp[cast][3]==='ground'?'Коснись точки':cast?'Коснись в нужном направлении':nearDream()?'Нажми «Войти в сон» или коснись круга':inside?inside.name:!twilight&&total===300&&nextDream()?'☾ '+nextDream().child+' · '+nextDream().where:''):'';s.textContent=msg;s.hidden=!msg;for(const b of buttons.children){const k=b.dataset.spell;if(!k)continue;const n=Math.max(0,Math.ceil((cd[k]||0)-t));b.classList.toggle('cool',!!n);b.classList.toggle('selected',cast===k);b.setAttribute('aria-pressed',String(cast===k));b.lastElementChild.hidden=!n;b.lastElementChild.textContent=(n<=2?Math.max(0,(cd[k]||0)-t).toFixed(1).replace('.',','):n)+'с'}}
 let hudAt=-Infinity;
 function frame(now){
  const real=last?(now-last):16.7,dt=last?Math.min(real/1000,.1):0;last=now;
@@ -1266,7 +1303,7 @@ function frame(now){
   if(real>26&&real<120)slowFrames++;else slowFrames=Math.max(0,slowFrames-.4);
   if(slowFrames>=28&&quality>1){quality=Math.max(1,quality-.2);slowFrames=0;}
   networkTick(dt,now/1000);
- }else if(mode==='play'&&!treeOpen&&$('screenHelp').hidden)tick(dt);
+ }else if(mode==='play'&&(!treeOpen||twilight)&&$('screenHelp').hidden)tick(dt);
  draw();
  if(!net||now-hudAt>=85){hud();hudAt=now}
  if(net&&now-diagAt>400&&location.search.includes('diag=1')){
@@ -1355,17 +1392,19 @@ function openCreator(forProfile=false){
  $('heroProfileFields').hidden=!makingHero;$('saveHero').hidden=!makingHero;
  $('creatorBack').textContent=makingHero?'← Герои':'← Меню';syncProfileSchools();onlineLabels('');
 }
-function launchCreator(seconds){if(seconds===300)resetProgress(mageSide());else{progression=false;essence=[]}activeLook={...creation};displayFront('play');begin(seconds)}
+function launchCreator(seconds){initLocalGear(seconds===45);if(seconds===300)resetProgress(mageSide());else{progression=false;essence=[]}activeLook={...creation};displayFront('play');begin(seconds)}
 $('homePlay').onclick=openCreator;$('homeCreate').onclick=openCreator;$('creatorBack').onclick=()=>{if(profileBusy)return;if(makingHero){openRoster();return}mode='menu';panel()};
 $('roll').onclick=()=>updateCreator(true);$('launch').onclick=()=>launchCreator(300);$('launchQuick').onclick=()=>{const j=Number($('quickDream').value)||0;launchCreator(45);quickDreamIndex=clamp(j,0,dreamSites.length-1);const d=dreamSites[quickDreamIndex];player.x=d.x;player.y=d.y;hint(d.trial+' · нажми «Войти в сон»',4);};
 
-function drawHeroRig(x,y,face,parts=liveSprites,phase=stepPhase,pace=moved?1:0){
+function drawHeroRig(x,y,face,parts=liveSprites,phase=stepPhase,pace=moved?1:0,equip=null,swing=0){
  oval(x,y+5,16,5,'#20294077');ctx.save();
  ctx.translate(x,y-Math.abs(Math.sin(phase))*2*pace);ctx.scale(face*.235,.235);
  ctx.translate(-120,-235);
  if(parts===(net?.avatar.parts??liveSprites)&&inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.55;
  const a=Math.sin(phase)*.29*pace;
- for(const part of parts){ctx.save();ctx.translate(part.x,part.y);ctx.rotate(a*part.osc);ctx.drawImage(part.img,-part.x,-part.y);ctx.restore()}
+ if(equip)paintGearParts(equip,'back',a,swing);
+ parts.forEach((part,i)=>{ctx.save();ctx.translate(part.x,part.y);ctx.rotate(a*part.osc);ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();if(equip&&i===1)paintGearParts(equip,'legs',a,swing)});
+ if(equip)paintGearParts(equip,'front',a,swing);
  ctx.restore()
 }
 
@@ -1376,7 +1415,7 @@ const trees={
  earth:[['earth','thorn'],['stoneWall'],['quake']],
  storm:[['staticTap','spark'],['blink','chain'],['voltline'],['thunder']],
  light:[['ray'],['shield'],['wave','heal'],['sunbeam','dawn'],['sanctuary','renewal']],
- dark:[['shadow'],['veil'],['mist','dash','siphon'],['dusk','nightstep'],['eclipse']]
+ dark:[['shadow'],['veil'],['siphon','darkMercy','mist','dash'],['bloodRing','dusk','nightstep'],['eclipse']]
 };
 let progression=false,level=1,xp=0,skillPoints=0,ranks={},learnedSlots=[],essence=[],treeOpen=false, branch='light', allyTarget=null, walls=[];
 const xpNeed=()=>4+(level-1)*3;
@@ -1390,7 +1429,7 @@ function xpStep(){if(!progression)return;essence=essence.filter(o=>{
  xp++;let ding=false;while(xp>=xpNeed()){xp-=xpNeed();level++;skillPoints++;ding=true}
  sparkBurst(o.x,o.y,'#9bebfa',8,18);hint(ding?'Уровень '+level+'! Очко навыка. Обучи мага в городе.':'+1 опыт',1.65);return false
 })}
-function skillMenuAllowed(){return progression&&mode==='play'&&!twilight}
+function skillMenuAllowed(){return progression&&mode==='play'&&player.hp>0}
 function purchase(k,field='power'){
  const a=allocation(k);
  if(!skillMenuAllowed()||!treeOpen||skillPoints<1||!canStudy(k)||a.power+a.haste>=5||!['power','haste'].includes(field)||!a.power&&field==='haste'||!catalog[k].requires.every(p=>allocation(p).power))return false;
@@ -1437,6 +1476,7 @@ function renderTree(){
  }
  const area=$('treeBranches');area.replaceChildren();
  area.append(ui('h3','school-title',branchNames[branch]));
+ if(branch==='light'||branch==='dark')area.append(ui('p','school-guide',branch==='light'?'Лечение себя, союзника и всей группы.':'Вампиризм возвращает часть урона. Прямое лечение слабее, чем у света.'));
  for(const [i,row] of trees[branch].entries()){
   if(i)area.append(ui('div','tree-arrow','↓'));
   const line=ui('div','tree-row');
@@ -1453,7 +1493,7 @@ function renderTree(){
  const detail=ui('section','talent-details');detail.id='talentDetails';detail.style.setProperty('--tone',spellText[k][2]);
  const heading=ui('div','talent-heading');heading.append(spellGlyph(k),ui('strong','',sp[k][1]),ui('span','',spent+'/5'));detail.append(heading);
  detail.append(ui('p','',spellText[k][1]));
- const stats=['Откат '+spellCooldown(k,true),v.damage?'Урон '+Number((v.damage*rankScale(k)).toFixed(1)).toLocaleString('ru-RU'):null,v.heal?'Лечение '+Math.round(v.heal*rankScale(k)):null,a.power?'Сила '+a.power:null].filter(Boolean);
+ const stats=['Откат '+spellCooldown(k,true),v.damage?'Урон '+Number((v.damage*rankScale(k)).toFixed(1)).toLocaleString('ru-RU'):null,v.heal?'Лечение '+Math.round(v.heal*rankScale(k)):null,a.power?'Сила '+a.power:null,v.lifesteal?'Вампиризм '+Math.round(v.lifesteal*100)+'%':null].filter(Boolean);
  detail.append(ui('small','',locked.length?'Открой сначала: '+locked.map(p=>sp[p][1]).join(', '):stats.join(' · ')));
  const actions=ui('div','rank-actions');
  for(const [key,label] of [['power',a.power?'Сила +':'Изучить'],['haste','Откат −']]){
@@ -1464,7 +1504,7 @@ function renderTree(){
  if(a.power){const equip=tap('skill-node','На панель',()=>{choose(k);$('treeScroll').scrollTop=0});equip.disabled=!!net?.training;actions.append(equip)}
  detail.append(actions);area.append(detail)
 }
-function openTree(){if(!skillMenuAllowed())return;stopContacts();if(!trees[branch]||['light','dark'].includes(branch)&&branch!==mage)branch=mage;treeOpen=true;$('treePanel').hidden=false;$('treeScroll').scrollTop=0;renderTree()}
+function openTree(){if(!skillMenuAllowed())return;closeInventory();stopContacts();$('treePanel').classList.toggle('during-fight',!!twilight);$('treeClose').textContent=twilight?'← К бою':'← В город';if(!trees[branch]||['light','dark'].includes(branch)&&branch!==mage)branch=mage;treeOpen=true;$('treePanel').hidden=false;$('treeScroll').scrollTop=0;renderTree()}
 function closeTree(){treeOpen=false;equippedChoice=null;treeDetail=null;$('treePanel').hidden=true;last=0}
 $('skillsToggle').onclick=openTree;$('treeClose').onclick=closeTree;
 function returnCareer(){
@@ -1488,13 +1528,21 @@ function addWall(q,v,k){
 function newMagic(k,q){
  const v=catalog[k];if(!v?.mode)return null;
  const x=player.x,y=player.y,col=spellText[k][2],mode=v.mode, scale=rankScale(k),d=dist(x,y,q.x,q.y);
- const near=(m,a,b,r)=>!m.gone&&dist(m.x,m.y,a,b)<r&&sight(a,b,m.x,m.y);
- const strike=m=>{if(v.slow)m.chill=Math.max(m.chill||0,t+v.slow*scale);if(v.damage)hit(m,v.damage*scale)};
+ const near=(m,a,b,r)=>!!m&&!m.gone&&m.hp>0&&dist(m.x,m.y,a,b)<r&&sight(a,b,m.x,m.y)&&(!v.lifesteal||trace(a,b,m.x,m.y,magicWallAt,1));
+ let removed=0;const strike=m=>{
+  if(v.slow)m.chill=Math.max(m.chill||0,t+v.slow*scale);
+  if(v.damage){const before=Math.max(0,m.hp);hit(m,v.damage*scale);removed+=before-Math.max(0,m.hp);}
+ };
  if(mode==='target'){
-  const m=closestTarget(v.range);if(!m||!near(m,x,y,v.range)){hint('Цель далеко или за укрытием');return false}
+  let m;
+  if(v.lifesteal){
+   m=target!=null?mobs.find(e=>e.id===target):mobs.filter(e=>near(e,x,y,v.range)).sort((a,b)=>dist(a.x,a.y,x,y)-dist(b.x,b.y,x,y))[0];
+   if(m&&near(m,x,y,v.range))target=m.id;
+  }else m=closestTarget(v.range);
+  if(!near(m,x,y,v.range)){hint('Цель далеко или за укрытием');return false}
   if(k==='firefly'){fx.push({kind:'dart',x,y:y-8,ex:m.x,ey:m.y-6,color:col,start:t,end:t+.22});sparkBurst(m.x,m.y,col,7,13)}
   else arcTrail(x,y-7,m.x,m.y,col);
-  strike(m);if(v.heal){player.hp=Math.min(100,player.hp+Math.round(v.heal*scale));aura(x,y,col,32);}
+  strike(m);
  }else if(mode==='line'){
   if(d<9){hint('Покажи направление чуть дальше');return false}
   const dx=(q.x-x)/d,dy=(q.y-y)/d;
@@ -1516,6 +1564,10 @@ function newMagic(k,q){
   const a=mode==='healPoint'?q.x:x,b=mode==='healPoint'?q.y:y;
   if(player.hp>=100||mode==='healPoint'&&d>v.radius){hint('В этой области нет раненых');return false}
   player.hp=Math.min(100,player.hp+Math.round(v.heal*scale));aura(a,b,col,v.radius||35);sparkBurst(a,b,col,15,35);
+ }
+ if(v.lifesteal&&removed>0&&player.hp<100){
+  const gain=Math.min(100-player.hp,removed*v.lifesteal,v.lifestealCap*scale);player.hp+=gain;
+  aura(x,y,'#e6a1ff',30,'heal');hint('Вампиризм: +'+Number(gain.toFixed(2)).toLocaleString('ru-RU')+' здоровья',1.2);
  }
  return true;
 }
@@ -1713,7 +1765,7 @@ async function onlineJoin(hero=null,resume=false){
  report('Подключаемся к городу…');
  const api=apiRoot(), side=hero?.school||mageSide(), look=characterLook(hero?.look||creation);
  try{
-  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1}:{school:side,look,progression:true,hazardUi:1,slots:sets[side].filter(k=>!catalog[k].mode)};
+  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1,inventoryUi:1}:{school:side,look,progression:true,hazardUi:1,inventoryUi:1,slots:sets[side].filter(k=>!catalog[k].mode)};
   const s=await apiPost(api,'join',body);
   if(mode!==expected){
    await apiPost(api,'step',{token:s.token,seq:1,mx:0,my:0,action:'disconnect'},true).catch(()=>{});
@@ -1729,7 +1781,7 @@ async function onlineJoin(hero=null,resume=false){
  finally{joining=false;renderRoster();}
 }
 function networkInput(){
- if(mode!=='play'||treeOpen||document.hidden||!$('screenHelp').hidden)return [0,0];
+ if(mode!=='play'||treeOpen||inventoryOpen||document.hidden||!$('screenHelp').hidden)return [0,0];
  return [stick.x+Number(!!(key.KeyD||key.ArrowRight))-Number(!!(key.KeyA||key.ArrowLeft)),stick.y+Number(!!(key.KeyS||key.ArrowDown))-Number(!!(key.KeyW||key.ArrowUp))];
 }
 
@@ -1741,7 +1793,7 @@ function openLive(n){
  const spare=()=>{
   if(net!==n||n.socket!==socket)return;
   n.socket=null;n.live=false;n.reopen=performance.now()+10000;
-  if(n.actionSent){n.training=false;n.actionSent=null;if(treeOpen)renderTree()}
+  if(n.actionSent){n.training=false;n.gearPending=false;n.actionSent=null;if(treeOpen)renderTree();if(inventoryOpen)renderInventory()}
   schedulePoll(n,85);
  };
  socket.onopen=()=>{
@@ -1763,6 +1815,7 @@ function openLive(n){
   if(n.actionSent&&ack>=n.actionSent.seq){
    const a=n.actionSent.action;n.actionSent=null;
    if(a==='upgrade'||a==='loadout'){n.training=false;refreshed=true;}
+   if(a==='inventory')n.gearPending=false;
   }
   n.seen=now;n.failures=0;applySnapshot(s,now,n.latency);
   if(treeOpen&&refreshed)renderTree();
@@ -1785,7 +1838,7 @@ function liveTick(n,now){
   if(n.pending.size>24)n.pending.delete(n.pending.keys().next().value);
   socket.send(JSON.stringify({seq,mx,my,...act}));n.q=null;
   n.lastSend=now;n.sentInput=[mx,my];
-  if(act&&['upgrade','loadout'].includes(act.action))n.actionSent={seq,action:act.action};
+  if(act&&['upgrade','loadout','inventory'].includes(act.action))n.actionSent={seq,action:act.action};
  }
  schedulePoll(n,32);
 }
@@ -1803,14 +1856,15 @@ async function poll(){
  n.q=null;
  try{
   const s=await apiPost(n.api,'step',{token:n.token,seq:++n.seq,mx,my,...act});
-  if(net===n){n.seen=performance.now();n.lastRtt=n.seen-sent;n.failures=0;if(['upgrade','loadout'].includes(act?.action))n.training=false;applySnapshot(s,n.seen,n.seen-sent);if(treeOpen&&['upgrade','loadout'].includes(act?.action))renderTree();}
+  if(net===n){n.seen=performance.now();n.lastRtt=n.seen-sent;n.failures=0;if(['upgrade','loadout'].includes(act?.action))n.training=false;if(act?.action==='inventory')n.gearPending=false;applySnapshot(s,n.seen,n.seen-sent);if(treeOpen&&['upgrade','loadout'].includes(act?.action))renderTree();}
  }catch(e){
   if(net===n&&e.status===401){return stopOnline(false,'Соединение завершено. Подключись снова.');}
   n.failures=(n.failures||0)+1;
   if(net===n&&performance.now()-n.seen>1200)hint('Восстанавливаем связь с городом…',2);
- }finally{n.busy=false;if(['upgrade','loadout'].includes(act?.action)&&n.training){n.training=false;if(treeOpen)renderTree()}schedulePoll(n,n.failures?Math.min(450,100*n.failures):Math.max(0,95-(performance.now()-sent)))}
+ }finally{n.busy=false;if(act?.action==='inventory'&&n.gearPending){n.gearPending=false;if(inventoryOpen)renderInventory()}if(['upgrade','loadout'].includes(act?.action)&&n.training){n.training=false;if(treeOpen)renderTree()}schedulePoll(n,n.failures?Math.min(450,100*n.failures):Math.max(0,95-(performance.now()-sent)))}
 }
 async function stopOnline(send=true,msg=''){
+ closeInventory();if(treeOpen)closeTree();
  const n=net;
  if(n){
   n.alive=false;disposeLive(n);net=null;$('netDebug').hidden=true;
@@ -1829,7 +1883,7 @@ function networkAction(action,args={}){
 function applySnapshot(s,received=performance.now(),rtt=0){
  const n=net, room=s.room, old=n.room, next=room?.id??null,sec=updateNetTiming(n,s,received,rtt);
  if(old!==next){
-   if(treeOpen)closeTree();stopContacts();resetDreamCombat();n.peers.clear();n.actors.clear();n.fxId=0;n.room=next;
+   if(treeOpen)closeTree();closeInventory();stopContacts();resetDreamCombat();n.peers.clear();n.actors.clear();n.fxId=0;n.room=next;
   twilight=room?1:0;activeDream=room?{id:room.dream,origin:{x:s.me.x,y:s.me.y},length:300}:null;
   if(room)hint(dreamInfo().trial+' · общий кошмар',3);
   else {
@@ -1839,8 +1893,8 @@ function applySnapshot(s,received=performance.now(),rtt=0){
  }
  reconcileLocal(n,s,n.ackAt,received/1000,!n.s||old!==next);
  n.previousLocalTime=sec;
- player.hp=s.me.hp;player.score=s.me.kills;
- n.s=s;clock=room?room.remaining:300;
+ player.hp=s.me.hp;player.score=s.me.kills;if(!player.hp){if(treeOpen)closeTree();closeInventory();}
+ applyInventorySnapshot(n,s);n.s=s;clock=room?room.remaining:300;
   if(s.ranks){const changed=skillPoints!==s.skillPoints||level!==s.me.level||xp!==s.me.xp||JSON.stringify(ranks)!==JSON.stringify(s.ranks);
    progression=true;ranks=s.ranks;skillPoints=s.skillPoints;level=s.me.level;xp=s.me.xp;
    const nextSlots=Array.from({length:4},(_,i)=>s.slots[i]??null);
@@ -1858,8 +1912,8 @@ function applySnapshot(s,received=performance.now(),rtt=0){
   boss=mobs.find(m=>m.boss)||null;
   const warningKey=z=>[z.kind,z.at,z.x,z.y,z.a].join(':');
   const liveWarning=new Set(room.warnings.map(warningKey));
-  bossImpacts=bossImpacts.filter(z=>z.end>t&&(!boss||!ambientHazard(z)));
-  for(const z of bossWarnings)if(z.kind!=='puddle'&&(!boss||!ambientHazard(z))&&!liveWarning.has(warningKey(z))&&Math.abs(z.at-t)<.55)bossImpacts.push({...z,at:t,end:t+.42});
+  bossImpacts=bossImpacts.filter(z=>z.end>t);
+  for(const z of bossWarnings)if(z.kind!=='puddle'&&!liveWarning.has(warningKey(z))&&Math.abs(z.at-t)<.55)bossImpacts.push({...z,at:t,end:t+.42});
   bossWarnings=room.warnings;groundHazards=room.hazards||[];drops=room.drops;
   for(const f of room.effects)if(f.id>n.fxId){n.fxId=f.id;showOnlineSpell(f);}
  }else{boss=null;mobs=[];drops=[];bossWarnings=[];bossImpacts=[];groundHazards=[];}
@@ -1873,10 +1927,23 @@ function applySnapshot(s,received=performance.now(),rtt=0){
   if(s.message==='outside')hint('Зайди чуть глубже в круг',1.4);
 }
 function showOnlineSpell(f){
+ if(f.spell==='gear-strike'){
+  fx.push({kind:'gear-strike',x:f.x,y:f.y,ox:f.ox,oy:f.oy,end:t+.31});
+  const peer=net?.peers.get(f.actor??f.actorId);
+  if(peer)peer.swingUntil=performance.now()+250;
+  else if(net&&dist(f.ox,f.oy,player.x,player.y)<17)net.gearSwing=performance.now()+250;
+  else if(net){const q=[...net.peers.values()].find(p=>dist(f.ox,f.oy,p.sx,p.sy)<18);if(q)q.swingUntil=performance.now()+250;}
+  return
+ }
  const k=f.spell, v=sp[k];if(!v)return;
  const col=spellText[k][2], origin={x:f.ox,y:f.oy};
  if(catalog[k]?.mode){const entry=catalog[k],r=f.radius||entry.radius||32;
    if(entry.mode==='line'){const a=Math.atan2(f.y-f.oy,f.x-f.ox),d=f.range||entry.range;return elementalBeam(({inferno:'fire',glacier:'frostline',thunder:'voltline',sunbeam:'ray',dusk:'shadow'})[k]||'ray',f.ox,f.oy,f.ox+Math.cos(a)*d,f.oy+Math.sin(a)*d)}
+   if(f.lifesteal>0){
+    const q=f.caster===net?.s?.me.id?player:net?.peers.get(f.caster);
+    if(q)aura(q.sx??q.x,q.sy??q.y,'#e6a1ff',30,'heal');
+    if(q===player)hint('Вампиризм: +'+Number(f.lifesteal.toFixed(2)).toLocaleString('ru-RU')+' здоровья',1.2);
+   }
    if(entry.mode==='target'){if(k==='firefly'){fx.push({kind:'dart',x:f.ox,y:f.oy-8,ex:f.x,ey:f.y-6,color:col,start:t,end:t+.22});sparkBurst(f.x,f.y,col,7,14)}else arcTrail(f.ox,f.oy,f.x,f.y,col);return}
    if(entry.mode==='blink'){arcTrail(f.ox,f.oy,f.endX??f.x,f.endY??f.y,col)}
    if(k==='scatterfire')for(let i=0;i<12;i++){const a=i*Math.PI/6;fx.push({kind:'dart',x:f.ox,y:f.oy,ex:f.ox+Math.cos(a)*r,ey:f.oy+Math.sin(a)*r,color:col,start:t,end:t+.34})}
@@ -1941,10 +2008,10 @@ function trackRemote(n,p,sec,now){
    prior.samples.push(sample);
    if(prior.samples.length>10)prior.samples.shift();
   }
-  prior.hp=p.hp;return;
+  prior.hp=p.hp;prior.equipment=p.equipment??null;return;
  }
  const look=characterLook(p.look,(p.color||0)*13);
- n.peers.set(p.id,{id:p.id,hp:p.hp,sx:p.x,sy:p.y,face:p.face||1,phase:0,pace:0,samples:[sample],look,rig:decodedRig(look)});
+ n.peers.set(p.id,{id:p.id,hp:p.hp,sx:p.x,sy:p.y,equipment:p.equipment??null,face:p.face||1,phase:0,pace:0,samples:[sample],look,rig:decodedRig(look)});
 }
 function trackEnemy(n,m,time){
  let q=n.actors.get(m.id);
@@ -2029,12 +2096,12 @@ function networkTick(dt,now=performance.now()/1000){
 function paintPeer(p){
  const x=p.sx,y=p.sy,parts=p.rig.parts;
  ctx.save();ctx.globalAlpha=p.hp>0?1:.36;
- if(parts.length===6)drawHeroRig(x,y,p.face,parts,p.phase,p.pace);
+ if(parts.length===6)drawHeroRig(x,y,p.face,parts,p.phase,p.pace,p.equipment,p.swingUntil?clamp((p.swingUntil-performance.now())/270,0,1):0);
  else{oval(x,y+5,16,5,'#20294077');oval(x,y-23,16,23,'#8c87a155');}
  if(p.id===allyTarget)ring(x,y-20,20,'#bfeeb5',2);
  ctx.fillStyle='#faf0d7';ctx.textAlign='center';ctx.font='bold 10px system-ui';
  ctx.strokeStyle='#212237';ctx.lineWidth=2.5;
- const label=p.hp?'Маг · '+p.hp:'Ждёт команду';
+ const label=p.hp?'Маг · '+Math.ceil(p.hp):'Ждёт команду';
  ctx.strokeText(label,x,y-55);ctx.fillText(label,x,y-55);ctx.restore();
 }
 addEventListener('pagehide',()=>{
@@ -2042,6 +2109,253 @@ addEventListener('pagehide',()=>{
  if(n&&(!n.room||n.savedHero)){n.alive=false;disposeLive(n);net=null;}
 });
 addEventListener('pageshow',e=>{if(e.persisted&&!net&&mode==='play'&&$('onlineTag').hidden===false)stopOnline(false,'Подключись заново.');});
+
+const GEAR_META={
+ 'twig-sword':['hand','Ветка','Лунный меч','⚔','#8ebcff'],
+ 'garden-axe':['hand','Лопатка','Топор созвездий','◆','#fabb77'],
+ 'moon-wand':['hand','Карандаш','Лунный жезл','✦','#e8b9ff'],
+ 'mist-cape':['cloak','Плед','Плащ тумана','◒','#a490f8'],
+ 'star-hat':['hat','Дуршлаг','Шляпа звёзд','✪','#ffda89'],
+ 'trail-pants':['legs','Пижама','Штаны следопыта','▥','#8bdcc5'],
+ 'dream-shirt':['body','Рубашка','Куртка укротителя','❖','#86b4ef'],
+ 'pillow-armor':['body','Подушка','Звёздный доспех','✺','#ffc78f']
+}, GEAR_SLOTS={hand:'Рука',cloak:'Плащ',hat:'Голова',legs:'Ноги',body:'Туловище'};
+const GEAR_LOCAL='nightmare-solo-gear:v1';
+const startingStash={x:180,y:245,r:42};
+let inventoryOpen=false,gearTab='bag',gearSelected=null,localGear=null,localPractice=false,localDropLayers={city:[],dream:[]},localSwingAt=0,localSwingEnd=0,gearUid=0;
+const gearItems=x=>Array.isArray(x)?x.filter(o=>o&&typeof o.id==='string'&&Object.hasOwn(GEAR_META,o.kind)):[];
+const makeGear=kind=>({kind,id:'local-'+Date.now().toString(36)+'-'+(++gearUid)});
+function initLocalGear(practice=false){
+ localPractice=practice;localDropLayers={city:[],dream:[]};localSwingAt=0;localSwingEnd=0;
+ const defaults=()=>({bag:(practice?Object.keys(GEAR_META):['twig-sword']).map(makeGear),stash:[],equipped:{},bagCapacity:16,stashCapacity:32});
+ localGear=defaults();
+ if(!practice)try{
+  const old=JSON.parse(localStorage.getItem(GEAR_LOCAL)||'null');
+  if(old){localGear.bag=gearItems(old.bag).slice(0,16);localGear.stash=gearItems(old.stash).slice(0,32);for(const slot in GEAR_SLOTS){const item=gearItems([old.equipped?.[slot]])[0];if(item&&GEAR_META[item.kind][0]===slot)localGear.equipped[slot]=item}}
+ }catch(_){}
+}
+function keepLocalGear(){if(!localPractice)try{localStorage.setItem(GEAR_LOCAL,JSON.stringify(localGear))}catch(_){}}
+function inventoryState(){return net?net.gear??null:localGear}
+function currentGear(){
+ if(net?.s?.me?.equipment)return net.s.me.equipment;
+ const o=inventoryState()?.equipped;if(!o)return null;
+ return Object.fromEntries(Object.entries(o).map(([slot,it])=>[slot,it?.kind??null]))
+}
+function selfGearSwing(){return net?clamp(((net.gearSwing||0)-performance.now())/250,0,1):clamp((localSwingEnd-t)/.25,0,1)}
+function stashSpot(){return net?net.stashSpot??null:localGear?startingStash:null}
+function atStash(){
+ const s=stashSpot();return !!(!twilight&&s&&dist(player.x,player.y,s.x,s.y)<=s.r&&sight(player.x,player.y,s.x,s.y));
+}
+function groundGear(){
+ if(net)return net.groundGear||[];
+ if(!localGear)return [];
+ const key=twilight?'dream':'city';
+ return localDropLayers[key]=localDropLayers[key].filter(it=>it.end>performance.now());
+}
+function placeLocalItem(item,x,y){
+ const key=twilight?'dream':'city',floor=groundGear();
+ if(floor.length>=96)return false;
+ localDropLayers[key].push({...item,x,y,end:performance.now()+300000});return true;
+}
+function rollLocalLoot(m){
+ if(net||!twilight||!localGear||m.boss||Math.random()>.25)return;
+ const kinds=Object.keys(GEAR_META);
+ placeLocalItem(makeGear(kinds[Math.floor(Math.random()*kinds.length)]),m.x,m.y);
+}
+function localAutoAttack(){
+ if(net||!twilight||!localGear?.equipped.hand||t<localSwingAt)return;
+ let nearest=null,range=31;
+ for(const m of mobs){
+  if(m.gone||m.hp<=0)continue;
+  const d=dist(m.x,m.y,player.x,player.y);
+  if(d<range&&sight(player.x,player.y,m.x,m.y)&&trace(player.x,player.y,m.x,m.y,magicWallAt,1)){nearest=m;range=d}
+ }
+ if(!nearest)return;
+ localSwingAt=t+1.25;localSwingEnd=t+.25;
+ fx.push({kind:'gear-strike',x:nearest.x,y:nearest.y,ox:player.x,oy:player.y,end:t+.31});
+ hit(nearest,1);mobs=mobs.filter(m=>!m.gone);
+}
+function nearestGroundItem(){
+ let best=null,d=36;
+ for(const it of groundGear()){
+  const q=dist(it.x,it.y,player.x,player.y);
+  if(q<=d&&sight(player.x,player.y,it.x,it.y)){d=q;best=it}
+ }
+ return best
+}
+function tapGroundItem(q){
+ const it=groundGear().find(i=>dist(i.x,i.y,q.x,q.y)<=17&&dist(i.x,i.y,player.x,player.y)<=36&&sight(player.x,player.y,i.x,i.y));
+ if(!it)return false;itemAction('pickup',it.id);return true;
+}
+function tapStash(q){
+ const s=stashSpot();
+ if(!s||!atStash()||dist(s.x,s.y,q.x,q.y)>21)return false;
+ openInventory('stash');return true;
+}
+function gearHud(){
+ const available=mode==='play'&&player.hp>0&&inventoryState();
+ $('inventoryToggle').hidden=!available;
+ const b=$('nearItem'),it=available&&!treeOpen&&!inventoryOpen?nearestGroundItem():null,isChest=available&&!treeOpen&&!inventoryOpen&&atStash();
+ b.hidden=!it&&!isChest;
+ if(it)b.textContent='↑ Подобрать: '+gearName(it);
+ else if(isChest)b.textContent='▣ Открыть сундук';
+}
+function gearName(it,dream=!!twilight){const g=GEAR_META[it?.kind];return g?g[dream?2:1]:'Предмет'}
+function itemAction(op,id){
+ if(mode!=='play'||player.hp<=0)return false;
+ if(net){
+  if(!net.gear||net.gearPending||net.q||net.training)return false;
+  net.gearPending=networkAction('inventory',{op,item:id});
+  if(inventoryOpen)renderInventory();return net.gearPending
+ }
+ const a=localGear;if(!a)return false;
+ const bag=a.bag,stash=a.stash,eq=a.equipped;
+ const b=bag.findIndex(it=>it.id===id),s=stash.findIndex(it=>it.id===id),k=Object.keys(eq).find(slot=>eq[slot]?.id===id);
+ if(op==='equip'&&b>=0){
+  const [it]=bag.splice(b,1),slot=GEAR_META[it.kind][0];if(eq[slot])bag.push(eq[slot]);eq[slot]=it;gearSelected=it.id;
+ }else if(op==='unequip'&&k){
+  if(bag.length>=16)return hint('Рюкзак заполнен',1.4),false;
+  bag.push(eq[k]);delete eq[k];
+ }else if(op==='stash'&&b>=0&&atStash()){
+  if(stash.length>=32)return hint('Сундук заполнен',1.4),false;
+  stash.push(bag.splice(b,1)[0]);
+ }else if(op==='unstash'&&s>=0&&atStash()){
+  if(bag.length>=16)return hint('Рюкзак заполнен',1.4),false;
+  bag.push(stash.splice(s,1)[0]);
+ }else if(op==='drop'&&(b>=0||k)){
+  const x=player.x+player.face*16,y=player.y+4,clear=!blocked(x,y,5);
+  if(!placeLocalItem(b>=0?bag[b]:eq[k],clear?x:player.x,clear?y:player.y))return false;
+  if(b>=0)bag.splice(b,1);else delete eq[k];gearSelected=null;
+ }else if(op==='pickup'){
+  const list=groundGear(),i=list.findIndex(it=>it.id===id&&dist(it.x,it.y,player.x,player.y)<=36&&sight(it.x,it.y,player.x,player.y));
+  if(i<0)return false;if(bag.length>=16)return hint('Рюкзак заполнен',1.4),false;
+  const [it]=list.splice(i,1);bag.push({id:it.id,kind:it.kind});hint('Подобрано: '+gearName(it),1.5);
+ }else return false;
+ keepLocalGear();if(inventoryOpen)renderInventory();return true;
+}
+function applyInventorySnapshot(n,s){
+ const old=n.gear;const next=s.inventory??null,fp=JSON.stringify(next);
+ n.stashSpot=s.stashPosition??null;n.groundGear=gearItems(s.groundItems);
+ if(n.gearFingerprint!==fp){n.gear=next;n.gearFingerprint=fp;if(inventoryOpen)renderInventory();}
+ if(s.inventoryResult?.error){
+  const err=s.inventoryResult.error,notice={bag_full:'Рюкзак заполнен',stash_full:'Сундук заполнен',ground_full:'На земле уже много вещей',too_far:'Подойди ближе',not_near_stash:'Подойди к сундуку',unknown_item:'Этого предмета уже нет'};
+  const msg=notice[err]||'Сейчас это нельзя сделать';hint(msg,1.6);if(inventoryOpen){$('inventoryMode').textContent=msg;}
+ }else if(old&&s.inventoryResult?.op==='pickup'&&next){const it=next.bag.find(b=>!old.bag.some(a=>a.id===b.id));if(it)hint('Подобрано: '+gearName(it),1.4);}
+ if(inventoryOpen&&!n.gearPending){const controls=$('itemDetails').querySelectorAll?.('button');if(controls&&Array.from(controls).some(x=>x.dataset.waiting==='yes'))renderInventory();}
+}
+function openInventory(tab='bag'){
+ if(mode!=='play'||!inventoryState()||player.hp<=0)return;
+ if(treeOpen)closeTree();stopContacts();inventoryOpen=true;gearTab=tab==='stash'&&atStash()?'stash':'bag';gearSelected=null;
+ $('inventoryPanel').hidden=false;$('inventoryPanel').classList.toggle('during-fight',!!twilight);$('inventoryPanel').scrollTop=0;renderInventory();
+}
+function closeInventory(){
+ inventoryOpen=false;gearSelected=null;$('inventoryPanel').hidden=true;
+}
+function gearCell(item,slot){
+ const b=tap('gear-cell','',()=>{gearSelected=item.id;renderInventory()});
+ b.disabled=!item;b.setAttribute('aria-pressed',String(!!item&&gearSelected===item.id));
+ b.append(ui('span','',GEAR_META[item?.kind]?.[3]||'·'),ui('span','',item?gearName(item):GEAR_SLOTS[slot]));
+ return b;
+}
+function renderInventory(){
+ if(!inventoryOpen)return;
+ const inv=inventoryState();if(!inv){closeInventory();return}
+ const near=atStash(),bag=inv.bag,stash=inv.stash,eq=inv.equipped;
+ if(gearTab==='stash'&&!near)gearTab='bag';
+ $('inventoryMode').textContent=twilight?'Бой продолжается, пока открыт рюкзак.':'У сундука можно хранить запасные вещи.';
+ const equipped=$('equipmentCells');equipped.replaceChildren();
+ for(const slot in GEAR_SLOTS){const b=gearCell(eq[slot],slot);b.title=GEAR_SLOTS[slot];equipped.append(b)}
+ const tabs=$('bagTabs');tabs.replaceChildren();
+ for(const [k,label] of [['bag','Рюкзак '+bag.length+'/'+inv.bagCapacity],['stash','Сундук '+stash.length+'/'+inv.stashCapacity]]){
+  const b=tap('mini',label,()=>{gearTab=k;gearSelected=null;renderInventory()});b.disabled=k==='stash'&&!near;b.setAttribute('aria-pressed',String(k===gearTab));tabs.append(b);
+ }
+ const list=gearTab==='stash'?stash:bag, cells=$('itemCells');cells.replaceChildren();
+ for(const item of list)cells.append(gearCell(item,null));
+ if(!list.length)cells.append(ui('small','','Пока пусто'));
+ const details=$('itemDetails');details.replaceChildren();
+ const source=bag.some(i=>i.id===gearSelected)?'bag':stash.some(i=>i.id===gearSelected)?'stash':'equipped';
+ const it=(source==='bag'?bag:source==='stash'?stash:Object.values(eq)).find(i=>i?.id===gearSelected);
+ if(!it){details.append(ui('p','','Выбери вещь, чтобы надеть, убрать или положить её на землю.'));return}
+ const meta=GEAR_META[it.kind];if(!meta)return;
+ details.append(ui('strong','',gearName(it)),ui('p','',twilight?'В городе: '+meta[1]:'В кошмаре: '+meta[2]));
+ if(meta[0]==='hand')details.append(ui('p','','В кошмаре автоматически бьёт ближайшего врага вблизи.'));
+ const actions=ui('div','gear-actions');
+ const ops=source==='bag'?[['equip','Надеть'],...(near?[['stash','В сундук']]:[]),['drop','Положить на землю']]:source==='stash'?[['unstash','В рюкзак']]:[['unequip','Снять'],['drop','Положить на землю']];
+ for(const [op,label] of ops){
+  const b=tap('mini',label,()=>itemAction(op,it.id));b.disabled=!!net?.gearPending;
+  if(b.disabled)b.dataset.waiting='yes';actions.append(b)
+ }
+ details.append(actions);
+}
+$('inventoryToggle').onclick=()=>openInventory();$('closeInventory').onclick=closeInventory;
+$('nearItem').onclick=()=>{const it=nearestGroundItem();if(it)itemAction('pickup',it.id);else if(atStash())openInventory('stash')};
+function paintGearGround(){
+ if(!inventoryState())return;
+ const s=stashSpot();
+ if(!twilight&&s&&dist(s.x,s.y,player.x,player.y)<380){
+  const {x,y}=s;oval(x,y+9,19,6,'#2a233483');
+  outlinePath([[x-15,y-3],[x-12,y-9],[x+12,y-9],[x+15,y-3],[x+14,y+8],[x-14,y+8]],'#9b684d','#41354c',2);
+  line(x-13,y-2,x+13,y-2,'#ffdc95',2.4);ctx.fillStyle='#ffe0a7';ctx.fillRect(x-2,y-3,4,6);
+  if(atStash())ring(x,y,20,'#fce2a5a3',1.4);
+ }
+ for(const it of groundGear()){
+  if(it.x<cam.x-22||it.x>cam.x+cam.span+22||it.y<cam.y-22||it.y>cam.y+cam.high+22)continue;
+  const g=GEAR_META[it.kind], col=g[4];
+  oval(it.x,it.y+4,12,6,'#2530479a');polygon(it.x,it.y-2,10,4,'#393550',0);ring(it.x,it.y-2,10,col,1.45);
+  ctx.fillStyle='#ffefd2';ctx.textAlign='center';ctx.font='bold 11px system-ui';ctx.fillText(g[3],it.x,it.y+2);
+ }
+}
+function paintGearParts(e,stage,a,swing){
+ if(stage==='back'&&e.cloak){
+  outlinePath([[91,134],[148,134],[168,219],[121,212],[74,224]],twilight?'#6654b1':'#a08fba','#332841',4);
+  line(88,199,117,208,twilight?'#cdb5ff':'#e9cda8',3);line(128,208,155,199,twilight?'#cdb5ff':'#e9cda8',3);
+ }
+ if(stage==='legs'&&e.legs)for(const side of [-1,1]){
+  ctx.save();ctx.translate(120+side*17,189);ctx.rotate(a*side);
+  outlinePath([[-11,-3],[10,-4],[10,24],[-12,24]],twilight?'#518c87':'#b68caa','#39334a',2);
+  line(-8,18,7,18,twilight?'#9cf3da':'#ffe7bd',2);ctx.restore();
+ }
+ if(stage!=='front')return;
+ if(e.body){
+  const suit=e.body==='pillow-armor';
+  outlinePath([[100,134],[116,140],[124,140],[141,134],[150,160],[145,187],[96,187],[90,160]],twilight?(suit?'#668bc5':'#557da3'):(suit?'#ead1ac':'#be947f'),'#3d3b54',3);
+  line(100,147,113,155,twilight?'#bce8ff':'#ffedcf',3);line(140,147,128,155,twilight?'#bce8ff':'#ffedcf',3);
+  if(twilight)polygon(120,167,8,4,suit?'#ffeab0':'#bce8ff',0);
+  else line(103,179,138,179,'#b08077',2);
+ }
+ if(e.cloak){line(92,138,148,138,twilight?'#d6bcff':'#b9a0bb',4);oval(120,141,7,5,twilight?'#f9dc9a':'#e3be95')}
+ if(e.hat){
+  if(twilight){
+   outlinePath([[63,67],[92,62],[112,17],[130,2],[146,47],[152,61],[178,64],[181,72],[159,80],[81,80]],'#7061a9','#352d49',3);
+   line(91,63,152,63,'#f7d68d',5);polygon(126,38,6,4,'#ffe79a',0)
+  }else{
+   outlinePath([[66,68],[76,51],[91,41],[150,42],[166,53],[176,68],[149,75],[88,75]],'#a9aebc','#403c53',3);
+   line(64,62,75,63,'#dbdcef',4);line(165,63,178,62,'#dbdcef',4);
+   for(let i=0;i<5;i++)oval(92+i*13,54+Math.sin(i)*3,2.5,2.5,'#e9e3ed');
+  }
+ }
+ if(e.hand){
+  ctx.save();ctx.translate(165,184);ctx.rotate(.18+a*.75+(swing?Math.sin(swing*Math.PI)*1.24:0));
+  if(!twilight){
+   line(0,12,24,-46,e.hand==='moon-wand'?'#be8c64':'#8b644d',7);
+   if(e.hand==='garden-axe')outlinePath([[18,-39],[22,-54],[32,-58],[39,-52],[34,-40]],'#b7adbb','#5d5868',2);
+   else if(e.hand==='twig-sword')line(16,-30,9,-43,'#8b644d',4);
+   else line(23,-44,27,-51,'#504359',3);
+  }else{
+   const col=GEAR_META[e.hand]?.[4]||'#b6edff';
+   line(0,13,9,-12,'#6c5875',8);
+   if(e.hand==='garden-axe'){
+    line(6,-8,26,-48,'#ae90b1',6);outlinePath([[22,-49],[37,-64],[50,-53],[40,-39],[23,-40]],col,'#ffe6c0',3);
+   }else if(e.hand==='moon-wand'){
+    line(6,-8,24,-55,col,6);polygon(26,-57,9,4,'#fce7ff',0);ring(26,-57,12,col,2);
+   }else{
+    outlinePath([[5,-9],[18,-50],[35,-70],[34,-49],[17,-6]],col,'#e9f8ff',3);line(2,-9,20,-1,'#e9d7b4',5);
+   }
+  }
+  ctx.restore()
+ }
+}
+
 setupProfile();
 
 loadout();maker();bindSlots();panel();screenState();requestAnimationFrame(frame);

@@ -1,6 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const elements=new Map();function el(){return {dataset:{},style:{setProperty(){}},hidden:true,classList:{toggle(){}},focus(){},children:[],events:{},value:'wave',addEventListener(type,fn){this.events[type]=fn},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100}},getContext(){return{}},setAttribute(){},replaceChildren(){this.children=[]},append(x){this.children.push(x)}}}
 let rotate;const box={matchMedia:()=>({addEventListener:(ev,cb)=>rotate=cb}),rotate:()=>rotate(),document:{getElementById(i){if(!elements.has(i))elements.set(i,el());return elements.get(i)},querySelector:()=>el(),createElement:el,addEventListener(){}},addEventListener(){},requestAnimationFrame(){},assert};
+box.performance={now:()=>10000};
 const src=fs.readFileSync('client/index.html','utf8').split('<script>')[1].split('</script>')[0];
 const run=vm.runInNewContext(src+
 `function testEnter(){player.x=firstDream.x+5;player.y=firstDream.y;assert.equal(startNightmare(),true);player.x=180;player.y=245}
@@ -69,7 +70,7 @@ assert.notEqual(art[5][0],avatarLayers({...caseA,hair:1})[5][0]);
 const top=avatarLayers({...caseA,top:3});assert.notEqual(art[2][0],top[2][0]);assert.notEqual(art[4][0],top[4][0]);assert.equal(art[5][0],top[5][0]);
 const bottom=avatarLayers({...caseA,pants:2});assert.notEqual(art[0][0],bottom[0][0]);assert.equal(art[4][0],bottom[4][0]);
 openCreator();assert.equal(mode,'creator');assert.equal($('creator').hidden,false);creation={...caseA};launchCreator(45);assert.deepEqual(activeLook,caseA);assert.equal(total,45);assert.equal($('creator').hidden,true);
-assert.equal(Object.keys(sp).length,36);
+assert.equal(Object.keys(sp).length,38);
 preset('combo');assert.ok(sets.light.includes('ember'));assert.equal(new Set(sets.light).size,4);
 begin(45);testEnter();fire('ice',{x:player.x+40,y:player.y});const center={x:player.x+40,y:player.y};mobs.push({...center,id:891,hp:4,s:0});fire('ember',center);assert.equal(orbs.length,1);t+=.34;tick(.01);assert.equal(orbs.length,0);assert.ok(!mobs.find(m=>m.id===891));assert.ok(fx.some(f=>f.style==='steam'));
 $('mage').value='dark';preset('mobile');assert.ok(sets.dark.includes('dash'));assert.ok(!sets.dark.includes('heal'));begin(45);testEnter();const px0=player.x;fire('dash',{x:px0+100,y:player.y});assert.ok(player.x>px0+70);
@@ -80,7 +81,7 @@ sets.light=['spark','fire','frostline','voltline'];begin(45);testEnter();const b
 mobs=[{id:922,x:bx+36,y:by,hp:10},{id:923,x:bx+54,y:by,hp:10}];target=null;press('spark');assert.equal(target,922);assert.equal(mobs[0].hp,7);assert.equal(mobs[1].hp,10);
 t+=2.1;target=923;press('spark');assert.equal(mobs[1].hp,7);
 for(const k of ['fire','frostline','voltline']){fire(k,{x:player.x+105,y:player.y});assert.ok(fx.some(f=>f.kind==='element'&&f.elem===k))}
-$('mage').value='light';launchCreator(300);assert.equal(slots.filter(Boolean).length,1);assert.equal(slots[0],'ray');testEnter();assert.equal(skillMenuAllowed(),false);t=1;
+$('mage').value='light';launchCreator(300);assert.equal(slots.filter(Boolean).length,1);assert.equal(slots[0],'ray');testEnter();assert.equal(skillMenuAllowed(),true);t=1;
 for(let i=0;i<4;i++)hit({id:1000+i,x:player.x+i,y:player.y,hp:1},1);
 assert.equal(essence.length,4);assert.equal(xp,0);assert.equal(level,1);xpStep();assert.equal(level,1);t+=.5;xpStep();assert.equal(level,2);assert.equal(skillPoints,1);
 $('veil').onclick();assert.equal(skillMenuAllowed(),true);assert.equal(level,2);openTree();assert.equal(purchase('ember'),false);assert.equal(purchase('fire'),true);assert.equal(skillPoints,0);assert.equal(slots[1],'fire');skillPoints=2;assert.equal(purchase('ember'),true);assert.equal(purchase('fire'),true);assert.equal(bonus('fire'),.62);assert.equal(purchase('dash'),false);closeTree();returnCareer();assert.equal(level,2);assert.equal(slots[1],'fire');
@@ -159,11 +160,35 @@ $('quickDream').value='4';$('launchQuick').onclick();assert.equal(total,45);asse
  updateCamera(375,615,false);paintGroundHazards();t+=.8;soloHazards();assert.equal(player.hp,hp-6);
  t+=.5;soloHazards();assert.equal(player.hp,hp-6);
  player.x=235;t+=.6;soloHazards();assert.equal(player.hp,hp-6);
- startBoss();assert.equal(bossWarnings.length,0);assert.equal(groundHazards.length,0);
+ startBoss();assert.equal(bossWarnings.length,0);assert.equal(groundHazards.length,1);
  leaveNightmare();assert.equal(hazardAt,0);assert.equal(hazardTurn,0);
  $('quickDream').value='3';$('launchQuick').onclick();assert.equal(startNightmare(),true);
  player.x=180;player.y=245;wave=4;t=27;soloHazards();t=bossWarnings[0].at+.01;
  soloHazards();assert.equal(player.hp,82,'standing in meteor hit removes 18 HP');
+ leaveNightmare();
+}
+// Saved local equipment, city stash, melee through automatic combat, and ground ownership.
+{
+ initLocalGear(false);mode='play';player.x=180;player.y=245;player.hp=100;twilight=0;
+ const item=localGear.bag[0];assert.equal(item.kind,'twig-sword');
+ assert.equal(itemAction('stash',item.id),true);assert.equal(localGear.stash[0].id,item.id);
+ assert.equal(itemAction('unstash',item.id),true);assert.equal(itemAction('equip',item.id),true);
+ assert.equal(currentGear().hand,'twig-sword');assert.equal(gearName(item,false),'Ветка');assert.equal(gearName(item,true),'Лунный меч');
+ twilight=1;t=13;localSwingAt=0;mobs=[{x:202,y:245,hp:3,theme:'spider'}];
+ localAutoAttack();assert.equal(mobs[0].hp,2);localAutoAttack();assert.equal(mobs[0].hp,2);
+ assert.equal(itemAction('unequip',item.id),true);assert.equal(itemAction('drop',item.id),true);
+ assert.equal(groundGear()[0].id,item.id);assert.equal(itemAction('pickup',item.id),true);assert.equal(groundGear().length,0);
+ assert.equal(itemAction('drop',item.id),true);assert.equal(groundGear().length,1);localDropLayers.dream[0].end=performance.now()-1;assert.equal(groundGear().length,0);
+ twilight=0;
+}
+{
+ begin(300);testEnter();player.hp=70;t=12;mage='dark';
+ ranks.siphon={power:1,haste:0};ranks.bloodRing={power:1,haste:0};
+ mobs=[{id:6501,x:player.x+13,y:player.y,hp:1,max:3}];target=null;
+ assert.equal(newMagic('siphon',player),true);assert.ok(Math.abs(player.hp-70.55)<.001);
+ const hp=player.hp;mobs=[];assert.equal(newMagic('siphon',player),false);assert.equal(player.hp,hp);
+ mobs=[{id:6502,x:player.x+12,y:player.y,hp:1,max:4},{id:6503,x:player.x+18,y:player.y,hp:2,max:4}];
+ assert.equal(newMagic('bloodRing',player),true);assert.ok(Math.abs(player.hp-hp-.99)<.001);
  leaveNightmare();
 }
 const old=t; await toggleScreen();assert.equal(focusGame,true);assert.equal($('screenHelp').hidden,false);closeScreenHelp();await toggleScreen();assert.equal(focusGame,false);assert.equal(t,old);

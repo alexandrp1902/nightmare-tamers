@@ -21,6 +21,7 @@ from socketserver import ThreadingMixIn
 import threading
 import time
 import unicodedata
+from inventory import Inventory, melee
 
 WORLD = json.loads(Path(__file__).with_name('world.json').read_text(encoding='utf-8'))
 BOUNDS = WORLD['bounds']
@@ -364,6 +365,7 @@ class Game:
         self.rng=rng or random.Random()
         self.players={}
         self.profiles=Profiles(db_path) if db_path else None
+        self.inventory=Inventory(self.profiles)
         self.rooms={}
         self.started_at=self.last=clock()
         self.sequence=0
@@ -545,6 +547,12 @@ class Game:
             p.update(character_id=character['id'],owner_hash=owner,character_name=character['name'],session_hash=self.profiles.key_hash(data['profileKey']),
                      side=character['school'],look=character['look'],progression=True,xp=character['xp'],
                      level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'])
+        p['inventory_ui']=bool(character is not None and type(data.get('inventoryUi')) is int and data['inventoryUi']==1)
+        if p['inventory_ui']:
+            try:
+                self.inventory.load(p)
+            except sqlite3.Error:
+                return 503,{'error':'inventory_unavailable'}
         self.players[token]=p
         self.cond.notify_all()
         return 200, dict(self.state(p), token=token)
@@ -640,23 +648,31 @@ class Game:
         if mx==my==0:
             p.update(vx=0,vy=0)
         action=data.get('action')
-        # Match the old snapshot the client acted in; a delayed quit/cast must
-        # not affect a new dream auto-entered by this guest in the meantime.
+        # Bind dream actions to the snapshot's room. Stale inputs must not
+        # affect town or a different dream after a peer moved the group.
         if action=='disconnect':
             self.disconnect(token,p)
             return 200, {'ok':True}
-        if p['room'] is None and action=='enter':
+        if action=='inventory':
+            self.inventory.apply(p,self.rooms.get(p['room']),data,now,line_of_sight)
+        elif p['room'] is None and action=='enter':
             self.enter(p,now)
-        elif p['room'] is None and action=='upgrade':
-            self.train(p,data)
-        elif p['room'] is None and action=='loadout':
-            self.loadout(p,data.get('slots'))
+        elif p['room'] is None and data.get('room') is None:
+            if action=='upgrade':
+                self.train(p,data)
+            elif action=='loadout':
+                self.loadout(p,data.get('slots'))
         elif p['room'] is not None and type(data.get('room')) is int and data['room']==p['room']:
             r=self.rooms[p['room']]
             if action=='exit':
                 self.finish(r,'exit')
-            elif action=='cast' and p['hp']>0:
-                self.cast(p,r,data,now)
+            elif p['hp']>0:
+                if action=='cast':
+                    self.cast(p,r,data,now)
+                elif action=='upgrade':
+                    self.train(p,data)
+                elif action=='loadout':
+                    self.loadout(p,data.get('slots'))
         return 200,self.state(p) if snapshot else {'ok':True}
 
     def enter(self,p,now):
@@ -683,11 +699,12 @@ class Game:
     def state(self,p):
         now=self.now()
         r=self.rooms.get(p['room'])
-        players=[player_snapshot(q,'color') for q in self.players.values() if q is not p and q['room']==p['room']]
+        players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q)) for q in self.players.values() if q is not p and q['room']==p['room']]
         snap=dict(me=player_snapshot(p,'kills','xp','level'),players=players,room=None,simTime=round(now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         p['message']=None
         if p.get('character_id'):
-            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'])
+            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p))
+        snap.update(self.inventory.snapshot(p,r,now))
         if r:
             snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=max(0,DURATION-(now-r['start'])),kills=r['kills'],
               mobs=[{k:m[k] for k in ('id','x','y','theme','hp','max','boss','phase')} for m in r['mobs']],
@@ -801,15 +818,12 @@ class Game:
             # An additive fifth of base HP per extra player, rounded to
             # whole HP; snapshot the multiplier once when the boss spawns.
             m['hp']=m['max']=(m['max']*(4+party_size)+2)//5
-            r.update(boss=True,mobs=[m],hazards=[],warnings=[z for z in r['warnings'] if z['kind'] not in AMBIENT_WARNINGS])
+            r.update(boss=True,mobs=[m])
         elif not r['boss'] and now>=r['spawn']:
             cap=18+party_size*6
             for i in range(min(wave+1+party_size,max(0,cap-len(r['mobs'])))):
                 r['mobs'].append(self.make_mob(r,live[i%len(live)],False,wave,now))
             r['spawn']=now+max(2.15,5.6-wave*.58)
-        if (r['dream']['theme']=='bone' and r['hazard_ui'] and wave>=4 and not r['boss'] and now>=r['hazard_at']
-                and not r['hazards'] and not any(z['kind'] in AMBIENT_WARNINGS for z in r['warnings'])):
-            self.telegraph_ambient(r,live,now)
         if now>=r['med']:
             p=self.rng.choice(live)
             x,y=free_near(p['x'],p['y'],self.rng,48,115)
@@ -841,6 +855,9 @@ class Game:
                     p.update(hp=max(0,p['hp']-z['damage']),inv=now+.72)
             r['warnings'].remove(z)
         self.ambient_fields(r,live,now)
+        melee(self,r,live,now,line_of_sight)
+        if r['id'] not in self.rooms:
+            return
         for m in r['mobs']:
             p=min(live,key=lambda p:distance(p,m))
             d=distance(p,m)
@@ -848,7 +865,7 @@ class Game:
             if m['boss']:
                 if any(z['kind'] not in AMBIENT_WARNINGS for z in r['warnings']):
                     continue
-                if now>=m['next'] and seeing and d<=(66 if m['cycle']%4==2 else 216):
+                if not r['warnings'] and now>=m['next'] and seeing and d<=(66 if m['cycle']%4==2 else 216):
                     self.add_warnings(r,m,p,now)
                     continue
             speed=m['s']*dt*(.5 if m['slow']>now else 1)
@@ -862,6 +879,13 @@ class Game:
                     move(m,-dy*speed*sign,dx*speed*sign,7,r['walls'])
             if not m['boss'] and d<22 and seeing and p['inv']<=now and p['shield']<=now:
                 p.update(hp=max(0,p['hp']-(6+wave)),inv=now+.84)
+        # The boss gets first choice of each telegraph window. Do not schedule
+        # a weather warning over a boss warning or another weather warning.
+        if (r['dream']['theme']=='bone' and r['hazard_ui'] and wave>=4 and now>=r['hazard_at']
+                and not r['hazards'] and not r['warnings']):
+            remaining=[p for p in live if p['hp']>0]
+            if remaining:
+                self.telegraph_ambient(r,remaining,now)
 
     def cast(self,p,r,data,now):
         k=data.get('spell')
@@ -918,11 +942,20 @@ class Game:
         p['cd'][k]=now+SPELLS[k][2]*haste
         self.damage_mobs(p,r,targets,lambda i:(1 if i and k=='chain' else dmg)*bonus,2.6 if k in ('ice','earth','frostline','shards') else 0,now)
 
-    def damage_mobs(self,p,r,targets,amount,slow,now):
+    def damage_mobs(self,p,r,targets,amount,slow,now,*,life_fraction=0,life_cap=0):
+        budget=life_cap
+        recovered=0
         for i,m in enumerate(targets):
             if slow:
                 m['slow']=max(m['slow'],now+slow)
-            m['hp']-=amount(i)
+            damage=max(0,amount(i))
+            removed=min(max(0,m['hp']),damage)
+            m['hp']-=damage
+            if life_fraction and removed and budget>0:
+                stolen=min(removed*life_fraction,budget,max(0,100-p['hp']))
+                p['hp']+=stolen
+                budget-=stolen
+                recovered+=stolen
             if m['hp']<=0:
                 r['kills']+=1;p['kills']+=1
                 if m['boss']:
@@ -930,10 +963,12 @@ class Game:
                         if peer['progression']:
                             self.award_xp(peer,6)
                     self.finish(r,'win')
-                    return
+                    return recovered
+                self.inventory.loot(p,r,m,now,self.rng)
                 if len(r['orbs'])<100 and any(q['progression'] for q in self.members(r)):
                     r['orbs'].append(dict(id=self.next_id(),x=m['x'],y=m['y'],end=now+35))
         r['mobs']=[m for m in r['mobs'] if m['hp']>0]
+        return recovered
 
     def put_wall(self,r,p,x,y,spec,now,bonus):
         l=spec.get('length',96)
@@ -961,6 +996,8 @@ class Game:
         rad=spec.get('radius',60)
         width=spec.get('width',21)
         healing=spec.get('heal',0)*bonus
+        life_fraction=spec.get('lifesteal',0)
+        sight_walls=r['walls'] if life_fraction or k=='darkMercy' else ()
         if mode in ('point','healPoint','wall','blink') and (d>L or not line_of_sight(ox,oy,x,y)):
             return
         targets=[]
@@ -973,23 +1010,29 @@ class Game:
             end_x,end_y=ox+dx*L,oy+dy*L
             for m in r['mobs']:
                 xx,yy=m['x']-ox,m['y']-oy
-                if 0<=xx*dx+yy*dy<=L and abs(yy*dx-xx*dy)<width+(9 if m['boss'] else 0) and line_of_sight(ox,oy,m['x'],m['y']):
+                if 0<=xx*dx+yy*dy<=L and abs(yy*dx-xx*dy)<width+(9 if m['boss'] else 0) and line_of_sight(ox,oy,m['x'],m['y'],sight_walls):
                     targets.append(m)
         elif mode in ('point','selfArea'):
             if mode=='selfArea':
                 x,y=ox,oy
-            targets=[m for m in r['mobs'] if math.hypot(x-m['x'],y-m['y'])<rad and line_of_sight(x,y,m['x'],m['y'])]
+            targets=[m for m in r['mobs'] if math.hypot(x-m['x'],y-m['y'])<rad and line_of_sight(x,y,m['x'],m['y'],sight_walls)]
         elif mode=='target':
-            available=[m for m in r['mobs'] if distance(m,p)<=L and line_of_sight(ox,oy,m['x'],m['y'])]
+            available=[m for m in r['mobs'] if distance(m,p)<=L and line_of_sight(ox,oy,m['x'],m['y'],sight_walls)]
             if not available:
                 return
-            m=min(available,key=lambda m:(m['id']!=data.get('target'),distance(m,p)))
+            wanted=data.get('target')
+            if life_fraction and type(wanted) is int:
+                m=next((m for m in available if m['id']==wanted),None)
+                if not m:
+                    return
+            else:
+                m=min(available,key=lambda m:(m['id']!=wanted,distance(m,p)))
             x,y=m['x'],m['y']
             targets=[m]
             if healing:
                 healed=[p]
         elif mode=='healTarget':
-            available=[q for q in self.members(r) if q['hp']>0 and distance(q,p)<=L and line_of_sight(ox,oy,q['x'],q['y'])]
+            available=[q for q in self.members(r) if q['hp']>0 and distance(q,p)<=L and line_of_sight(ox,oy,q['x'],q['y'],sight_walls)]
             ally=data.get('ally')
             q=next((q for q in available if type(ally) is int and q['id']==ally),None)
             if not q:
@@ -1015,13 +1058,25 @@ class Game:
             return
         if mode!='line':
             end_x,end_y=x,y
+        healed_ids=[]
         for q in healed:
-            q['hp']=min(100,q['hp']+healing)
+            before=q['hp']
+            q['hp']=min(100,before+healing)
+            if q['hp']>before:
+                healed_ids.append(q['id'])
+        effect=None
         if len(r['fx'])<80:
-            r['fx'].append(dict(id=self.next_id(),spell=k,x=x,y=y,ox=ox,oy=oy,at=now-r['start'],radius=rad,range=L,width=width,targets=[q['id'] for q in healed]+[m['id'] for m in targets],endX=end_x,endY=end_y))
+            effect=dict(id=self.next_id(),spell=k,x=x,y=y,ox=ox,oy=oy,at=now-r['start'],radius=rad,range=L,width=width,
+                        targets=[q['id'] for q in healed]+[m['id'] for m in targets],endX=end_x,endY=end_y,caster=p['id'],healedIds=healed_ids)
+            r['fx'].append(effect)
         p['cd'][k]=now+spec['cd']*haste
         if targets:
-            self.damage_mobs(p,r,targets,lambda i:spec.get('damage',0)*bonus,spec.get('slow',0),now)
+            recovered=self.damage_mobs(p,r,targets,lambda i:spec.get('damage',0)*bonus,spec.get('slow',0),now,
+                                       life_fraction=life_fraction,life_cap=spec.get('lifestealCap',0)*bonus)
+            if effect is not None and recovered>0:
+                effect['lifesteal']=recovered
+                if p['id'] not in healed_ids:
+                    healed_ids.append(p['id'])
 
 class LiveClosed(Exception):
     def __init__(self,code):

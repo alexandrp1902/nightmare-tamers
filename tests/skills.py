@@ -33,7 +33,7 @@ def action(t,op,**kwargs):
         p=g.players[t]
         room=p['room']
         seq=p['seq']+1
-    return api('step',dict(token=t,seq=seq,action=op,room=room,**kwargs))
+    return api('step',dict(token=t,seq=seq,action=op,room=kwargs.pop('room',room),**kwargs))
 
 def grant(t, points):
     with g.cond:
@@ -64,8 +64,21 @@ try:
         portal=DREAMS[0]
         p.update(x=portal['x'],y=portal['y'])
         q.update(x=portal['x']+12,y=portal['y'])
-    assert action(tl,'enter')['room']['id']==action(td,'ping')['room']['id']
-    assert action(tl,'loadout',slots=['ray'])['slots'][0]=='stoneWall'
+    rid=action(tl,'enter')['room']['id']
+    assert rid==action(td,'ping')['room']['id']
+    assert action(tl,'loadout',room=rid+9,slots=['ray'])['slots'][0]=='stoneWall'
+    assert action(tl,'upgrade',room=None,spell='ray',upgrade='power')['ranks']['ray']['power']==1
+    assert action(tl,'loadout',slots=['ray'])['slots']==['ray']
+    with g.cond:
+        p['hp']=0
+    assert action(tl,'upgrade',spell='ray',upgrade='power')['ranks']['ray']['power']==1
+    assert action(tl,'loadout',slots=['dawn'])['slots']==['ray']
+    with g.cond:
+        p['hp']=100
+    update=action(tl,'upgrade',spell='ray',upgrade='power')
+    assert update['room']['id']==rid and update['ranks']['ray']['power']==2
+    assert action(tl,'loadout',slots=['stoneWall','firefly','dawn','blink'])['slots'][0]=='stoneWall'
+    assert action(td,'ping')['room']['elapsed']>update['room']['elapsed']
     with g.cond:
         r=g.rooms[p['room']]
         p.update(x=157,y=243,hp=100,mx=0,my=0)
@@ -111,6 +124,7 @@ try:
     assert leveled['me']['level']==2 and leveled['me']['xp']==0 and not leveled['room']['orbs']
     assert leveled['skillPoints']==update['skillPoints']+1
     assert action(tl,'exit')['room'] is None
+    assert action(tl,'upgrade',room=rid,spell='ray',upgrade='power')['ranks']['ray']['power']==2
     assert action(td,'ping')['room'] is None
     assert action(tl,'loadout',slots=['renewal','sanctuary','dawn','blink'])['slots'][0]=='renewal'
     assert action(tl,'enter')['room']

@@ -126,7 +126,28 @@ try:
     tick(start+DURATION)
     boss=step(a)['room']
     assert boss['mobs'][0]['boss'] and boss['mobs'][0]['theme']=='bone'
-    assert not boss['hazards'] and not any(w['kind'] in AMBIENT_WARNINGS for w in boss['warnings'])
+    assert not boss['hazards'] and boss['warnings']==[pending]
+    m=r['mobs'][0]
+    place(p,180,245)
+    place(q,190,245)
+    with g.cond:
+        m.update(x=240,y=245,next=clock[0],s=0)
+    tick(start+pending['at']-.1)
+    assert all(w['kind']=='meteor' for w in step(a)['room']['warnings'])
+    tick(start+pending['at']+.01)
+    attack=step(a)['room']['warnings']
+    assert attack and all(w['kind'] not in AMBIENT_WARNINGS for w in attack)
+    with g.cond:
+        # Ambient is ready but must wait for the boss warning to end.
+        r['hazard_at']=clock[0]
+    tick(clock[0]+.02)
+    prior=step(a)['room']['warnings']
+    assert prior and all(w['kind'] not in AMBIENT_WARNINGS for w in prior)
+    tick(start+max(w['at'] for w in prior)+.02)
+    resumed=step(a)['room']['warnings']
+    assert len(resumed)==1 and resumed[0]['kind']=='puddle'
+    tick(start+resumed[0]['at']+.02)
+    assert step(a)['room']['hazards'][0]['kind']=='puddle'
     assert step(a,action='exit',room=r['id'])['room'] is None
     assert step(b)['room'] is None
 
@@ -145,5 +166,5 @@ try:
 finally:
     http.shutdown()
     http.server_close()
-print('PASS: hazard-capable room negotiation, zombie wave gate, meteor safety/impact, independent puddle ticks and expiry, boss cleanup, old clients and other dreams')
+print('PASS: hazard-capable room negotiation, zombie wave gate, meteor safety/impact, independent puddle ticks and expiry, boss telegraph coordination, old clients and other dreams')
 

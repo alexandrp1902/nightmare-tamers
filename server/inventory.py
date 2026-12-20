@@ -1,0 +1,211 @@
+"""Per-character equipment; unclaimed objects live only in the current simulation."""
+import json
+import secrets
+import sqlite3
+
+SLOTS = ('hand', 'cloak', 'hat', 'legs', 'body')
+CATALOG = {
+    'moon-wand': 'hand', 'mist-cape': 'cloak', 'star-hat': 'hat',
+    'trail-pants': 'legs', 'dream-shirt': 'body', 'twig-sword': 'hand',
+    'garden-axe': 'hand', 'pillow-armor': 'body',
+}
+BAG_CAPACITY = 16
+STASH_CAPACITY = 32
+STASH_POSITION = {'x': 180, 'y': 245, 'r': 42}
+DROP_LIFETIME = 300.
+PICKUP_RADIUS = 36.
+MAX_DROPS = 100
+MELEE_RANGE = 38.
+MELEE_INTERVAL = 1.45
+
+def _item(kind):
+    return {'id': secrets.token_urlsafe(12), 'kind': kind}
+
+def _empty():
+    return {'bag': [_item('twig-sword')], 'stash': [],
+            'equipped': dict.fromkeys(SLOTS)}
+
+def _view(state):
+    # The payload is an independent copy and can safely be handed to a sender.
+    return {'bag': [p.copy() for p in state['bag']],
+            'stash': [p.copy() for p in state['stash']],
+            'equipped': {s: p.copy() if p else None for s,p in state['equipped'].items()},
+            'bagCapacity': BAG_CAPACITY, 'stashCapacity': STASH_CAPACITY}
+
+def _near(p, q, limit):
+    return (p['x']-q['x'])**2+(p['y']-q['y'])**2 <= limit*limit
+
+class Inventory:
+    def __init__(self, profiles):
+        self.conn = profiles.conn if profiles else None
+        self.ground_city = []
+        if self.conn is not None:
+            with self.conn:
+                self.conn.execute("""CREATE TABLE IF NOT EXISTS character_inventory (
+                    character_id TEXT PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
+                    contents TEXT NOT NULL
+                )""")
+
+    def load(self, p):
+        if self.conn is None or not p.get('character_id'):
+            return
+        args = (p['character_id'], p['owner_hash'])
+        with self.conn:
+            row = self.conn.execute("""SELECT i.contents FROM character_inventory i
+                JOIN characters c ON c.id=i.character_id
+                WHERE c.id=? AND c.owner_hash=?""", args).fetchone()
+            if row is None:
+                state = _empty()
+                result = self.conn.execute("""INSERT INTO character_inventory (character_id,contents)
+                    SELECT id, ? FROM characters WHERE id=? AND owner_hash=?""",
+                    (json.dumps(state, separators=(',',':')), *args))
+                if result.rowcount != 1:
+                    raise sqlite3.OperationalError('Character unavailable')
+            else:
+                state = json.loads(row[0])
+        p['item_inventory'] = state
+
+    def save(self, p, state):
+        try:
+            with self.conn:
+                result = self.conn.execute("""UPDATE character_inventory SET contents=?
+                    WHERE character_id=? AND EXISTS
+                    (SELECT 1 FROM characters c WHERE c.id=character_inventory.character_id AND c.owner_hash=?)""",
+                    (json.dumps(state, separators=(',',':')), p['character_id'], p['owner_hash']))
+                if result.rowcount != 1:
+                    raise sqlite3.OperationalError('Character unavailable')
+        except sqlite3.Error:
+            return False
+        p['item_inventory'] = state
+        return True
+
+    def equipment(self, p):
+        inv = p.get('item_inventory')
+        if not inv:
+            return dict.fromkeys(SLOTS)
+        return {s: item['kind'] if item else None for s,item in inv['equipped'].items()}
+
+    def ground(self, room):
+        return self.ground_city if room is None else room.setdefault('item_ground', [])
+
+    def prune(self, now, room=None):
+        ground = self.ground(room)
+        ground[:] = [obj for obj in ground if obj['end'] > now]
+        return ground
+
+    def snapshot(self, p, room, now):
+        if not p.get('inventory_ui') or not p.get('item_inventory'):
+            return {}
+        ground = self.prune(now, room)
+        return {'inventory': _view(p['item_inventory']), 'stashPosition': STASH_POSITION.copy(),
+            'groundItems': [dict(id=d['id'],kind=d['kind'],x=d['x'],y=d['y'],remaining=max(0,d['end']-now)) for d in ground],
+            'inventoryResult':p.pop('inventory_result',None)}
+
+    def apply(self, p, room, data, now, sight):
+        op = data.get('op')
+        item_id = data.get('item')
+        if not isinstance(op,str) or op not in ('equip','unequip','stash','unstash','drop','pickup'):
+            return
+        def result(error=None):
+            p['inventory_result'] = {'op':op,'error':error}
+        if not p.get('inventory_ui') or not p.get('item_inventory') or p['hp']<=0:
+            return
+        requested_room = data.get('room')
+        if (room is None and requested_room is not None or
+                room is not None and (type(requested_room) is not int or requested_room!=room['id'])):
+            return result('room_changed')
+        if not isinstance(item_id,str) or len(item_id)!=16:
+            return result('unknown_item')
+        current = p['item_inventory']
+        bag, stash = list(current['bag']), list(current['stash'])
+        equip = current['equipped'].copy()
+        state = {'bag':bag,'stash':stash,'equipped':equip}
+        ground = self.prune(now,room)
+        in_bag = next((x for x in bag if x['id']==item_id), None)
+        on_ground = None
+        to_drop = None
+        if op in ('stash','unstash'):
+            if room is not None or not _near(p,STASH_POSITION,STASH_POSITION['r']):
+                return result('not_near_stash')
+            if op == 'stash':
+                if in_bag is None:
+                    return result('unknown_item')
+                if len(stash)>=STASH_CAPACITY:
+                    return result('stash_full')
+                bag.remove(in_bag); stash.append(in_bag)
+            else:
+                source = next((x for x in stash if x['id']==item_id), None)
+                if source is None:
+                    return result('unknown_item')
+                if len(bag)>=BAG_CAPACITY:
+                    return result('bag_full')
+                stash.remove(source); bag.append(source)
+        elif op == 'equip':
+            if in_bag is None:
+                return result('unknown_item')
+            slot = CATALOG[in_bag['kind']]
+            bag.remove(in_bag)
+            if equip[slot]:
+                bag.append(equip[slot])
+            equip[slot]=in_bag
+        elif op == 'unequip':
+            slot = next((s for s,x in equip.items() if x and x['id']==item_id), None)
+            if slot is None:
+                return result('unknown_item')
+            if len(bag)>=BAG_CAPACITY:
+                return result('bag_full')
+            bag.append(equip[slot]); equip[slot]=None
+        elif op == 'drop':
+            if len(ground)>=MAX_DROPS:
+                return result('ground_full')
+            if in_bag:
+                bag.remove(in_bag)
+                to_drop=in_bag
+            else:
+                slot=next((s for s,x in equip.items() if x and x['id']==item_id), None)
+                if slot is None:
+                    return result('unknown_item')
+                to_drop=equip[slot]; equip[slot]=None
+        else:
+            on_ground = next((x for x in ground if x['id']==item_id), None)
+            if on_ground is None:
+                return result('unknown_item')
+            if not _near(p,on_ground,PICKUP_RADIUS) or not sight(p['x'],p['y'],on_ground['x'],on_ground['y'],room['walls'] if room else ()):
+                return result('too_far')
+            if len(bag)>=BAG_CAPACITY:
+                return result('bag_full')
+            bag.append({'id':on_ground['id'],'kind':on_ground['kind']})
+        if not self.save(p,state):
+            return result('save_failed')
+        if on_ground:
+            ground.remove(on_ground)
+        if to_drop:
+            ground.append(dict(to_drop,x=p['x'],y=p['y'],end=now+DROP_LIFETIME))
+        return result()
+
+    def loot(self, p, room, mob, now, rng):
+        if not p.get('inventory_ui') or not p.get('item_inventory') or mob['boss']:
+            return
+        if rng.random()>=.25:
+            return
+        ground = self.prune(now,room)
+        if len(ground)<MAX_DROPS:
+            ground.append(dict(_item(rng.choice(tuple(CATALOG))),x=mob['x'],y=mob['y'],end=now+DROP_LIFETIME))
+
+def melee(game, room, live, now, sight):
+    for p in live:
+        if room['id'] not in game.rooms:
+            return
+        inv = p.get('item_inventory')
+        if not p.get('inventory_ui') or not inv or not inv['equipped']['hand'] or p['hp']<=0 or p.get('melee_at',0)>now:
+            continue
+        target=min((m for m in room['mobs'] if _near(p,m,MELEE_RANGE) and
+                    sight(p['x'],p['y'],m['x'],m['y'],room['walls'])),
+                   key=lambda m: (m['x']-p['x'])**2+(m['y']-p['y'])**2, default=None)
+        if target is not None:
+            p['melee_at']=now+MELEE_INTERVAL
+            if len(room['fx'])<80:
+                room['fx'].append(dict(id=game.next_id(),spell='gear-strike',actorId=p['id'],gear=inv['equipped']['hand']['kind'],
+                    x=target['x'],y=target['y'],ox=p['x'],oy=p['y'],at=now-room['start']))
+            game.damage_mobs(p,room,[target],lambda _:1,0,now)
+

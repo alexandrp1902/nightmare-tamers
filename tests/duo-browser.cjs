@@ -151,6 +151,50 @@ async function uiAccount(t){
  assert.deepEqual(t.errors,[]);
  console.log('PASS register/link same roster, revoke session, login from fresh guest, preserve hero ID');
 }
+
+async function clickDom(t,expr){return t.ev(expr)}
+async function runGearUi(t){
+ await t.ev("$('homePlay').click();$('launchQuick').click();openInventory()");
+ await awaitFor(()=>t.ev("inventoryOpen && $('itemCells').children.length>=8"));
+ await tapReal(t,'#itemCells button:first-child');
+ await t.ev("[...$('itemDetails').querySelectorAll('button')].find(b=>b.textContent==='Надеть').click()");
+ assert.equal(await t.ev('currentGear().hand'),'twig-sword');
+ // Enable the next three clothing items for a legible before/after check.
+ await t.ev("for(const it of localGear.bag.slice())if(['star-hat','mist-cape','pillow-armor'].includes(it.kind))itemAction('equip',it.id);closeInventory()");
+ const plain=await t.cmd('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(os.tmpdir(),'nightmare-gear-city.png'),Buffer.from(plain.data,'base64'));
+ await awaitFor(()=>t.ev("!$('veil').hidden"));
+ await tapReal(t,'#veil');await awaitFor(()=>t.ev('!!twilight'));
+ const dream=await t.cmd('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(os.tmpdir(),'nightmare-gear-dream.png'),Buffer.from(dream.data,'base64'));
+ assert.equal(await t.ev("localGear.equipped.hand.kind==='twig-sword' && gearName(localGear.equipped.hand)==='Лунный меч'"),true);
+ await t.ev("begin(300);player.x=firstDream.x;player.y=firstDream.y;resetProgress('light');startNightmare();skillPoints=1;openTree()");
+ const a=await t.ev('t');
+ await delay(450);
+ assert.ok(await t.ev('t')>a+.2);
+ await t.ev("branch='light';treeDetail='shield';renderTree();$('talentDetails').querySelector('button').click()");
+ assert.equal(await t.ev("allocation('shield').power"),1);
+ await t.ev('closeTree()');assert.deepEqual(t.errors,[]);
+ await t.cmd('Page.reload');await awaitFor(()=>t.ev("document.readyState==='complete'&&!$('home').hidden"));
+ console.log('PASS mobile browser: equipment/city-to-dream display, skills panel clock continues, learn shield in combat');
+}
+async function runOnlineGear(t){
+ const hero=await enter(t,aLook);
+ await awaitFor(()=>t.ev("net?.gear?.bag.length"));
+ await tapReal(t,'#inventoryToggle');
+ await awaitFor(()=>t.ev('inventoryOpen'));
+ await tapReal(t,'#itemCells button:first-child');
+ await t.ev("[...$('itemDetails').querySelectorAll('button')].find(b=>b.textContent==='Надеть').click()");
+ await awaitFor(()=>t.ev("net?.gear?.equipped?.hand?.kind==='twig-sword'&&!net.gearPending"));
+ await t.ev("$('equipmentCells').children[0].click();[...$('itemDetails').querySelectorAll('button')].find(b=>b.textContent==='Положить на землю').click()");
+ await awaitFor(()=>t.ev("!net.gearPending&&!net.gear.equipped.hand&&net.groundGear.length>0"));
+ await t.ev('closeInventory()');
+ await awaitFor(()=>t.ev("!$('nearItem').hidden&&!!nearestGroundItem()"));
+ await tapReal(t,'#nearItem');
+ await awaitFor(()=>t.ev("!net.gearPending&&net.gear.bag.some(i=>i.kind==='twig-sword')"));
+ await t.ev("openInventory();const it=net.gear.bag.find(i=>i.kind==='twig-sword');itemAction('stash',it.id)");
+ await awaitFor(()=>t.ev("!net.gearPending&&net.gear.stash.some(i=>i.kind==='twig-sword')"));
+ assert.ok(hero);assert.deepEqual(t.errors,[]);
+ console.log('PASS online browser: equip, drop, pick up, put in chest (all server snapshots acknowledged)');
+}
 const aLook={face:1,skin:4,hair:2,dye:1,hat:2,top:7,fit:0,pants:3,lower:1};
 const bLook={face:5,skin:1,hair:3,dye:4,hat:3,top:2,fit:2,pants:6,lower:2};
 async function createThroughUI(t,look,name,school='light'){
@@ -197,6 +241,9 @@ function assertMotion(data,sign){
  const debug='http://127.0.0.1:'+port;
  if(process.env.NIGHTMARE_TEST_ACCOUNT==='1'){
   const work=await tab(debug,url,20);await uiAccount(work);return;
+ }
+ if(process.env.NIGHTMARE_TEST_GEAR==='1'){
+  const work=await tab(debug,url,20);await runGearUi(work);await runOnlineGear(work);return;
  }
  if(process.env.NIGHTMARE_TEST_WORKSHOP==='1'){
   const work=await tab(debug,url,20);await uiWorkshop(work);await enter(work,aLook);await uiOnlineSlots(work);return;

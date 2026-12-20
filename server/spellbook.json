@@ -402,11 +402,13 @@
     "width": 0,
     "slow": 0,
     "duration": 0,
-    "heal": 17,
+    "heal": 0,
     "requires": [
       "veil"
     ],
-    "note": "Бьёт по цели и возвращает здоровье магу."
+    "note": "Возвращает 55% фактически снятого ХП. Без попадания не лечит.",
+    "lifesteal": 0.55,
+    "lifestealCap": 10
   },
   "eclipse": {
     "icon": "◉",
@@ -425,5 +427,43 @@
       "dusk"
     ],
     "note": "Тёмная область притормаживает и задевает всех врагов внутри."
+  },
+  "darkMercy": {
+    "icon": "◈",
+    "label": "Тихое лечение",
+    "school": "dark",
+    "mode": "healTarget",
+    "cd": 8.5,
+    "damage": 0,
+    "range": 140,
+    "radius": 0,
+    "width": 0,
+    "slow": 0,
+    "duration": 0,
+    "heal": 12,
+    "requires": [
+      "veil"
+    ],
+    "note": "Слабое лечение союзника или себя."
+  },
+  "bloodRing": {
+    "icon": "◎",
+    "label": "Кольцо теней",
+    "school": "dark",
+    "mode": "selfArea",
+    "cd": 9,
+    "damage": 2.2,
+    "range": 0,
+    "radius": 70,
+    "width": 0,
+    "slow": 0,
+    "duration": 0,
+    "heal": 0,
+    "lifesteal": 0.33,
+    "lifestealCap": 13,
+    "requires": [
+      "siphon"
+    ],
+    "note": "Поражает врагов вокруг и возвращает 33% снятого у них ХП, до 13 ХП."
   }
 }
