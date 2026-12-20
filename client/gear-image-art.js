@@ -429,6 +429,12 @@ function fittedFrontPiece(g,[style,hi,lo,trim,detail]){
 }
 
 function placeHat(g,p,d,opts){
+ // Enlarge relative to the head; anchoring open hats at the brim keeps both eyes clear.
+ const goggles=opts.city&&opts.id==='t7-hat', rigid=d.closed||(opts.city&&opts.id==='t6-hat');
+ const hood=d.open&&!d.closed, crown=!opts.city&&!!crownKind[opts.id];
+ const sx=goggles?1:rigid?1.12:hood?1.035:crown?1.065:1.085;
+ const sy=goggles||crown||hood?1:rigid?1.065:1.06, pivotY=rigid?87:69;
+ g.translate(120,pivotY);g.scale(sx,sy);g.translate(-120,-pivotY);
  const frontPiece=frontPieces[opts.city?"city":"dream"][opts.id];
  if(frontPiece){fittedFrontPiece(g,frontPiece);return;}
  if(!opts.city&&fittedMageHats.has(opts.id)){fittedMageHat(g,opts.id);return;}
