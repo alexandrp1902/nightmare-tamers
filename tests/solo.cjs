@@ -239,7 +239,7 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
  const item=localGear.bag[0];assert.equal(item.kind,'twig-sword');
  assert.equal(itemAction('stash',item.id),true);assert.equal(localGear.stash[0].id,item.id);
  assert.equal(itemAction('unstash',item.id),true);assert.equal(itemAction('equip',item.id),true);
- assert.equal(currentGear().hand,'twig-sword');assert.equal(gearName(item,false),'Ветка');assert.equal(gearName(item,true),'Лунный меч');
+ assert.equal(currentGear().hand,'twig-sword');assert.equal(gearName(item,false),'Лунный меч');assert.equal(gearName({kind:'t1-hand'},false),'Ивовый меч');assert.equal(gearName(item,true),'Лунный меч');
  twilight=1;t=13;localSwingAt=0;mobs=[{x:202,y:245,hp:3,theme:'spider'}];
  localAutoAttack();assert.equal(mobs[0].hp,2);localAutoAttack();assert.equal(mobs[0].hp,2);
  assert.equal(itemAction('unequip',item.id),true);assert.equal(itemAction('drop',item.id),true);

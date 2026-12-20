@@ -267,6 +267,23 @@ async function uiElements(t){
  assert.deepEqual(t.errors,[]);
  console.log('PASS mobile browser: one tap enables lightning and orbit, elemental weapon and independent gear damage, catalog shows weapon element');
 }
+async function uiEmber(t){
+ await tapReal(t,'#homePlay');
+ await t.ev("document.getElementById('launchBossPreview').scrollIntoView({block:'center',behavior:'instant'});true");
+ await tapReal(t,'#launchBossPreview');
+ await awaitFor(()=>t.ev('!!boss&&mode==="play"'));
+ await t.ev("boss=null;bossWarnings=[];bossImpacts=[];t=8;clock=36;spawnAt=Infinity;slots=['ember','ray','ice','shield'];bindSlots();delete cd.ember;true");
+ await tapReal(t,'.spell[data-spell=ember]');
+ assert.equal(await t.ev('cast'),'ember');
+ const view=await t.ev("fire(cast,{x:player.x+65,y:player.y-12});const e=orbs.at(-1);t=e.born+.16;mode='paused';draw();[e.ox,e.oy,...emberPoint(e,.5),e.x,e.y,fx.some(z=>z.kind==='ember-impact')]");
+ assert.ok(view[2]>view[0]&&view[2]<view[4]&&view[3]<view[5]&&!view[6], 'projectile must be visible between hand and target before impact');
+ const shot=await t.cmd('Page.captureScreenshot',{format:'png'});
+ fs.writeFileSync(path.join(os.tmpdir(),'nightmare-ember-flight.png'),Buffer.from(shot.data,'base64'));
+ assert.equal(await t.ev("t=orbs[0].end+.005;stepEmbers();draw();!orbs.length&&fx.some(z=>z.kind==='ember-impact')"),true);
+ assert.deepEqual(t.errors,[]);
+ console.log('PASS mobile touch: fireball button, visible hand-to-target flight, distinct impact, no browser exceptions');
+}
+
 async function uiSharedPause(a,b){
  const [idA,idB]=await Promise.all([a,b].map(async t=>{
   await t.ev("$('homePlay').click();onlineJoin();");
@@ -296,6 +313,7 @@ async function uiSharedPause(a,b){
  await awaitFor(()=>b.ev('clock<'+String(frozen[1][1]-.2)));
  await tapReal(b,'#pause');
  await Promise.all([a,b].map(t=>awaitFor(()=>t.ev("roomPaused()&&!$('sharedPause').hidden"))));
+ assert.equal(await b.ev("$('leavePausedDream').textContent.trim()"),'Выйти');
  await tapReal(b,'#leavePausedDream');
  await awaitFor(()=>b.ev("net?.s?.room===null&&$('sharedPause').hidden"));
  assert.equal(await a.ev('roomPaused()&&net.s.room.id==='+room),true);
@@ -344,6 +362,7 @@ async function uiBossArt(debug,url) {
 async function uiCharacterParts(debug,url){
  const t=await tab(debug,url,24);
  const types=['spider','bat','hand','vampire','snake','bone','zombie','mirror','alien'];
+ assert.deepEqual(await t.ev("['twig-sword','t1-hand'].map(kind=>[gearName({kind},false),gearName({kind},true)])"),[['Лунный меч','Лунный меч'],['Ивовый меч','Ивовый меч']]);
  const sample=await awaitFor(()=>t.ev(`(()=>{
   if(!window.NightmareEnemyRig||!window.NightmareTownRig)return null;
   const c=document.createElement('canvas');c.width=c.height=128;
@@ -398,6 +417,7 @@ function assertMotion(data,sign){
  const url=process.argv[2]||await localPage();
  const port=await awaitFor(()=>{try{return fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
  const debug='http://127.0.0.1:'+port;
+ if(process.env.NIGHTMARE_TEST_EMBER==='1'){const page=await tab(debug,url,25);await uiEmber(page);return;}
  if(process.env.NIGHTMARE_TEST_CHARACTER_PARTS==='1'){await uiCharacterParts(debug,url);return;}
  if(process.env.NIGHTMARE_TEST_BOSSES==='1'){await uiBossArt(debug,url);return;}
  if(process.env.NIGHTMARE_TEST_ACCOUNT==='1'){

@@ -42,6 +42,22 @@ for(const k of ['spider','bat','hand','vampire','snake','bone','zombie','mirror'
  if(!['spider','snake','hand','bat'].includes(k))assert.notDeepEqual(images(down),images(right));
  assert.ok(images(right).length!==new Set(images(right)).size||new Set(images(right)).size>=4);
 }
+// A vertical spider is a real face/rear rig, not a rotated side sprite.
+const frontSpider=render('spider','down',1,0,false),backSpider=render('spider','up',1,0,false);
+const sideSpider=render('spider','right',1,0,false);
+for(const pose of [frontSpider,backSpider]){
+ assert.ok(!pose.some(([op,angle])=>op==='rotate'&&Math.abs(angle)>=Math.PI/2-1e-6));
+ const offsets=pose.filter(([op])=>op==='translate').slice(1);
+ assert.equal(offsets.filter(([,x])=>x<0).length,8);
+ assert.equal(offsets.filter(([,x])=>x>0).length,8);
+ assert.equal(offsets.filter(([,x])=>x===0).length,2);
+ for(let i=0;i<8;i++){
+  assert.ok(Math.abs(offsets[i][1]+offsets[i+8][1])<1e-8);
+  assert.ok(Math.abs(offsets[i][2]-offsets[i+8][2])<1e-8);
+ }
+ assert.notDeepEqual(images(pose).slice(-2),images(sideSpider).slice(-2));
+}
+assert.notDeepEqual(images(frontSpider).slice(-2),images(backSpider).slice(-2));
 render('skeleton',-1);
 assert.equal(made,initial,'all poses reuse cached raster pieces');
 assert.equal(rig.draw(null,{kind:'spider'}),false);

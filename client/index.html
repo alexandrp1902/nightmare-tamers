@@ -311,12 +311,12 @@ main.focus-game #inventoryToggle{top:126px}
  <div class="kicker">ОБЩИЙ КОШМАР</div><h2 id="sharedPauseTitle">Кошмар на паузе</h2>
  <p>Время остановлено только для вашей команды. Продолжить может любой участник.</p>
  <button type="button" id="resumeDream" class="action">Продолжить бой</button>
- <button type="button" id="leavePausedDream" class="action secondary">Выйти только мне</button>
+ <button type="button" id="leavePausedDream" class="action secondary">Выйти</button>
 </div></section>
 <section id="screenHelp" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden><div class="card"><button id="closeHelp" aria-label="Закрыть подсказку">×</button><h2 id="helpTitle">Как убрать панели браузера</h2><p>Этот браузер не позволяет скрыть свои панели кнопкой игры.</p><p><strong>На iPhone:</strong> открой игру в Safari → «Поделиться» → «На экран „Домой“». Оставь включённым «Открыть как веб-приложение», если этот переключатель есть. После этого запускай игру с иконки.</p><button class="action" id="continueScreen">Продолжить здесь</button></div></section>
 </main>
 <script src="./boss-art.js?v=2" defer></script>
-<script src="./enemy-rig.js" defer></script>
+<script src="./enemy-rig.js?v=2" defer></script>
 <script src="./town-rig.js" defer></script>
 <script>
 'use strict';
@@ -439,6 +439,39 @@ function selectCreatorView(name){const spells=name==='spells';$('looksPane').hid
 $('looksTab').onclick=()=>selectCreatorView('looks');$('magicTab').onclick=()=>selectCreatorView('spells');
 for(const k of Object.keys(presets)) $('preset-'+k).onclick=()=>preset(k);
 let orbs=[];
+function launchEmber(x,y,fromX,fromY,online=false,at=t,caster=null){
+ if(![x,y,fromX,fromY,at].every(Number.isFinite))return false;
+ const face=Math.abs(x-fromX)>2?Math.sign(x-fromX):online?0:player.face;
+ const born=online?Math.max(at,t-.12):t, duration=online?.44:.33;
+ const p={x,y,ox:fromX+face*11,oy:fromY-12,fromX,fromY,face,born,end:born+duration,online,caster};
+ orbs.push(p);
+ if(born<=t&&t-born<.15)sparkBurst(p.ox,p.oy,'#ffbc68',6,12);
+ return true
+}
+function emberGesture(x,y,id=null){
+ let picked=null,best=27;
+ for(const p of orbs){
+  if(t<p.born||t>p.born+.26||p.caster!=null&&p.caster!==id)continue;
+  const d=dist(x,y,p.fromX,p.fromY);
+  if(d<best){best=d;picked=p}
+ }
+ if(!picked)return null;
+ const u=clamp((t-picked.born)/.26,0,1);
+ return {face:picked.face,amount:Math.cos(u*Math.PI*.5)**2}
+}
+function emberPoint(p,u){
+ return [p.ox+(p.x-p.ox)*u,p.oy+(p.y-p.oy)*u-Math.sin(u*Math.PI)*18];
+}
+function stepEmbers(){
+ orbs=orbs.filter(p=>{
+  if(p.end>t)return true;
+  if(p.online){
+   fx.push({kind:'ember-impact',x:p.x,y:p.y,r:55,start:t,end:t+.48,frozen:false});
+   sparkBurst(p.x,p.y,'#ffb56d',18,42);
+  }else epicenter(p);
+  return false
+ });
+}
 function sparkBurst(x,y,col,n=14,r=36,style='spark'){
  fx.push({kind:'burst',x,y,end:t+.64,start:t,style,col,dots:Array.from({length:n},()=>[rand(Math.PI*2),r*(.45+rand(.65)),1+rand(2.4)])});
 }
@@ -452,6 +485,7 @@ function epicenter(p){
  const frozen=marks.some(z=>!z.earth&&dist(p.x,p.y,z.x,z.y)<z.r);
  const col=frozen?'#e7fff8':'#ffb070',r=frozen?78:55;
  if(frozen)hint('Комбо: пар!',1.4);
+ fx.push({kind:'ember-impact',x:p.x,y:p.y,r,start:t,end:t+.48,frozen});
  aura(p.x,p.y,col,r,frozen?'steam':'fire');sparkBurst(p.x,p.y,col,25,r,frozen?'steam':'spark');
  for(const m of mobs)if(dist(p.x,p.y,m.x,m.y)<r)hit(m,(frozen?4:2)+bonus('ember'));
  mobs=mobs.filter(m=>!m.gone);
@@ -459,7 +493,7 @@ function epicenter(p){
 function advancedCast(k,q){
  if(k==='ember'){
   if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return false}
-  orbs.push({x:q.x,y:q.y,ox:player.x,oy:player.y-8,born:t,end:t+.33});sparkBurst(player.x,player.y-8,'#ffb378',8,20);return true;
+  return launchEmber(q.x,q.y,player.x,player.y);
  }
  if(k==='chain'){
   let m=closestTarget();
@@ -985,7 +1019,14 @@ function paintEnemyRig(m,kind){
  if(!renderer?.draw)return false;
  const pose=m.art||(m.art={x:m.x,y:m.y,dir:'down',until:t});
  const dx=m.x-pose.x,dy=m.y-pose.y,delta=dx*dx+dy*dy;
- if(delta>.028&&delta<2500){pose.dir=directionArt(dx,dy);pose.until=t+.11;}
+ if(delta>.028&&delta<2500){
+  const candidate=directionArt(dx,dy),horizontal=pose.dir==='left'||pose.dir==='right';
+  // Keep the chosen axis across near-diagonal steering jitter. Sign changes
+  // on the same axis still turn immediately, as do clear 90-degree turns.
+  const decisive=kind!=='spider'||(horizontal?Math.abs(dy)>Math.abs(dx)*1.20:Math.abs(dx)>Math.abs(dy)*1.20);
+  if(decisive||horizontal===(candidate==='left'||candidate==='right'))pose.dir=candidate;
+  pose.until=t+.11;
+ }
  pose.x=m.x;pose.y=m.y;
  const swing=m.artHit, progress=swing&&swing.end>t?clamp(1-(swing.end-t)/ART_ATTACK,0,1):null;
  const rising=Number.isFinite(m.artRise)&&m.artRise<1;
@@ -1269,7 +1310,7 @@ if(!boss&&pending&&t>=spawnAt){
  pending=null;spawnAt=t+Math.max(1.9,5.5-wave*.67)*(total===45?.63:1)
 }
 if(t>nearMed){for(let i=0;i<20;i++){const x=player.x+rand(230)-115,y=player.y+rand(230)-115;if(!blocked(x,y,10)&&dist(x,y,player.x,player.y)>35){drops.push({x,y,end:t+15});break}}nearMed=t+(total===45?12:19)}
-marks=marks.filter(m=>m.end>t);orbs=orbs.filter(p=>{if(p.end>t)return true;epicenter(p);return false});fx=fx.filter(m=>m.end>t);drops=drops.filter(m=>{if(m.end<t)return false;if(player.hp<100&&dist(m.x,m.y,player.x,player.y)<23){player.hp=Math.min(100,player.hp+22);hint('+22 здоровья');return false}return true});
+marks=marks.filter(m=>m.end>t);stepEmbers();fx=fx.filter(m=>m.end>t);drops=drops.filter(m=>{if(m.end<t)return false;if(player.hp<100&&dist(m.x,m.y,player.x,player.y)<23){player.hp=Math.min(100,player.hp+22);hint('+22 здоровья');return false}return true});
 if(!soloHazards())return;
 localAutoAttack();tickSustained();
 if(boss){tickBoss(dt);return}
@@ -1665,7 +1706,7 @@ function roomArt(){
 function oval(x,y,a,b,col){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()}
 function line(x,y,a,b,col,w=3){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.stroke()}
 function ring(x,y,r,col,w=2){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke()}
-function hero(){const {x,y,face}=player,parts=net?.avatar.parts??liveSprites;if(parts.length===6){drawHeroRig(x,y,selfGearSwing()>0?(net?net.gearFace:localSwingFace)||face:face,parts,stepPhase,moved?1:0,currentGear(),selfGearSwing());if(shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}return}ctx.save();ctx.translate(x,y);if(inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.53;oval(0,9,16,7,'#242d4b99');oval(-5,8,4,6,'#edbf6a');oval(5,8,4,6,'#edbf6a');oval(0,2,10,11,mage==='dark'?'#986ada':'#fb955a');oval(-9,3,4,6,'#dc714f');oval(9,3,4,6,'#dc714f');oval(0,-9,12,13,'#ffc69b');oval(-4+face,-8,1.4,2,'#2a304a');oval(4+face,-8,1.4,2,'#2a304a');line(-1+face,-3,2+face,-3,'#b96868',1.5);oval(-1,-16,13,8,'#51a7a7');oval(-4,-23,5,5,'#88d6c8');line(-11,-12,10,-13,'#337d86',3);ctx.restore();if(shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}}
+function hero(){const {x,y,face}=player,parts=net?.avatar.parts??liveSprites;if(parts.length===6){const throwPose=emberGesture(x,y,net?.s?.me?.id);drawHeroRig(x,y,throwPose?.face||(selfGearSwing()>0?(net?net.gearFace:localSwingFace)||face:face),parts,stepPhase,moved?1:0,currentGear(),selfGearSwing(),throwPose?.amount||0);if(shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}return}ctx.save();ctx.translate(x,y);if(inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.53;oval(0,9,16,7,'#242d4b99');oval(-5,8,4,6,'#edbf6a');oval(5,8,4,6,'#edbf6a');oval(0,2,10,11,mage==='dark'?'#986ada':'#fb955a');oval(-9,3,4,6,'#dc714f');oval(9,3,4,6,'#dc714f');oval(0,-9,12,13,'#ffc69b');oval(-4+face,-8,1.4,2,'#2a304a');oval(4+face,-8,1.4,2,'#2a304a');line(-1+face,-3,2+face,-3,'#b96868',1.5);oval(-1,-16,13,8,'#51a7a7');oval(-4,-23,5,5,'#88d6c8');line(-11,-12,10,-13,'#337d86',3);ctx.restore();if(shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}}
 function spider(m){const {x,y}=m,step=Math.sin(t*19+m.phase)*2;oval(x,y+5,12,6,'#30315188');for(const side of [-1,1])for(let i=0;i<4;i++){line(x+side*5,y-5+i*3,x+side*11,y-8+i*5+(i%2?step:-step),'#3a2e57',2.5);line(x+side*11,y-8+i*5+(i%2?step:-step),x+side*14,y-6+i*5,'#583f71',2.3)}oval(x,y-3,9,9,m.flash>t?'#ffdfaa':'#8166a4');oval(x,y+1,8,6,'#b28cd1');oval(x-3,y+1,2.3,2.5,'#fff1db');oval(x+3,y+1,2.3,2.5,'#fff1db');oval(x-3,y+1,.9,1.1,'#362448');oval(x+3,y+1,.9,1.1,'#362448');if(m.id===target){ring(x,y+1,17,'#ffe08a',2.5);line(x-10,y-16,x-10+20*m.hp/m.max,y-16,'#ffd48b',2.5)}}
 function glow(x,y,r,col,a){
  const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'#00000000');
@@ -1697,9 +1738,54 @@ function paintElement(f){
 }
 function pathFlame(x,y,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x+r*1.8,y);ctx.quadraticCurveTo(x-r*.8,y-r*1.5,x-r,y-r*.05);ctx.quadraticCurveTo(x-r*.4,y+r,x+r*1.8,y);ctx.fill()}
 
+function paintEmberFlight(p){
+ const u=clamp((t-p.born)/(p.end-p.born),0,1),[x,y]=emberPoint(p,u),flicker=.6*Math.sin(t*73+p.x);
+ const [tailX,tailY]=emberPoint(p,Math.max(0,u-.28));
+ const [prevX,prevY]=emberPoint(p,Math.max(0,u-.06));
+ const angle=Math.atan2(y-prevY||p.y-p.oy,x-prevX||p.x-p.ox);
+ glow(x,y,28,'#ff7031',.83);
+ ctx.save();ctx.lineCap='round';
+ for(let i=8;i>=1;i--){
+  const f=i/8,h=Math.max(0,u-f*.29),[tx,ty]=emberPoint(p,h);
+  if(h===0&&u<f*.29)continue;
+  const wobble=Math.sin(i*2.39+t*46)*(3.4*f+1),sx=-Math.sin(angle)*wobble,sy=Math.cos(angle)*wobble;
+  ctx.globalAlpha=.72*(1-f*.84);
+  oval(tx+sx,ty+sy,8.5-f*6.2,6.4-f*4.4,i%2?'#ff9436':'#ff5f38');
+  if(i%2===0)oval(tx-sx*1.8,ty-sy*1.8,2,1.7,'#ffdb73');
+ }
+ ctx.globalAlpha=.39;
+ if(Math.hypot(tailX-x,tailY-y)>3)line(tailX,tailY,x,y,'#ff7932',4.6);
+ ctx.globalAlpha=1;ctx.translate(x,y);ctx.rotate(angle);
+ ctx.beginPath();
+ ctx.moveTo(-14-flicker,0);ctx.quadraticCurveTo(-7,-4,-4,-8);
+ ctx.bezierCurveTo(2,-12,11,-5,11.3,0);
+ ctx.bezierCurveTo(11,6,4,10,-3,7);
+ ctx.quadraticCurveTo(-6,4,-14-flicker,0);ctx.closePath();
+ ctx.fillStyle='#f85b29';ctx.fill();
+ oval(.6,-.5,8.1+flicker*.65,6.85,'#ff9c2f');
+ oval(2,-1.2,5.35+flicker*.4,4.85,'#ffe18b');
+ oval(3.1,-2.2,2.9,2.6,'#fff9d4');
+ ctx.restore()
+}
+function paintEmberImpact(f){
+ const u=clamp((t-f.start)/(f.end-f.start),0,1),fade=1-u;
+ const r=(.18+.82*(1-(1-u)**2.5))*f.r;
+ const pale=f.frozen?'#e5fff5':'#fff5b6',body=f.frozen?'#9df1ee':'#ff9e43';
+ glow(f.x,f.y,r*.96+7,body,fade*.78);
+ ctx.save();ctx.globalAlpha=fade*.92;
+ ring(f.x,f.y,r,body,2+fade*4);
+ if(u<.42)oval(f.x,f.y,r*(.32+.16*fade),r*(.26+.08*fade),pale);
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI*.25+Math.sin(i*11)*.23;
+  line(f.x+Math.cos(a)*r*.58,f.y+Math.sin(a)*r*.58,
+       f.x+Math.cos(a)*r*(.91+i%2*.14),f.y+Math.sin(a)*r*(.91+i%2*.14),i%3?pale:body,fade*2.5+.8);
+ }
+ ctx.restore()
+}
 function drawMagic(){
- for(const p of orbs){const u=clamp((t-p.born)/(p.end-p.born),0,1);const x=p.ox+(p.x-p.ox)*u,y=p.oy+(p.y-p.oy)*u-Math.sin(u*Math.PI)*18;for(let i=4;i>=0;i--){const a=Math.max(0,u-i*.043),tx=p.ox+(p.x-p.ox)*a,ty=p.oy+(p.y-p.oy)*a-Math.sin(a*Math.PI)*18;glow(tx,ty,24-i*2,'#ff934fbc',.81-i*.11)}oval(x,y,5,5,'#fff0aa')}
+ for(const p of orbs)if(t>=p.born&&t<p.end)paintEmberFlight(p);
  for(const f of fx){
+  if(f.kind==='ember-impact'){paintEmberImpact(f);continue}
   if(f.kind==='gear-strike'){paintGearStrike(f);continue}
   if(f.kind==='element-pulse'){paintElementPulse(f);continue}
   if(f.kind==='element'){paintElement(f);continue}if(f.kind==='dart'){const u=clamp((t-f.start)/(f.end-f.start),0,1),x=f.x+(f.ex-f.x)*u,y=f.y+(f.ey-f.y)*u;glow(x,y,18,f.color,.85);oval(x,y,4.5,4.5,f.color);oval(x,y,2,2,'#fff4b8');continue}if(!['burst','aura','arc','shard'].includes(f.kind))continue;
@@ -1850,14 +1936,14 @@ function launchPractice(preview=false){
 $('launchQuick').onclick=()=>launchPractice(false);$('launchBossPreview').onclick=()=>launchPractice(true);
 
 
-function drawHeroRig(x,y,face,parts=liveSprites,phase=stepPhase,pace=moved?1:0,equip=null,swing=0){
+function drawHeroRig(x,y,face,parts=liveSprites,phase=stepPhase,pace=moved?1:0,equip=null,swing=0,throwing=0){
  oval(x,y+5,16,5,'#20294077');ctx.save();
  ctx.translate(x,y-Math.abs(Math.sin(phase))*2*pace);ctx.scale(face*.235,.235);
  ctx.translate(-120,-235);
  if(parts===(net?.avatar.parts??liveSprites)&&inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.55;
  const a=Math.sin(phase)*.29*pace;
  if(equip)paintGearParts(equip,'back',a,swing);
- parts.forEach((part,i)=>{ctx.save();ctx.translate(part.x,part.y);ctx.rotate(a*part.osc+(i===3&&swing?Math.sin(swing*Math.PI)*(.45-1.1*swing):0));ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();if(equip&&i===1)paintGearParts(equip,'legs',a,swing)});
+ parts.forEach((part,i)=>{ctx.save();ctx.translate(part.x,part.y);ctx.rotate(a*part.osc+(i===3&&swing?Math.sin(swing*Math.PI)*(.45-1.1*swing):0)-(i===3?throwing*1.06:0));ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();if(equip&&i===1)paintGearParts(equip,'legs',a,swing)});
  if(equip)paintGearParts(equip,'front',a,swing);
  ctx.restore()
 }
@@ -2414,6 +2500,20 @@ function showOnlineSpell(f){
   return
  }
  const k=f.spell, v=sp[k];if(!v)return;
+ if(k==='ember'){
+  const at=Number.isFinite(f.at)?f.at:t;
+  let caster=f.caster??null;
+  if(caster==null&&net?.s){
+   let best=27;
+   for(const q of [net.s.me,...(net.s.players||[])]){
+    if(!q)continue;
+    const d=dist(f.ox,f.oy,q.x,q.y);
+    if(d<best){best=d;caster=q.id}
+   }
+  }
+  if(t-at<.66)launchEmber(f.x,f.y,f.ox,f.oy,true,at,caster);
+  return
+ }
  const col=spellText[k][2], origin={x:f.ox,y:f.oy};
  if(catalog[k]?.mode){const entry=catalog[k],r=f.radius||entry.radius||32;
    if(entry.mode==='line'){const a=Math.atan2(f.y-f.oy,f.x-f.ox),d=f.range||entry.range;return elementalBeam(({inferno:'fire',glacier:'frostline',thunder:'voltline',sunbeam:'ray',dusk:'shadow'})[k]||'ray',f.ox,f.oy,f.ox+Math.cos(a)*d,f.oy+Math.sin(a)*d)}
@@ -2432,7 +2532,7 @@ function showOnlineSpell(f){
   if(['ray','shadow','fire','frostline','voltline'].includes(k))elementalBeam(k,f.ox,f.oy,ex,ey);
   else arcTrail(f.ox,f.oy,ex,ey,col);
  }else if(v[3]==='target')arcTrail(f.ox,f.oy,f.x,f.y,col);
- else if(v[3]==='ground')aura(f.x,f.y,col,55,k==='ember'?'fire':'aura');
+ else if(v[3]==='ground')aura(f.x,f.y,col,55);
  else aura(origin.x,origin.y,col,k==='wave'||k==='mist'?95:34,k==='heal'?'heal':'aura');
 }
 
@@ -2570,12 +2670,12 @@ function networkTick(dt,now=performance.now()/1000){
   const p=remoteAt(q.samples,at),d=dist(q.sx,q.sy,p.x,p.y),f=Math.min(1,162*Math.min(dt,.04)/Math.max(.001,d));
   q.sx+=(p.x-q.sx)*f;q.sy+=(p.y-q.sy)*f;
  }
- fx=fx.filter(f=>f.end>t);bossImpacts=bossImpacts.filter(z=>z.end>t);
+ stepEmbers();fx=fx.filter(f=>f.end>t);bossImpacts=bossImpacts.filter(z=>z.end>t);
 }
 function paintPeer(p){
  const x=p.sx,y=p.sy,parts=p.rig.parts;
  ctx.save();ctx.globalAlpha=p.hp>0?1:.36;
- if(parts.length===6)drawHeroRig(x,y,p.swingUntil>performance.now()?p.swingFace||p.face:p.face,parts,p.phase,p.pace,p.equipment,p.swingUntil?clamp((p.swingUntil-performance.now())/270,0,1):0);
+ if(parts.length===6){const throwPose=emberGesture(x,y,p.id);drawHeroRig(x,y,throwPose?.face||(p.swingUntil>performance.now()?p.swingFace||p.face:p.face),parts,p.phase,p.pace,p.equipment,p.swingUntil?clamp((p.swingUntil-performance.now())/270,0,1):0,throwPose?.amount||0);}
  else{oval(x,y+5,16,5,'#20294077');oval(x,y-23,16,23,'#8c87a155');}
  if(p.id===allyTarget)ring(x,y-20,20,'#bfeeb5',2);
  ctx.fillStyle='#faf0d7';ctx.textAlign='center';ctx.font='bold 10px system-ui';
@@ -2590,7 +2690,7 @@ addEventListener('pagehide',()=>{
 addEventListener('pageshow',e=>{if(e.persisted&&!net&&mode==='play'&&$('onlineTag').hidden===false)stopOnline(false,'Подключись заново.');});
 
 const GEAR_META={
- 'twig-sword':['hand','Ветка','Лунный меч','⚔','#8ebcff'],
+ 'twig-sword':['hand','Лунный меч','Лунный меч','⚔','#8ebcff'],
  'garden-axe':['hand','Лопатка','Топор созвездий','◆','#fabb77'],
  'moon-wand':['hand','Карандаш','Лунный жезл','✦','#e8b9ff'],
  'mist-cape':['cloak','Плед','Плащ тумана','◒','#a490f8'],
@@ -2603,7 +2703,7 @@ const BASE_GEAR_IDS=Object.keys(GEAR_META);
 const LOOT_WEIGHTS={hand:30,body:22,cloak:18,hat:16,legs:14};
 const LOOT_COLORS=['#c6b3ef','#a8ceff','#8bdeab','#ffc490','#e6aeff','#baff84'];
 const LOOT_NAMES=[
- [['Ивовый прутик','Ивовый меч'],['Школьный жилет','Жилет паутинки'],['Лёгкий плед','Плащ тихих нитей'],['Шапка с помпоном','Шапка паутинщика'],['Клетчатые штаны','Брюки тихого шага']],
+ [['Ивовый меч','Ивовый меч'],['Школьный жилет','Жилет паутинки'],['Лёгкий плед','Плащ тихих нитей'],['Шапка с помпоном','Шапка паутинщика'],['Клетчатые штаны','Брюки тихого шага']],
  [['Большой карандаш','Копьё Лунных крыш'],['Подушка в полоску','Доспех лунного стража'],['Звёздное одеяло','Плащ ночного дозора'],['Синий дуршлаг','Лунный колпак'],['Тёмные джинсы','Брюки лунной тени']],
  [['Садовая лопатка','Топор Змеиного сада'],['Садовый фартук','Панцирь изумрудной чешуи'],['Зелёное полотенце','Мантия садовых троп'],['Панама с листиком','Корона из лиан'],['Зелёная пижама','Поножи изумрудной тропы']],
  [['Длинная линейка','Грозовое копьё фонарщика'],['Большая подушка','Доспех Костяного короля'],['Тёплая накидка','Плащ фонарщика'],['Кастрюлька','Шлем янтарного дозора'],['Полосатая пижама','Поножи янтарных улиц']],

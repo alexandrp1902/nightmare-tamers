@@ -196,6 +196,38 @@
     e(c,1.25,.9,.98,1.02,'#ffc99f',null);e(c,-2.8,.62,.83,.89,'#ffc99f',null);
     e(c,3.21,-1.7,.67,.87,'#52394f',null);e(c,-1.3,-1.77,.61,.82,'#52394f',null);
     p(c,[-2.5,2.7,-.8,3.95,-1.55,5],'#fff0c7',INK,.6);p(c,[1.8,3,3.1,3.15,2.4,5.15],'#fff0c7',INK,.6);
+   }),
+   faceBody:sprite(27,27,13,13,c=>{
+    e(c,0,0,8.35,9,gradient(c,-3,-6,4,7,'#c694c3','#654d87'));
+    e(c,0,-2.9,5.75,4.4,'#d3abce80',null);
+    p(c,[0,-6.45,4.1,-3.25,3.5,1.5,0,4.2,-3.5,1.5,-4.1,-3.25],
+      gradient(c,-1,-6,1,3,'#ffd6a6','#b57fa8'),'#785982',.78);
+    e(c,0,-4.35,1.95,.79,'#fff1c0',null);l(c,-2.95,-2.1,0,0,'#f1b5ab',.57);l(c,0,0,2.95,-2.1,'#f1b5ab',.57);
+    dots(c,-5.7,1.35,11.4,3.8,22,'#e2b9d48b','#563b8181',73);
+   }),
+   faceHead:sprite(24,20,12,9,c=>{
+    e(c,-6.15,.3,1.77,2.78,'#9174a6','#553c72',.76);e(c,6.15,.3,1.77,2.78,'#9174a6','#553c72',.76);
+    e(c,0,-.55,7.05,5.6,gradient(c,0,-5,0,5,'#b997c5','#5d467e'));
+    eyes(c,0,-1.75,6.9,'#ffe7ab','#553d54',1.81);
+    e(c,-1.44,1.02,.84,.81,'#ffc99f',null);e(c,1.44,1.02,.84,.81,'#ffc99f',null);
+    p(c,[-3.75,2.55,-1.6,3.55,-2.6,5.6],'#fff0ce','#745779',.58);
+    p(c,[3.75,2.55,1.6,3.55,2.6,5.6],'#fff0ce','#745779',.58);
+   }),
+   rearBody:sprite(27,29,13,13,c=>{
+    e(c,0,.3,8.95,9.65,gradient(c,-4,-6,5,8,'#a67db8','#573f77'));
+    e(c,0,-2.55,7.05,6.45,'#b58cc574',null);
+    p(c,[0,-6.15,4.8,-.6,4.15,3.8,0,7,-4.15,3.8,-4.8,-.6],
+      gradient(c,-1,-5,1,7,'#f1a78d','#af73a8'),'#785687',.86);
+    e(c,0,-.55,1.4,2.55,'#ffe1a4',null);
+    l(c,-3.1,3.2,0,5.65,'#d792b0',.68);l(c,0,5.65,3.1,3.2,'#d792b0',.68);
+    l(c,-7.05,-.25,-5.2,3.4,'#c493c2',.68);l(c,7.05,-.25,5.2,3.4,'#c493c2',.68);
+    dots(c,-6.0,-3.2,12.05,5.6,29,'#e6b9d260','#3e315775',24);
+   }),
+   rearHead:sprite(23,18,11,9,c=>{
+    e(c,0,-.55,6.12,5.05,gradient(c,0,-5,0,4,'#986eae','#593f77'));
+    e(c,0,-2.0,4.05,1.6,'#bf9ac169',null);
+    l(c,-4.2,-2.2,-2.1,-3.3,'#d5add1',.74);l(c,4.2,-2.2,2.1,-3.3,'#d5add1',.74);
+    l(c,-2.0,2.35,-.6,3.55,'#ab7cb5',.68);l(c,2.0,2.35,.6,3.55,'#ab7cb5',.68);
    })};
  }
  function buildBat(){
@@ -271,6 +303,29 @@
   part(c,a.body,-3.1,-1.6+lift,.04*sin(t*6+phase));
   part(c,a.head,5.75+attack*1.5,-.8+lift,attack*.18);
  }
+ function paintSpiderUpright(c,a,t,walk,attack,phase,rear){
+  const bob=sin(t*4.2+phase)*.48, toward=rear?-1:1, grow=attack*toward;
+  const bias=rear?-.55:-1.38;
+  // Each joint is laid out around the body axis. Only the individual
+  // segments flex; the world/canvas and the entire spider stay upright.
+  for(let side=-1;side<=1;side+=2){
+   for(let i=0;i<4;i++){
+    const g=sin(t*14+phase+i*2.18+(side<0?PI:0))*walk;
+    const angle=-.86+i*.52+g*.23+grow*(.04+i*.05);
+    const xx=side*(3.15+sin(i*PI/3)*1.20),yy=bias+i*3.14+bob-4.15;
+    const length=7.65+g*.74;
+    part(c,a.upper,xx,yy,angle*side,side,1);
+    part(c,a.toe,xx+side*cos(angle)*length,yy+sin(angle)*length,(angle*.61+.21+g*.20)*side,side,.93);
+   }
+  }
+  if(rear){
+   part(c,a.rearHead,0,-8.05+bob+grow*1.78);
+   part(c,a.rearBody,0,-.30+bob+grow*.55,0,1+attack*.04,1-attack*.055);
+  }else{
+   part(c,a.faceBody,0,-4.15+bob+grow*.58,0,1+attack*.055,1-attack*.05);
+   part(c,a.faceHead,0,3.58+bob+grow*1.62,0,1+attack*.025,1+attack*.073);
+  }
+ }
  function paintBat(c,a,t,walk,attack,phase,pose){
   const beat=sin(t*(walk?19:13)+phase), up=-8+beat*1.75;
   part(c,a.wing,-2,up,.30-beat*.45-attack*.37,-1,1-beat*.10);
@@ -332,8 +387,11 @@
   ctx.save();ctx.translate(Number.isFinite(o.x)?o.x:0,Number.isFinite(o.y)?o.y:0);
   if(left)ctx.scale(-1,1);
   shadow(ctx,kind==='spider'?16:kind==='snake'?12.1:kind==='hand'?13.6:kind==='bat'?12.5:10.5);
-  if((up||down)&&(kind==='spider'||kind==='snake'||kind==='hand'))ctx.rotate(up?-PI/2:PI/2);
-  if(kind==='spider')paintSpider(ctx,a,t,walk,attack,phase);
+  if((up||down)&&(kind==='snake'||kind==='hand'))ctx.rotate(up?-PI/2:PI/2);
+  if(kind==='spider'){
+   if(up||down)paintSpiderUpright(ctx,a,t,walk,attack,phase,up);
+   else paintSpider(ctx,a,t,walk,attack,phase);
+  }
   else if(kind==='bat')paintBat(ctx,a,t,walk,attack,phase,pose);
   else if(kind==='snake')paintSnake(ctx,a,t,walk,attack,phase);
   else if(kind==='hand')paintHand(ctx,a,t,walk,attack,phase);
