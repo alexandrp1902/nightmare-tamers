@@ -678,23 +678,25 @@ function paintDreamEnemy(m){
 }
 function themeGlyph(v,x,y,scale,col){
  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
- if(v==='bat'){outlinePath([[-12,1],[-11,-6],[-5,-4],[-2,0],[0,-3],[2,0],[5,-4],[11,-6],[12,1],[7,0],[4,4],[0,2],[-4,4],[-7,0]],col);}
  if(v==='snake'){for(let j=0;j<3;j++){line(j*3-6,-7+j*4,j*3-3,-3+j*4,col,2);oval(j*3-6,-7+j*4,2.2,2.7,col)}}
  if(v==='bone'){line(-7,-5,7,5,col,3);line(-7,5,7,-5,col,3);for(const xx of [-7,7])for(const yy of [-5,5])oval(xx,yy,2.5,2.5,col)}
  if(v==='mirror'){polygon(0,0,9,4,col,0);line(-3,3,3,-3,'#fcf3ff',1);}
  ctx.restore();
 }
 function paintDreamWorld(d){
- const v=d.theme, left=Math.max(bounds.l+10,Math.floor(cam.x/87)*87),top=Math.max(bounds.u+10,Math.floor(cam.y/82)*82);
+ const v=d.theme;
+ // Reserve clear ground for attacks and pickups in Moonlit Rooftops.
+ if(v!=='bat'){
+ const left=Math.max(bounds.l+10,Math.floor(cam.x/87)*87),top=Math.max(bounds.u+10,Math.floor(cam.y/82)*82);
  for(let y=top;y<Math.min(bounds.d,cam.y+cam.high+30);y+=82)for(let x=left;x<Math.min(bounds.r,cam.x+cam.span+30);x+=87){
   const px=x+Math.sin(x*63+y+31)*22,py=y+Math.cos(y+x*7)*20;
   if(blocked(px,py,9)||buildingAt(px,py))continue;
-  if(v==='bat'){oval(px,py,27,12,'#30225256');themeGlyph(v,px,py-5,.6,d.tone+'99');line(px-25,py,px+25,py,'#9171cb66',1.3)}
   if(v==='snake'){
    oval(px,py,25,11,'#44856594');for(let i=0;i<4;i++){line(px+i*8-12,py+5,px+i*8-8,py-10,d.tone+'90',2);oval(px+i*8-7,py-11,4,2,'#8aca81')}
   }
   if(v==='bone'){oval(px,py-9,18,14,'#ed9b534b');line(px,py+8,px,py-8,'#42324a',4);oval(px,py-10,5,6,d.tone);themeGlyph(v,px+12,py+4,.58,'#dcc6b58a')}
   if(v==='mirror'){oval(px,py+4,16,5,'#214a7866');themeGlyph(v,px,py-5,1.12,d.tone+'ba');ring(px,py,17,'#9cdbfb68',1);}
+ }
  }
  for(const o of interiors){
   if(o===buildingAt(player.x,player.y)||o.x+o.w<cam.x||o.y+o.h<cam.y||o.x>cam.x+cam.span||o.y>cam.y+cam.high)continue;

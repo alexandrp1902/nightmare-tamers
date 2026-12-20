@@ -121,6 +121,18 @@ for(let i=0;i<dreamSites.length;i++){
  player.x=d.x;player.y=d.y;assert.equal(nearDream().id,d.id);childSleeping(d);assert.equal(tapDream({x:d.x+d.r+1,y:d.y}),false);$('veil').onclick();assert.equal(twilight,1);
  const e=dreamMob(d.x+15,d.y);assert.equal(e.theme,d.theme);paintDreamEnemy(e);
  updateCamera(375,615,false);paintDreamWorld(d);
+ if(d.theme==='bat'){
+  // Inspect the actual draw calls: neither moving the camera nor advancing
+  // waves can bring ground puddles back, but roof crescents survive.
+  const ellipse=ctx.ellipse, ellipses=[];
+  ctx.ellipse=(...args)=>{ellipse(...args);ellipses.push(args.slice(2,4))};
+  for(const [x,phase] of [[d.x,1],[d.x+100,2],[d.x-180,5]]){
+   player.x=x;wave=phase;updateCamera(375,615,false);paintDreamWorld(d);
+  }
+  ctx.ellipse=ellipse;wave=1;player.x=d.x;updateCamera(375,615,false);
+  assert.ok(ellipses.length>0,'moonlit rooftop decoration remains visible');
+  assert.ok(ellipses.every(([rx,ry])=>rx===15&&ry===13||rx===12&&ry===11),'only rooftop crescent shapes, no circular ground decorations');
+ }
  t=299.99;tick(.02);assert.equal(mode,'play');assert.equal(boss.theme,d.theme);assert.equal(boss.hp,d.hp);paintDreamEnemy(boss);
  const b=boss;b.x=180;b.y=245;player.x=220;player.y=245;for(const a of ['strip','web','paw','spray']){bossWarnings=[];armBoss(b,a);assert.ok(bossWarnings.length);assert.ok(bossWarnings.every(z=>z.at-t>=1&&z.at-t<=2));paintBossAttacks();}
  hit(b,d.hp);tick(.02);assert.equal(mode,'win');assert.ok(dreamWins.has(d.id));$('start').onclick();assert.equal(mode,'play');assert.equal(player.x,d.x);
