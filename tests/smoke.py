@@ -30,13 +30,17 @@ def step(pair,**payload):
     pair[2:]=[state,time.monotonic()]
     return state
 def walk(team):
-    for _ in range(27):
+    # Slow down close to the center so TLS round-trip latency cannot overshoot the portal.
+    for _ in range(55):
         for u in team:
-            snap=step(u,mx=-1 if u[2]['me']['x']>-17 else 0)
+            delta = -22 - u[2]['me']['x']
+            step(u, mx=0 if abs(delta)<17 else max(-1,min(1,delta/85)))
         if all(abs(u[2]['me']['x']+22)<18 for u in team):
-            break
-        time.sleep(.065)
-    assert all(abs(u[2]['me']['x']+22)<54 for u in team)
+            for u in team:
+                step(u,mx=0)
+            return
+        time.sleep(.045)
+    raise AssertionError('Could not walk into portal: '+str([round(u[2]['me']['x'],1) for u in team]))
 start=call('health')
 try:
     a,b=join(),join()
