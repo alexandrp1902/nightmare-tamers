@@ -1,0 +1,115 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const elements=new Map();function el(){return {dataset:{},style:{setProperty(){}},hidden:true,classList:{toggle(){}},focus(){},children:[],events:{},value:'wave',addEventListener(type,fn){this.events[type]=fn},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100}},getContext(){return{}},setAttribute(){},replaceChildren(){this.children=[]},append(x){this.children.push(x)}}}
+let rotate;const box={matchMedia:()=>({addEventListener:(ev,cb)=>rotate=cb}),rotate:()=>rotate(),document:{getElementById(i){if(!elements.has(i))elements.set(i,el());return elements.get(i)},querySelector:()=>el(),createElement:el,addEventListener(){}},addEventListener(){},requestAnimationFrame(){},assert};
+const src=fs.readFileSync('client/index.html','utf8').split('<script>')[1].split('</script>')[0];
+const run=vm.runInNewContext(src+
+`function testEnter(){player.x=firstDream.x+5;player.y=firstDream.y;assert.equal(startNightmare(),true);player.x=180;player.y=245}
+begin(300); player.x=137; player.y=164;
+for(let i=0;i<400;i++)tick(.025);
+assert.equal(clock,300);assert.equal(mobs.length,0);
+$('veil').onclick();assert.equal(twilight,0);assert.equal(activeDream,null);testEnter();assert.equal(twilight,1);assert.equal(activeDream.origin.x,firstDream.x+5);
+for(let i=0;i<124;i++)tick(.025);assert.ok(mobs.length>0);
+press('ice');assert.equal(cast,'ice');assert.equal(cd.ice,undefined);
+fire('ice',{x:player.x,y:player.y});assert.equal(marks.length,1);assert.ok(cd.ice>t);assert.equal(cast,'ice'); const iceReady=cd.ice;fire('ice',{x:player.x,y:player.y});assert.equal(cd.ice,iceReady);assert.equal(marks.length,1);
+press('shield');assert.ok(shield>t);assert.ok(cd.shield>t);assert.equal(cast,'ice');
+press('ray');fire('ray',{x:player.x+75,y:player.y});assert.ok(fx.some(x=>x.kind==='ray'));assert.equal(cast,'ray');assert.ok(Math.abs(cd.ray-t-1.2)<.001);t=cd.ray+.01;const before=mobs.length;mobs.push({id:700,x:player.x+30,y:player.y,hp:2});fire('ray',{x:player.x+75,y:player.y});assert.equal(cast,'ray');assert.equal(mobs.find(m=>m.id===700).hp,1);
+press('wave');assert.ok(fx.some(x=>x.kind==='wave'));
+$('veil').onclick();assert.equal(twilight,0);assert.equal(player.x,firstDream.x+5);assert.equal(player.y,firstDream.y);assert.equal(activeDream,null);assert.equal(mobs.length,0);assert.equal(clock,300);assert.equal(cd.shield,undefined);
+sets.light[2]='spark';begin(45);testEnter();press('spark');assert.equal(cd.spark,undefined);
+mobs.push({id:999,x:player.x+40,y:player.y,hp:2});target=999;press('spark');assert.equal(kills,1);
+t=44.99;tick(.02);assert.equal(mode,'play');assert.ok(boss&&boss.hp===24);hit(boss,boss.hp);tick(.02);assert.equal(mode,'win');assert.equal(twilight,0);assert.equal(player.x,firstDream.x+5);$('start').onclick();assert.equal(mode,'play');assert.equal(activeDream,null);assert.equal(player.x,firstDream.x+5);assert.equal(clock,45);
+begin(300);testEnter();t=299.97;tick(.01);assert.equal(boss,null);tick(.04);assert.equal(mode,'play');assert.equal(clock,0);assert.equal(boss.hp,36);assert.equal(mobs.length,1);assert.equal(mobs[0],boss);
+const bossRun=boss;for(let i=0;i<10;i++)tick(.05);assert.equal(mobs[0],bossRun);
+boss.x=180;boss.y=245;player.x=220;player.y=245;boss.next=t+100;
+armBoss(boss,'web');const web=bossWarnings[0];assert.equal(web.x,220);assert.ok(Math.abs(web.at-t-1.5)<.001);
+t=web.at-.10;const healthy=player.hp;tick(.02);assert.equal(player.hp,healthy);
+player.y+=64;t=web.at-.01;tick(.03);assert.equal(player.hp,healthy);
+armBoss(boss,'web');t=bossWarnings[0].at-.01;tick(.03);assert.equal(player.hp,healthy-18);
+armBoss(boss,'strip');assert.equal(bossWarnings.length,3);assert.ok(inBossZone(bossWarnings[1],player.x,player.y));
+bossWarnings=[];armBoss(boss,'paw');assert.equal(bossWarnings[0].kind,'paw');bossWarnings=[];
+armBoss(boss,'spray');assert.ok(bossWarnings.length>3);assert.ok(bossWarnings.every(z=>z.at>=t+1.8));bossWarnings=[];
+player.x=220;player.y=245;boss.x=180;boss.y=245;fire('ray',{x:170,y:245});assert.ok(boss.hp<36);
+$('veil').onclick();assert.equal(boss,null);assert.equal(bossWarnings.length,0);assert.equal(player.x,firstDream.x+5);
+begin(300);testEnter();player.hp=1;mobs.push({x:player.x,y:player.y,s:50});tick(.02);assert.equal(mode,'lose');
+begin(300);testEnter();pause();assert.equal(mode,'paused');$('start').onclick();assert.equal(mode,'play');
+$('mage').value='dark';begin(45);testEnter();assert.ok(slots.includes('shadow'));assert.ok(!slots.includes('ray'));press('ray');assert.equal(cast,'');press('shadow');assert.equal(cast,'shadow');fire('shadow',{x:player.x+70,y:player.y});assert.ok(cd.shadow>t);
+sets.dark[0]='earth';sets.dark[2]='fire';begin(45);testEnter();press('earth');fire('earth',{x:player.x,y:player.y});assert.ok(marks[0].earth);press('fire');fire('fire',{x:player.x,y:player.y+40});assert.ok(cd.fire>t);
+$('mage').value='light';begin(300);testEnter();
+const joy=$('stick');joy.events.pointerdown({pointerId:101,clientX:89,clientY:50,preventDefault(){}});
+const touch={pointerType:'touch',isPrimary:false,pointerId:102,button:0,preventDefault(){}};
+const rayBtn=buttons.children.find(b=>b.dataset.spell==='ray'),iceBtn=buttons.children.find(b=>b.dataset.spell==='ice');
+const px=player.x;rayBtn.events.pointerdown(touch);assert.equal(cast,'ray');tick(.1);assert.ok(player.x>px);assert.equal(stick.id,101);
+rayBtn.events.click({detail:1});assert.equal(cast,'ray');
+iceBtn.events.pointerdown(touch);assert.equal(cast,'ice');assert.equal(stick.id,101);
+const oldT=t,oldHP=player.hp,oldX=player.x;rotate();assert.equal(mode,'play');assert.equal(t,oldT);assert.equal(player.hp,oldHP);assert.equal(player.x,oldX);assert.equal(cast,'ice');assert.equal(stick.id,null);
+rayBtn.events.click({detail:1,pointerType:'mouse'});assert.equal(cast,'ray');
+iceBtn.events.click({detail:0});assert.equal(cast,'ice');
+updateCamera(667,325,true);assert.ok(cam.span>650);assert.equal(cam.x+cam.span/2,player.x);assert.equal(cam.y+cam.high/2,player.y);
+player.x=-100;player.y=250;updateCamera(375,615,false);assert.equal(cam.span,W);assert.equal(player.x,-100);assert.equal(cam.x+W/2,player.x);
+const rect=c.getBoundingClientRect();const mid=point({clientX:rect.width/2,clientY:rect.height/2});assert.equal(mid.x,player.x);assert.equal(mid.y,player.y);
+const actor={x:150,y:102};moveWorld(actor,-70,0,10);assert.ok(actor.x>=143);moveWorld(actor,0,73,10);moveWorld(actor,-70,0,10);assert.ok(actor.x<130);assert.equal(sight(148,102,55,102),false);
+assert.equal(interiors.length,23);assert.equal((bounds.r-bounds.l)*(bounds.d-bounds.u),4*720*980);assert.equal(buildingAt(firstDream.x,firstDream.y),null);assert.ok(!blocked(firstDream.x,firstDream.y,10));
+assert.ok(FRONT_DOOR_H>HERO_H);
+assert.ok(cover.every(o=>o.kind!=='shed'));
+assert.ok(cover.some(o=>o.kind==='sand')&&cover.some(o=>o.kind==='swing'));
+assert.ok(interiors.every(o=>o.doors.width>=48));
+
+for(const o of interiors){assert.equal(buildingAt(o.x+15,o.y+15),o);assert.equal(buildingAt(o.x+15,o.y-5),null);assert.equal(blocked(o.x+4,o.y+o.h*.5,3),true);assert.equal(blocked(o.doors.north,o.y+4,8),false,o.name+' north');assert.equal(blocked(o.doors.south,o.y+o.h-4,8),false,o.name+' south')}
+const house=interiors[2],visitor={x:house.doors.south,y:house.y+house.h+12};
+moveWorld(visitor,0,-27,10);assert.equal(buildingAt(visitor.x,visitor.y),house);
+moveWorld(visitor,0,27,10);assert.equal(buildingAt(visitor.x,visitor.y),null);
+const wallVisitor={x:house.x+14,y:house.y+house.h+14};moveWorld(wallVisitor,0,-40,10);assert.equal(buildingAt(wallVisitor.x,wallVisitor.y),null);
+assert.ok(flowTo(house.doors.south,house.y+house.h-20)[idx(180,245)]>=0);
+const caps=[wavePoint(0),wavePoint(1),wavePoint(2),wavePoint(3)];assert.ok(caps.every(([x,y])=>!blocked(x,y,7)));
+
+(async()=>{const caseA={face:0,skin:0,hair:0,dye:0,hat:0,top:0,fit:1,pants:0,lower:0};const art=avatarLayers(caseA);
+assert.equal(art.length,6);
+assert.notEqual(art[5][0],avatarLayers({...caseA,hat:2})[5][0]);
+assert.notEqual(art[5][0],avatarLayers({...caseA,hair:1})[5][0]);
+const top=avatarLayers({...caseA,top:3});assert.notEqual(art[2][0],top[2][0]);assert.notEqual(art[4][0],top[4][0]);assert.equal(art[5][0],top[5][0]);
+const bottom=avatarLayers({...caseA,pants:2});assert.notEqual(art[0][0],bottom[0][0]);assert.equal(art[4][0],bottom[4][0]);
+openCreator();assert.equal(mode,'creator');assert.equal($('creator').hidden,false);creation={...caseA};launchCreator(45);assert.deepEqual(activeLook,caseA);assert.equal(total,45);assert.equal($('creator').hidden,true);
+assert.equal(Object.keys(sp).length,17);
+preset('combo');assert.ok(sets.light.includes('ember'));assert.equal(new Set(sets.light).size,4);
+begin(45);testEnter();fire('ice',{x:player.x+40,y:player.y});const center={x:player.x+40,y:player.y};mobs.push({...center,id:891,hp:4,s:0});fire('ember',center);assert.equal(orbs.length,1);t+=.34;tick(.01);assert.equal(orbs.length,0);assert.ok(!mobs.find(m=>m.id===891));assert.ok(fx.some(f=>f.style==='steam'));
+$('mage').value='dark';preset('mobile');assert.ok(sets.dark.includes('dash'));assert.ok(!sets.dark.includes('heal'));begin(45);testEnter();const px0=player.x;fire('dash',{x:px0+100,y:player.y});assert.ok(player.x>px0+70);
+$('mage').value='light';preset('mobile');begin(45);testEnter();player.hp=46;press('heal');assert.equal(player.hp,70);
+preset('control');begin(45);testEnter();mobs.push({id:900,x:player.x+45,y:player.y,hp:5},{id:901,x:player.x+84,y:player.y,hp:5});target=900;press('chain');assert.equal(mobs.find(m=>m.id===900).hp,2);assert.equal(mobs.find(m=>m.id===901).hp,4);assert.equal(fx.filter(f=>f.kind==='arc').length,2);
+// Auto-target chooses the closest visible target; manually selected still wins.
+sets.light=['spark','fire','frostline','voltline'];begin(45);testEnter();const bx=player.x,by=player.y;
+mobs=[{id:922,x:bx+36,y:by,hp:10},{id:923,x:bx+54,y:by,hp:10}];target=null;press('spark');assert.equal(target,922);assert.equal(mobs[0].hp,7);assert.equal(mobs[1].hp,10);
+t+=2.1;target=923;press('spark');assert.equal(mobs[1].hp,7);
+for(const k of ['fire','frostline','voltline']){fire(k,{x:player.x+105,y:player.y});assert.ok(fx.some(f=>f.kind==='element'&&f.elem===k))}
+$('mage').value='light';launchCreator(300);assert.equal(slots.filter(Boolean).length,1);assert.equal(slots[0],'ray');testEnter();assert.equal(skillMenuAllowed(),false);t=1;
+for(let i=0;i<4;i++)hit({id:1000+i,x:player.x+i,y:player.y,hp:1},1);
+assert.equal(essence.length,4);assert.equal(xp,0);assert.equal(level,1);xpStep();assert.equal(level,1);t+=.5;xpStep();assert.equal(level,2);assert.equal(skillPoints,1);
+$('veil').onclick();assert.equal(skillMenuAllowed(),true);assert.equal(level,2);openTree();assert.equal(purchase('ember'),false);assert.equal(purchase('fire'),true);assert.equal(skillPoints,0);assert.equal(slots[1],'fire');skillPoints=2;assert.equal(purchase('ember'),true);assert.equal(purchase('fire'),true);assert.equal(bonus('fire'),1);assert.equal(purchase('dash'),false);closeTree();returnCareer();assert.equal(level,2);assert.equal(slots[1],'fire');
+// Campaign progression, rendering and direct sandbox access for all five dreams.
+begin(300);
+assert.equal(nearDream(-35,109),null,'old bedroom no longer activates the portal');
+for(const r of [0,25,44,53.9])assert.equal(nearDream(firstDream.x+r,firstDream.y),firstDream);
+assert.equal(nearDream(firstDream.x+54.1,firstDream.y),null);
+player.x=firstDream.x+58;player.y=firstDream.y;assert.equal(tapDream(firstDream),false);
+player.x=firstDream.x+24;assert.equal(tapDream(firstDream),true);$('veil').onclick();
+assert.equal(player.x,firstDream.x+24);
+const future=dreamSites[1];player.x=future.x;player.y=future.y;assert.equal(startNightmare(),false);
+const ctxCalls=[];
+for(const m of ['save','restore','translate','scale','rotate','beginPath','moveTo','lineTo','closePath','fill','stroke','arc','ellipse','fillRect','strokeRect','fillText','setTransform','setLineDash','quadraticCurveTo','bezierCurveTo'])ctx[m]=(...args)=>{assert.ok(args.every(v=>typeof v!=='number'||Number.isFinite(v)),m);ctxCalls.push(m);};
+ctx.createRadialGradient=()=>({addColorStop(){}});ctx.createLinearGradient=ctx.createRadialGradient;ctx.drawImage=()=>{};
+for(let i=0;i<dreamSites.length;i++){
+ const d=dreamSites[i];assert.equal(nextDream().id,d.id);assert.equal(buildingAt(d.x,d.y),null);assert.equal(d.r,54);assert.ok(!blocked(d.x,d.y,d.r+10));
+ assert.ok(!blocked(d.x,d.y,10));const room=interiors[d.room],flow=flowTo(room.doors.south,room.y+room.h+14);
+ assert.ok(flow&&flow[idx(d.x,d.y)]>=0,d.id+' reachable through south door');
+ player.x=d.x;player.y=d.y;assert.equal(nearDream().id,d.id);childSleeping(d);assert.equal(tapDream({x:d.x+d.r+1,y:d.y}),false);$('veil').onclick();assert.equal(twilight,1);
+ const e=dreamMob(d.x+15,d.y);assert.equal(e.theme,d.theme);paintDreamEnemy(e);
+ updateCamera(375,615,false);paintDreamWorld(d);
+ t=299.99;tick(.02);assert.equal(mode,'play');assert.equal(boss.theme,d.theme);assert.equal(boss.hp,d.hp);paintDreamEnemy(boss);
+ const b=boss;b.x=180;b.y=245;player.x=220;player.y=245;for(const a of ['strip','web','paw','spray']){bossWarnings=[];armBoss(b,a);assert.ok(bossWarnings.length);assert.ok(bossWarnings.every(z=>z.at-t>=1&&z.at-t<=2));paintBossAttacks();}
+ hit(b,d.hp);tick(.02);assert.equal(mode,'win');assert.ok(dreamWins.has(d.id));$('start').onclick();assert.equal(mode,'play');assert.equal(player.x,d.x);
+}
+assert.ok(ctxCalls.includes('stroke'));assert.equal(nextDream(),null);
+$('quickDream').value='4';$('launchQuick').onclick();assert.equal(total,45);assert.equal(nearDream().id,dreamSites[4].id);assert.equal(startNightmare(),true);t=44.99;tick(.02);assert.equal(boss.theme,'mirror');assert.equal(dreamWins.size,0);leaveNightmare();
+const old=t; await toggleScreen();assert.equal(focusGame,true);assert.equal($('screenHelp').hidden,false);closeScreenHelp();await toggleScreen();assert.equal(focusGame,false);assert.equal(t,old);
+document.fullscreenEnabled=true;gameRoot.requestFullscreen=async()=>{document.fullscreenElement=gameRoot};document.exitFullscreen=async()=>{document.fullscreenElement=null};await toggleScreen();assert.equal(document.fullscreenElement,gameRoot);await toggleScreen();assert.equal(document.fullscreenElement,null);assert.equal(t,old)})();
+`,box);
+run.then(()=>console.log('PASS: 5 nightmare themes and bosses, campaign gates, sandbox, same-position transitions, spawns, 5 spell variants, cooldowns, 5 min / quick mode, win/loss, pause, simultaneous non-primary touch, rotation, native fullscreen and Safari-style fallback')).catch(e=>{console.error(e);process.exitCode=1});
