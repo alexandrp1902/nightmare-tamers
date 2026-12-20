@@ -373,6 +373,14 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
  cd={};inventoryOpen=true;desktopAttack(0,p);inventoryOpen=false;assert.equal(cd.ray,undefined);
  leaveNightmare();
 }
+{
+ const hp=player.hp,saved=cd; player.hp=37;healthHud();assert.equal($('hp').textContent,'37%');
+ const stat={};const b={classList:{toggle(k,v){stat[k]=v}},setAttribute(){},style:{setProperty(k,v){stat[k]=v}},lastElementChild:{}};
+ cd={shield:t+6};spellCooldownHud(b,'shield');assert.equal(b.lastElementChild.textContent,'6 с');assert.equal(stat['--cd-elapsed'],'50.00%');assert.equal(stat.cool,true);
+ cd.shield=t+1.6;spellCooldownHud(b,'shield');assert.equal(b.lastElementChild.textContent,'1,6 с');
+ cd={};spellCooldownHud(b,'shield');assert.equal(stat.cool,false);assert.equal(b.lastElementChild.hidden,true);
+ player.hp=hp; cd=saved;
+}
 const old=t; await toggleScreen();assert.equal(focusGame,true);assert.equal($('screenHelp').hidden,false);closeScreenHelp();await toggleScreen();assert.equal(focusGame,false);assert.equal(t,old);
 document.fullscreenEnabled=true;gameRoot.requestFullscreen=async()=>{document.fullscreenElement=gameRoot};document.exitFullscreen=async()=>{document.fullscreenElement=null};await toggleScreen();assert.equal(document.fullscreenElement,gameRoot);await toggleScreen();assert.equal(document.fullscreenElement,null);assert.equal(t,old)})();
 `,box);
