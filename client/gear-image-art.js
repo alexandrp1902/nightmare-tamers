@@ -182,6 +182,8 @@ function sprite(d){
   if(!g)return null;
   elem.width=elem.height=CELL;
   g.drawImage(images.get(d.name).img,d.col*CELL,d.row*CELL,CELL,CELL,0,0,CELL,CELL);
+  // The adjacent orange hat left a fleck at the bottom right of the blue cell.
+  if(d.name==='unique-dream-hat'&&d.col===2&&d.row===2)g.clearRect(99,76,13,36);
   let bounds={x:0,y:0,w:CELL,h:CELL},source=null;
   if(typeof g.getImageData==="function"){
    source=g.getImageData(0,0,CELL,CELL);const ink=findInk(source);if(ink)bounds=ink;
@@ -225,15 +227,15 @@ const headFits={
   't4-hat':[185,103,.36,.98,117],'t5-hat':[135,110,.50,.94,72],
   't6-hat':[124,111,.50,.74,78],'t7-hat':[111,84,.50,.79,89],
   'g2-hat-steel':[137,113,.50,.98,124],'g2-hat-fire':[138,137,.50,.53,84],
-  'g2-hat-ice':[133,112,.40,.95,72],'g2-hat-storm':[151,94,.50,.71,67],
+  'g2-hat-ice':[133,112,.40,.95,72],'g2-hat-storm':[151,94,.50,.71,59],
   'g2-hat-light':[122,115,.50,.97,73],'g2-hat-dark':[146,135,.50,.88,69]
  },
  dream:{
-  'star-hat':[149,138,.50,.86,69],'t1-hat':[126,108,.50,.92,72],
+  'star-hat':[151,142,.50,.86,57],'t1-hat':[126,108,.50,.92,72],
   't2-hat':[146,144,.44,.87,70],'t4-hat':[124,126,.50,.96,141],
-  't6-hat':[124,129,.50,.97,145],'t7-hat':[156,114,.47,.66,70],
+  't6-hat':[124,129,.50,.97,145],'t7-hat':[156,114,.47,.66,65],
   'g2-hat-steel':[123,129,.50,.98,143],'g2-hat-fire':[140,139,.50,.55,81],
-  'g2-hat-ice':[134,114,.41,.85,78],'g2-hat-storm':[153,132,.50,.84,61],
+  'g2-hat-ice':[143,114,.43,.85,63],'g2-hat-storm':[153,132,.50,.84,61],
   'g2-hat-light':[145,133,.50,.87,69],'g2-hat-dark':[154,135,.52,.84,70]
  }
 };
@@ -264,11 +266,24 @@ function frontCrown(g,kind){
  g.strokeStyle=ice?'#d1edff':'#d5dd89';g.lineWidth=1.4;
  g.beginPath();g.moveTo(84,53);g.lineTo(92,58);g.moveTo(151,51);g.lineTo(145,58);g.moveTo(122,26);g.lineTo(123,41);g.stroke();
 }
+function lining(g,city){
+ const grad=g.createLinearGradient(58,45,177,117);
+ grad.addColorStop(0,city?'#ab5135':'#a13a38');grad.addColorStop(.45,city?'#753d31':'#802f3d');grad.addColorStop(1,city?'#6e342b':'#6b2737');
+ // Draw around the opening only: cheeks, eyebrows and eyes are never painted over.
+ g.beginPath();g.moveTo(121,40);
+ g.bezierCurveTo(79,38,58,62,56,89);g.quadraticCurveTo(54,106,67,121);
+ g.quadraticCurveTo(73,128,85,128);g.quadraticCurveTo(71,111,72,91);
+ g.bezierCurveTo(73,67,97,56,120,55);g.bezierCurveTo(145,56,166,70,168,91);
+ g.quadraticCurveTo(170,112,155,128);g.quadraticCurveTo(170,128,178,118);
+ g.quadraticCurveTo(191,103,183,82);g.bezierCurveTo(176,51,152,41,121,40);
+ g.closePath();g.fillStyle=grad;g.fill();g.strokeStyle=city?'#773830':'#54283a';g.lineWidth=2;g.stroke();
+}
 function placeHat(g,p,d,opts){
  const front=!opts.city&&crownKind[opts.id];
  if(front){frontCrown(g,front);return;}
  const spec=headFits[opts.city?'city':'dream'][opts.id];
  if(!spec){fitBottom(g,p,48,80,144,112);return;}
+ if(opts.id==='g2-hat-fire')lining(g,opts.city);
  const [w,maxH,ax,ay,seat]=spec;
  const k=Math.min(w/p.w,maxH/p.h),wide=p.w*k,high=p.h*k;
  g.drawImage(p.elem,p.x,p.y,p.w,p.h,120-ax*wide,seat-ay*high,wide,high);
