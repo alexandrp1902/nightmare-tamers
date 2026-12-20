@@ -69,6 +69,7 @@ function png(file){
  }
  return {w,h,rgba};
 }
+if(!synthetic){assert.equal(resolve('t2-hand',{city:true}).name,'unique-city-toilet-brush');assert.equal(displayName('t2-hand',true),'Ёршик для унитаза');const original=resolve('t2-hand',{city:false});assert.equal(original.name,'unique-dream-hand1');assert.equal(original.col,0);assert.equal(original.row,1);}
 const packed=new Map(),addresses=new Set(),fingerprints=new Map(),sideResults={city:0,dream:0};
 function keyFor(p){return [p.asset,p.col,p.row].join(':')}
 function load(p){
