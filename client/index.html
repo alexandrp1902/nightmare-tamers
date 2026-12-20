@@ -321,7 +321,7 @@ main.focus-game #inventoryToggle{top:126px}
 <script src="./enemy-image-art.js" defer></script>
 <script src="./mob-frame-art.js?v=1" defer></script>
 <script src="./gear-v2-data.js?v=1" defer></script>
-<script src="./gear-image-art.js?v=2" defer></script>
+<script src="./gear-image-art.js?v=3" defer></script>
 <script src="./town-rig.js" defer></script>
 <script>
 'use strict';
@@ -2237,12 +2237,10 @@ function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
   }
   base(p,i);
  }
- const hat=equip.hat,hood=!hat&&gearV2Item(equip.cloak)?.hood?equip.cloak:null;
- if(hat&&art?.ready?.(hat,{city,stage:'hat'})){
-   if(!art.resolve(hat,{city,stage:'hat'})?.closed&&parts.bare)base(parts.bare,5);
-   draw(hat,'hat');
- }else if(hood&&parts.bare&&art?.ready?.(hood,{city,stage:'hood'})){
-   base(parts.bare,5);draw(hood,'hood');
+ const head=art?.compose?.(equip,city);
+ if(head&&art.ready(head.id,{city,stage:head.stage})){
+  if(head.face){if(head.low){ctx.save();ctx.beginPath();ctx.rect(79,80,82,69);ctx.clip();}base(parts.bare||parts[5],5);if(head.low)ctx.restore();}
+  draw(head.id,head.stage);
  }else base(parts[5],5);
  if(equip.hand&&!draw(equip.hand,'hand',{grip}))paintGearParts({hand:equip.hand},'front',a,swing);
  if(equip.hand&&parts.hands?.[1])base(parts.hands[1],3);
@@ -3055,7 +3053,7 @@ function refreshGearCatalog(){
   for(const it of input.items){
    if(!it||!/^g2-[a-z]+-[a-z]+$/.test(it.id)||!Object.hasOwn(GEAR_SLOTS,it.slot)||!Object.hasOwn(GEAR_ELEMENT_COLORS,it.element))continue;
    gearV2Ids[it.id]=it;
-   GEAR_META[it.id]=[it.slot,it.cityName,it.name,TIER_ICONS[it.slot],GEAR_ELEMENT_COLORS[it.element]];
+   const display=globalThis.NightmareGearArt?.displayName;GEAR_META[it.id]=[it.slot,display?.(it.id,true)||it.cityName,display?.(it.id,false)||it.name,TIER_ICONS[it.slot],GEAR_ELEMENT_COLORS[it.element]];
   }
  }
  return input

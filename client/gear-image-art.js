@@ -3,9 +3,16 @@
 "use strict";
 const CELL=112, elements=["steel","fire","ice","storm","light","dark"];
 const styles=["sword","axe","spear","wand"], armors=["body","cloak","hat","legs"];
+const labelTable={"g2-body-steel":["Серый свитер","Доспех дворового стража"],"g2-body-fire":["Простая куртка","Кафтан огненной саламандры"],"g2-body-ice":["Светлая футболка","Снежная парка"],"g2-body-storm":["Простая куртка","Куртка янтарной грозы"],"g2-body-light":["Серый свитер","Мантия Хранителя рассвета"],"g2-body-dark":["Простая куртка","Мантия аметистовой ночи"],"g2-hat-steel":["Ведро","Шлем дворового стража"],"g2-hat-fire":["Рыжий капюшон","Капюшон жаркого ветра"],"g2-hat-ice":["Голубая вязаная шапка","Колпак снежной сказки"],"g2-hat-storm":["Фетровая шляпа","Грозовая широкополая шляпа"],"g2-hat-light":["Светлая вязаная шапка","Колпак золотой лампы"],"g2-hat-dark":["Самодельная шляпа","Ведьминская шляпа бархатной тени"]};
+function displayName(id,city){return labelTable[id]?.[city?0:1]||null;}
+const cityCloth=[0,1,2,1,0,1];
+const bodyStyles=['plate','coat','parka','tunic','robe','mantle'];
+const mainHead=['helmet','low-hood','cap','wizard','mitre','witch'];
+const townHead=['bucket','low-hood','cap','brim','beanie','witch'];
+const historicHelmets=new Set(['t2-hat','t4-hat']);
 const rows={
  "gear-weapons-a":4,"gear-weapons-b":4,"gear-armor-a":4,"gear-armor-b":4,
- "gear-town":4,"gear-hoods":2,"gear-sleeves":3
+ "gear-town":4,"gear-hoods":2,"gear-sleeves":3,"ward-bodies":2,"ward-heads":2,"ward-town":2,"ward-sleeves":2
 };
 const doc=root.document,base=doc?.currentScript?.src||doc?.baseURI;
 const images=new Map(),cels=new Map();
@@ -33,23 +40,27 @@ function resolve(id,{city=false,stage=null}={}){
   const element=real?.element??(old?old[0]:legacy?legacyElements[Number(legacy[1])-1]:"steel");
   const type=real?.type??old?.[1];
   const e=elements.indexOf(element);if(e<0)return null;
+  if(stage==="bodyHood"){
+   if(city||slot!=="body"||bodyStyles[e]!=="robe")return null;
+   return cell("gear-hoods",e%3,Math.floor(e/3),{open:true,slot,shape:"hood"});
+  }
   if(stage==="sleeve"){
    if(slot!=="body")return null;
-   const variant=real?e%3:id==="pillow-armor"?0:2;
-   return city?cell("gear-sleeves",variant,0,{short:variant===2,slot}):cell("gear-sleeves",e%3,e<3?1:2,{slot});
+   const variant=real?cityCloth[e]:id==="pillow-armor"?0:2;
+   return city?cell("gear-sleeves",variant,0,{short:variant===2,slot}):cell("ward-sleeves",e%3,Math.floor(e/3),{slot,shape:bodyStyles[e]});
   }
   if(stage==="hood"){
    if(slot!=="cloak"||!real?.hood)return null;
-   return city?townCell(8,{open:true,slot}):cell("gear-hoods",e%3,Math.floor(e/3),{open:true,slot});
+   return city?townCell(8,{open:true,slot,shape:"hood"}):cell("gear-hoods",e%3,Math.floor(e/3),{open:true,slot,shape:"hood"});
   }
   if(city){
    if(slot==="hand"&&id!=="twig-sword"&&id!=="t1-hand")
     return townCell(type==="axe"?1:type==="wand"||type==="spear"?2:0,{slot,style:type});
-   if(slot==="body")return townCell(real?(/свитер/i.test(real.cityName)?3:/куртк/i.test(real.cityName)?4:5):id==="pillow-armor"?3:5,{slot});
+   if(slot==="body")return townCell(real?3+cityCloth[e]:id==="pillow-armor"?3:5,{slot});
    if(slot==="cloak")return townCell(real?.hood||real&&!/полотенце/i.test(real.cityName)||id==="mist-cape"?7:6,{slot});
    if(slot==="hat"){
-    const bucket=real?/ведро/i.test(real.cityName):id==="star-hat"||element==="steel"||element==="storm";
-    return townCell(bucket?9:10,{slot,closed:bucket});
+    const j=id==="star-hat"||historicHelmets.has(id)?0:e;
+    return cell("ward-town",j%3,Math.floor(j/3),{slot,shape:townHead[j],closed:j===0});
    }
    if(slot==="legs")return townCell(11,{slot});
   }
@@ -57,7 +68,21 @@ function resolve(id,{city=false,stage=null}={}){
    const r=styles.indexOf(type);if(r<0)return null;
    return cell("gear-weapons-"+(e<3?"a":"b"),e%3,r,{slot,style:type});
   }
-  return cell("gear-armor-"+(e<3?"a":"b"),e%3,armors.indexOf(slot),{slot,closed:slot==="hat"});
+  if(slot==="hat"){
+   if(historicHelmets.has(id))return cell("gear-armor-"+(e<3?"a":"b"),e%3,2,{slot,shape:"helmet",closed:true});
+   return cell("ward-heads",e%3,Math.floor(e/3),{slot,shape:mainHead[e],closed:e===0});
+  }
+  if(slot==="body")return cell("ward-bodies",e%3,Math.floor(e/3),{slot,shape:bodyStyles[e]});
+  return cell("gear-armor-"+(e<3?"a":"b"),e%3,armors.indexOf(slot),{slot});
+}
+function compose(equip={},city=false){
+ const hat=resolve(equip.hat,{city,stage:"hat"});
+ if(hat)return {id:equip.hat,stage:"hat",face:!hat.closed,...(hat.shape==="low-hood"?{low:true}:{})};
+ const body=resolve(equip.body,{city,stage:"body"});
+ if(body?.shape==="robe")return {id:equip.body,stage:"bodyHood",face:true};
+ if(body?.shape==="mantle")return null;
+ if(resolve(equip.cloak,{city,stage:"hood"}))return {id:equip.cloak,stage:"hood",face:true};
+ return null;
 }
 function warm(resolved,opts){
   if(typeof resolved==="string")resolved=resolve(resolved,opts);
@@ -118,6 +143,11 @@ function fit(ctx,p,x,y,w,h){
  const k=Math.min(w/p.w,h/p.h),w0=p.w*k,h0=p.h*k;
  ctx.drawImage(p.elem,p.x,p.y,p.w,p.h,x+(w-w0)/2,y+(h-h0)/2,w0,h0);
 }
+function fitBottom(ctx,p,x,bottom,w,h){
+ const k=Math.min(w/p.w,h/p.h),w0=p.w*k,h0=p.h*k;
+ ctx.drawImage(p.elem,p.x,p.y,p.w,p.h,x+(w-w0)/2,bottom-h0,w0,h0);
+}
+const bodyBoxes={plate:[46,113,148,111],coat:[58,118,124,113],parka:[50,117,140,111],tunic:[53,120,134,98],robe:[54,113,132,122],mantle:[51,113,138,124]};
 function draw(ctx,opts){
  const d=resolve(opts.id,opts),p=sprite(d);
  if(!p)return false;
@@ -125,11 +155,14 @@ function draw(ctx,opts){
  ctx.save();
  try{
   if(stage==="back")fit(ctx,p,54,121,132,107);
-  else if(stage==="body")fit(ctx,p,77,119,86,81);
+  else if(stage==="body")fit(ctx,p,...(bodyBoxes[d.shape]||(opts.city?[57,119,126,87]:[56,119,128,92])));
   else if(stage==="hat"){
-   if(d.closed)fit(ctx,p,53,22,134,126);
-   else fit(ctx,p,55,12,130,69);
-  }else if(stage==="hood")fit(ctx,p,32,0,176,159);
+   if(d.shape==="bucket")fitBottom(ctx,p,46,138,148,125);
+   else if(d.closed)fitBottom(ctx,p,46,143,148,142);
+   else if(d.shape==="low-hood")fitBottom(ctx,p,31,151,178,129);
+   else if(d.shape==="cap"||d.shape==="beanie")fitBottom(ctx,p,48,76,144,105);
+   else fitBottom(ctx,p,23,78,194,139);
+  }else if(stage==="hood"||stage==="bodyHood")fit(ctx,p,31,0,178,159);
   else if(stage==="legs"){
    const side=opts.side<0?-1:1, pivot=opts.pivot??(120+17*side);
    ctx.translate(pivot,189);ctx.rotate(pace*side);
@@ -156,5 +189,5 @@ function draw(ctx,opts){
   return true;
  }finally{ctx.restore();}
 }
-root.NightmareGearArt={resolve,warm,ready,draw};
+root.NightmareGearArt={resolve,compose,displayName,warm,ready,draw};
 })(typeof window!=="undefined"?window:globalThis);

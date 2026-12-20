@@ -7,7 +7,7 @@ const box={assert:a,ops,localStorage:{getItem:k=>saved[k],setItem(k,v){saved[k]=
 },addEventListener(){},requestAnimationFrame(){},performance:{now:()=>10000}};
 box.window=box;
 const page=fs.readFileSync('client/index.html','utf8');
-a.equal((page.match(/gearV2Ui:1/g)||[]).length,2);a.ok(page.includes('<script src="./gear-image-art.js?v=2" defer>'));
+a.equal((page.match(/gearV2Ui:1/g)||[]).length,2);a.ok(page.includes('<script src="./gear-image-art.js?v=3" defer>'));
 const exercise=`
 assert.equal(refreshGearCatalog().items.length,48);
 for(const d of dreamSites){
@@ -32,7 +32,7 @@ t=16;localGear.equipped={hand:makeGear('g2-sword-steel'),cloak:makeGear('g2-cloa
 mobs=[{x:191,y:246,hp:10,id:44,theme:'spider'}];localAutoAttack();
 assert.equal(mobs[0].hp,8.75,'dark cloak does not self-buff in solo');
 const draws=[],skip=new Set();
-globalThis.NightmareGearArt={ready(_id,o){return !skip.has(o.stage)},resolve(_id,o){return {closed:!o.city}},
+globalThis.NightmareGearArt={displayName(){return null},compose(e,city){return e.hat?{id:e.hat,stage:"hat",face:city}:e.cloak?{id:e.cloak,stage:"hood",face:true}:null},ready(_id,o){return !skip.has(o.stage)},resolve(_id,o){return {closed:!o.city}},
  draw(_ctx,o){draws.push(o);return !skip.has(o.stage)}};
 const layers=Array.from({length:6},(_,i)=>({img:{key:i},x:120,y:180,osc:0}));
 layers.bare={img:{key:'face'},x:120,y:134,osc:0};
