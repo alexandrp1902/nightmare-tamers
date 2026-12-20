@@ -69,7 +69,7 @@ assert.notEqual(art[5][0],avatarLayers({...caseA,hair:1})[5][0]);
 const top=avatarLayers({...caseA,top:3});assert.notEqual(art[2][0],top[2][0]);assert.notEqual(art[4][0],top[4][0]);assert.equal(art[5][0],top[5][0]);
 const bottom=avatarLayers({...caseA,pants:2});assert.notEqual(art[0][0],bottom[0][0]);assert.equal(art[4][0],bottom[4][0]);
 openCreator();assert.equal(mode,'creator');assert.equal($('creator').hidden,false);creation={...caseA};launchCreator(45);assert.deepEqual(activeLook,caseA);assert.equal(total,45);assert.equal($('creator').hidden,true);
-assert.equal(Object.keys(sp).length,17);
+assert.equal(Object.keys(sp).length,36);
 preset('combo');assert.ok(sets.light.includes('ember'));assert.equal(new Set(sets.light).size,4);
 begin(45);testEnter();fire('ice',{x:player.x+40,y:player.y});const center={x:player.x+40,y:player.y};mobs.push({...center,id:891,hp:4,s:0});fire('ember',center);assert.equal(orbs.length,1);t+=.34;tick(.01);assert.equal(orbs.length,0);assert.ok(!mobs.find(m=>m.id===891));assert.ok(fx.some(f=>f.style==='steam'));
 $('mage').value='dark';preset('mobile');assert.ok(sets.dark.includes('dash'));assert.ok(!sets.dark.includes('heal'));begin(45);testEnter();const px0=player.x;fire('dash',{x:px0+100,y:player.y});assert.ok(player.x>px0+70);
@@ -83,7 +83,25 @@ for(const k of ['fire','frostline','voltline']){fire(k,{x:player.x+105,y:player.
 $('mage').value='light';launchCreator(300);assert.equal(slots.filter(Boolean).length,1);assert.equal(slots[0],'ray');testEnter();assert.equal(skillMenuAllowed(),false);t=1;
 for(let i=0;i<4;i++)hit({id:1000+i,x:player.x+i,y:player.y,hp:1},1);
 assert.equal(essence.length,4);assert.equal(xp,0);assert.equal(level,1);xpStep();assert.equal(level,1);t+=.5;xpStep();assert.equal(level,2);assert.equal(skillPoints,1);
-$('veil').onclick();assert.equal(skillMenuAllowed(),true);assert.equal(level,2);openTree();assert.equal(purchase('ember'),false);assert.equal(purchase('fire'),true);assert.equal(skillPoints,0);assert.equal(slots[1],'fire');skillPoints=2;assert.equal(purchase('ember'),true);assert.equal(purchase('fire'),true);assert.equal(bonus('fire'),1);assert.equal(purchase('dash'),false);closeTree();returnCareer();assert.equal(level,2);assert.equal(slots[1],'fire');
+$('veil').onclick();assert.equal(skillMenuAllowed(),true);assert.equal(level,2);openTree();assert.equal(purchase('ember'),false);assert.equal(purchase('fire'),true);assert.equal(skillPoints,0);assert.equal(slots[1],'fire');skillPoints=2;assert.equal(purchase('ember'),true);assert.equal(purchase('fire'),true);assert.equal(bonus('fire'),.62);assert.equal(purchase('dash'),false);closeTree();returnCareer();assert.equal(level,2);assert.equal(slots[1],'fire');
+// New talent trees: one school per tab, allegiance, five ranks, rapid attacks and area utility.
+$('mage').value='dark';launchCreator(300);openTree();
+assert.equal(branch,'dark');assert.equal($('treeTabs').children.length,5);
+assert.equal($('treeTabs').children.at(-1).textContent,'Тьма');assert.ok(!$('treeTabs').children.some(b=>b.textContent==='Свет'));
+skillPoints=20;assert.equal(purchase('dawn'),false);assert.equal(purchase('stoneWall'),false);
+assert.equal(purchase('firefly','haste'),false);assert.equal(purchase('firefly'),true);
+assert.equal(purchase('firefly','haste'),true);assert.equal(cooldown('firefly'),.9);
+assert.equal(purchase('firefly','power'),true);assert.equal(purchase('firefly','power'),true);
+assert.equal(purchase('firefly','power'),true);assert.equal(purchase('firefly','power'),false);
+assert.equal(purchase('earth'),true);assert.equal(purchase('stoneWall'),true);closeTree();testEnter();
+fire('stoneWall',{x:230,y:245});assert.equal(walls.length,1);
+const testSpider={x:201,y:245,hp:8,s:40};moveWorld(testSpider,65,0,7);assert.ok(testSpider.x<223);assert.equal(testSpider.hp,8);
+mobs=[{id:2000,x:210,y:245,hp:8}];fire('firefly',player);assert.ok(mobs[0].hp<8);assert.equal(target,2000);assert.ok(fx.some(f=>f.kind==='dart'));
+const oldPlayer=player.x;fire('blink',{x:oldPlayer+65,y:245});assert.ok(player.x>oldPlayer);
+player.hp=40;fire('renewal',player);assert.ok(player.hp>40);
+$('veil').onclick();assert.equal(walls.length,0);
+
+$('mage').value='light';resetProgress('light');
 // Campaign progression, rendering and direct sandbox access for all five dreams.
 begin(300);
 assert.equal(nearDream(-35,109),null,'old bedroom no longer activates the portal');

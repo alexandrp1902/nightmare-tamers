@@ -18,6 +18,9 @@ BOUNDS = WORLD['bounds']
 SPAWN = (180, 245)
 DREAMS = WORLD['dreams']
 SPELLS = WORLD['spells']
+BOOK_PATH = Path(__file__).with_name('spellbook.json')
+BOOK = json.loads(BOOK_PATH.read_text(encoding='utf-8')) if BOOK_PATH.exists() else {}
+
 DURATION = 300
 LEASE = 30
 STALE_INPUT = .55
@@ -29,25 +32,26 @@ for rect in WORLD['solid']:
         for i in range(int((x-18)//64),int((x+w+18)//64)+1):
             GRID[i,j].append(rect)
 
-def blocked(x, y, r=10):
+def hit_rect(x,y,r,rect):
+    ox,oy,w,h=rect
+    px,py=max(ox,min(x,ox+w)),max(oy,min(y,oy+h))
+    return (x-px)**2+(y-py)**2 < r*r
+
+def blocked(x, y, r=10, walls=()):
     if x < BOUNDS['l']+r or x > BOUNDS['r']-r or y < BOUNDS['u']+r or y > BOUNDS['d']-r:
         return True
-    for ox,oy,w,h in GRID[x//64,y//64]:
-        px,py = max(ox,min(x,ox+w)),max(oy,min(y,oy+h))
-        if (x-px)**2+(y-py)**2 < r*r:
-            return True
-    return False
+    return any(hit_rect(x,y,r,rect) for rect in GRID[x//64,y//64]) or any(hit_rect(x,y,r,w['rect']) for w in walls)
 
-def line_of_sight(x,y,xx,yy):
-    n=max(1,math.ceil(math.hypot(xx-x,yy-y)/9))
-    return not any(blocked(x+(xx-x)*i/n,y+(yy-y)*i/n,3) for i in range(1,n))
+def line_of_sight(x,y,xx,yy,walls=(),radius=3):
+    n=max(1,math.ceil(math.hypot(xx-x,yy-y)/(6 if walls else 9)))
+    return not any(blocked(x+(xx-x)*i/n,y+(yy-y)*i/n,radius,walls) for i in range(1,n))
 
-def move(p, dx, dy, r=10):
+def move(p, dx, dy, r=10, walls=()):
     n=max(1,math.ceil(math.hypot(dx,dy)/6))
     for _ in range(n):
-        if not blocked(p['x']+dx/n,p['y'],r):
+        if not blocked(p['x']+dx/n,p['y'],r,walls):
             p['x']+=dx/n
-        if not blocked(p['x'],p['y']+dy/n,r):
+        if not blocked(p['x'],p['y']+dy/n,r,walls):
             p['y']+=dy/n
 
 def distance(p,q):
@@ -74,6 +78,38 @@ def free_near(x,y,rng,lo,hi,tries=24):
 def direction(dx,dy):
     d=math.hypot(dx,dy) or 1
     return dx/d,dy/d
+
+def overlap(a,b,pad=0):
+    x,y,w,h=a
+    xx,yy,ww,hh=b
+    return x-pad<xx+ww and x+w+pad>xx and y-pad<yy+hh and y+h+pad>yy
+
+def route_waypoint(m,p,walls):
+    # Use the expanded corners of the first small, temporary barrier in the
+    # path. Prefer arrows with a clear final leg; commit to the corner until
+    # directly visible again so pursuit cannot keep changing sides.
+    x,y=m['x'],m['y']
+    px,py=p['x'],p['y']
+    if not walls or line_of_sight(x,y,px,py,walls,7):
+        m.pop('detour',None)
+        return px,py
+    if not line_of_sight(x,y,px,py,radius=7):
+        m.pop('detour',None)
+        return px,py
+    for wall in sorted(walls,key=lambda w:distance(w,m)):
+        if line_of_sight(x,y,px,py,(wall,),7):
+            continue
+        l,t,w,h=wall['rect']; gap=10
+        corners=((l-gap,t-gap),(l+w+gap,t-gap),(l-gap,t+h+gap),(l+w+gap,t+h+gap))
+        prev=m.get('detour')
+        if prev and prev[0]==wall['id'] and math.hypot(x-prev[1],y-prev[2])>4 and line_of_sight(x,y,prev[1],prev[2],walls,7):
+            return prev[1],prev[2]
+        choices=[(cx,cy) for cx,cy in corners if math.hypot(x-cx,y-cy)>4 and not blocked(cx,cy,7,walls) and line_of_sight(x,y,cx,cy,walls,7)]
+        if choices:
+            cx,cy=min(choices,key=lambda c:(not line_of_sight(c[0],c[1],px,py,walls,7),math.hypot(x-c[0],y-c[1])+math.hypot(px-c[0],py-c[1])))
+            m['detour']=(wall['id'],cx,cy)
+            return cx,cy
+    return px,py
 
 class Game:
     def __init__(self, clock=time.monotonic, rng=None):
@@ -129,12 +165,16 @@ class Game:
         for name in requested[:4] if isinstance(requested,list) else ():
             if isinstance(name,str) and name in allowed and name not in deck:
                 deck.append(name)
-        if not deck:
+        progression=data.get('progression') is True
+        starter='shadow' if shade else 'ray'
+        if progression:
+            deck=[starter]
+        elif not deck:
             deck=['shadow','mist','veil','ice'] if shade else ['ray','wave','shield','ice']
-        p=dict(id=self.next_id(),x=SPAWN[0],y=SPAWN[1],hp=100,face=1,color=self.rng.randrange(6),mx=0,my=0,seen=now,input_at=now,seq=0,room=None,origin=SPAWN,deck=deck,cd={},inv=0,shield=0,message=None,kills=0)
+        p=dict(id=self.next_id(),x=SPAWN[0],y=SPAWN[1],hp=100,face=1,color=self.rng.randrange(6),mx=0,my=0,seen=now,input_at=now,seq=0,room=None,origin=SPAWN,deck=deck,cd={},inv=0,shield=0,message=None,kills=0,side='dark' if shade else 'light',progression=progression,xp=0,level=1,points=0,ranks={starter:{'power':1,'haste':0}} if progression else {})
         self.players[token]=p
         self.cond.notify_all()
-        return 200, dict(self.state(p), token=token, slots=deck)
+        return 200, dict(self.state(p), token=token)
 
     def disconnect(self,token,p):
         self.players.pop(token,None)
@@ -144,6 +184,55 @@ class Game:
 
     def members(self,r):
         return [p for p in self.players.values() if p['room']==r['id']]
+
+    def spell_allowed(self,p,k):
+        if k in BOOK:
+            school=BOOK[k].get('school')
+            if school in ('light','dark'):
+                return p['side']==school
+            # Honor the original faction rule for legacy definitions without
+            # school metadata as well.
+            if k not in SPELLS or school:
+                return True
+        return k in WORLD['shared'] or k in WORLD['schools'][p['side']]
+
+    def train(self,p,data):
+        k=data.get('spell')
+        stat=data.get('upgrade')
+        if not p['progression'] or p['points']<1 or not isinstance(k,str) or not self.spell_allowed(p,k) or stat not in ('power','haste'):
+            return
+        ranks=p['ranks']
+        if any(ranks.get(req,{}).get('power',0)<1 for req in BOOK.get(k,{}).get('requires',[])):
+            return
+        r=ranks.get(k,{'power':0,'haste':0})
+        if sum(r.values())>=5 or (stat=='haste' and r['power']==0):
+            return
+        r[stat]+=1
+        p['points']-=1
+        ranks[k]=r
+
+    def loadout(self,p,slots):
+        if not p['progression'] or not isinstance(slots,list):
+            return
+        new=[]
+        for k in slots[:4]:
+            if k is None:
+                new.append(None)
+            elif isinstance(k,str) and k not in new and p['ranks'].get(k,{}).get('power',0)>0:
+                new.append(k)
+            else:
+                return
+        if any(new):
+            p['deck']=new
+
+    def award_xp(self,p,amount):
+        p['xp']+=amount
+        needed=4+(p['level']-1)*3
+        while p['xp']>=needed:
+            p['xp']-=needed
+            p['level']+=1
+            p['points']+=1
+            needed=4+(p['level']-1)*3
 
     def step(self,data):
         now=self.now()
@@ -166,8 +255,12 @@ class Game:
         if action=='disconnect':
             self.disconnect(token,p)
             return 200, {'ok':True}
-        if action=='enter' and p['room'] is None:
+        if p['room'] is None and action=='enter':
             self.enter(p,now)
+        elif p['room'] is None and action=='upgrade':
+            self.train(p,data)
+        elif p['room'] is None and action=='loadout':
+            self.loadout(p,data.get('slots'))
         elif p['room'] is not None and type(data.get('room')) is int and data['room']==p['room']:
             r=self.rooms[p['room']]
             if action=='exit':
@@ -185,7 +278,7 @@ class Game:
         if len(self.rooms)>=MAX_USERS:
             return
         rid=self.next_id()
-        r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0)
+        r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0,walls=[],orbs=[])
         self.rooms[rid]=r
         for q in peers:
             q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,cd={},inv=0,shield=0,message='entered',kills=0)
@@ -200,13 +293,15 @@ class Game:
         now=self.now()
         r=self.rooms.get(p['room'])
         players=[{k:q[k] for k in ('id','x','y','hp','color','face')} for q in self.players.values() if q is not p and q['room']==p['room']]
-        snap=dict(me={k:p[k] for k in ('id','x','y','hp','face','kills')},players=players,room=None,cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
+        snap=dict(me={k:p[k] for k in ('id','x','y','hp','face','kills','xp','level')},players=players,room=None,slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         p['message']=None
         if r:
             snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=max(0,DURATION-(now-r['start'])),kills=r['kills'],
               mobs=[{k:m[k] for k in ('id','x','y','theme','hp','max','boss','phase')} for m in r['mobs']],
               warnings=[{**z,'at':z['at']-r['start'],'start':z['start']-r['start']} for z in r['warnings']],
-              effects=[f for f in r['fx']],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']])
+              effects=[f for f in r['fx']],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
+              walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now)) for w in r['walls'] if w['end']>now],
+              orbs=[{k:o[k] for k in ('id','x','y')} for o in r['orbs']])
         return snap
 
     def make_mob(self,r,p,is_boss,wave,now):
@@ -253,6 +348,13 @@ class Game:
             if all(p['hp']<=0 for p in peers):
                 self.finish(r,'lose')
             return
+        r['walls']=[w for w in r['walls'] if w['end']>now]
+        r['orbs']=[o for o in r['orbs'] if o['end']>now]
+        for o in r['orbs'][:]:
+            collector=min((p for p in live if p['progression'] and distance(p,o)<20 and line_of_sight(p['x'],p['y'],o['x'],o['y'])),key=lambda p:distance(p,o),default=None)
+            if collector:
+                self.award_xp(collector,1)
+                r['orbs'].remove(o)
         elapsed=now-r['start']
         wave=min(5,1+int(elapsed/(DURATION/5)))
         if elapsed>=DURATION and not r['boss']:
@@ -290,7 +392,7 @@ class Game:
         for m in r['mobs']:
             p=min(live,key=lambda p:distance(p,m))
             d=distance(p,m)
-            seeing=line_of_sight(m['x'],m['y'],p['x'],p['y'])
+            seeing=line_of_sight(m['x'],m['y'],p['x'],p['y'],r['walls'])
             if m['boss']:
                 if r['warnings']:
                     continue
@@ -299,18 +401,26 @@ class Game:
                     continue
             speed=m['s']*dt*(.5 if m['slow']>now else 1)
             if d>(33 if m['boss'] else 11):
-                dx,dy=direction(p['x']-m['x'],p['y']-m['y'])
+                tx,ty=route_waypoint(m,p,r['walls'])
+                dx,dy=direction(tx-m['x'],ty-m['y'])
                 ox,oy=m['x'],m['y']
-                move(m,dx*speed,dy*speed,7)
+                move(m,dx*speed,dy*speed,7,r['walls'])
                 if math.hypot(ox-m['x'],oy-m['y'])<speed*.2:
                     sign=-1 if m['id']%2 else 1
-                    move(m,-dy*speed*sign,dx*speed*sign,7)
+                    move(m,-dy*speed*sign,dx*speed*sign,7,r['walls'])
             if not m['boss'] and d<22 and seeing and p['inv']<=now and p['shield']<=now:
                 p.update(hp=max(0,p['hp']-(6+wave)),inv=now+.84)
 
     def cast(self,p,r,data,now):
         k=data.get('spell')
         if not isinstance(k,str) or k not in p['deck'] or p['cd'].get(k,0)>now:
+            return
+        trained=p['ranks'].get(k,{})
+        bonus=1+.22*max(0,trained.get('power',1)-1)
+        haste=1-.10*trained.get('haste',0)
+        spec=BOOK.get(k,{}) if p['progression'] else {}
+        if spec.get('mode'):
+            self.cast_book(p,r,k,spec,data,now,bonus,haste)
             return
         mode=SPELLS[k][3]
         x,y=number(data,'x',BOUNDS['l']-800,BOUNDS['r']+800,p['x']),number(data,'y',BOUNDS['u']-800,BOUNDS['d']+800,p['y'])
@@ -341,9 +451,9 @@ class Game:
                 targets+=sorted((m for m in choices if m is not target and distance(m,target)<76),key=lambda m:distance(m,target))[:3]
             dmg=3
         elif k in ('shield','veil'):
-            p['shield']=now+3.5
+            p['shield']=now+3.5*bonus
         elif k=='heal':
-            p['hp']=min(100,p['hp']+24)
+            p['hp']=min(100,p['hp']+24*bonus)
         else:
             targets=[m for m in r['mobs'] if distance(p,m)<95 and line_of_sight(p['x'],p['y'],m['x'],m['y'])]
             dmg=2
@@ -353,17 +463,113 @@ class Game:
             dx,dy=direction(x-p['x'],y-p['y'])
             move(p,dx*92,dy*92)
             p['inv']=now+.32
-        p['cd'][k]=now+SPELLS[k][2]
+        p['cd'][k]=now+SPELLS[k][2]*haste
+        self.damage_mobs(p,r,targets,lambda i:(1 if i and k=='chain' else dmg)*bonus,2.6 if k in ('ice','earth','frostline','shards') else 0,now)
+
+    def damage_mobs(self,p,r,targets,amount,slow,now):
         for i,m in enumerate(targets):
-            if k in ('ice','earth','frostline','shards'):
-                m['slow']=now+2.6
-            m['hp']-=1 if i and k=='chain' else dmg
+            if slow:
+                m['slow']=max(m['slow'],now+slow)
+            m['hp']-=amount(i)
             if m['hp']<=0:
                 r['kills']+=1;p['kills']+=1
                 if m['boss']:
+                    for peer in self.members(r):
+                        if peer['progression']:
+                            self.award_xp(peer,6)
                     self.finish(r,'win')
                     return
+                if len(r['orbs'])<100 and any(q['progression'] for q in self.members(r)):
+                    r['orbs'].append(dict(id=self.next_id(),x=m['x'],y=m['y'],end=now+35))
         r['mobs']=[m for m in r['mobs'] if m['hp']>0]
+
+    def put_wall(self,r,p,x,y,spec,now,bonus):
+        l=spec.get('length',96)
+        t=spec.get('thickness',spec.get('width',14))
+        # Perpendicular to the cast direction. A caster can still pass through
+        # the magic; the wall routes enemies and deals no damage.
+        w,h=(t,l) if abs(x-p['x'])>abs(y-p['y']) else (l,t)
+        rect=(x-w/2,y-h/2,w,h)
+        if len(r['walls'])>=14 or any(overlap(rect,raw,2) for raw in WORLD['solid']) or any(overlap(rect,o['rect'],10) for o in r['walls']):
+            return False
+        if any(blocked(xx,yy,4) for xx in (rect[0],rect[0]+w) for yy in (rect[1],rect[1]+h)):
+            return False
+        if any(hit_rect(m['x'],m['y'],9,rect) for m in r['mobs']):
+            return False
+        r['walls'].append(dict(id=self.next_id(),x=x,y=y,rect=rect,end=now+spec.get('duration',5)*bonus))
+        return True
+
+    def cast_book(self,p,r,k,spec,data,now,bonus,haste):
+        mode=spec['mode']
+        ox,oy=p['x'],p['y']
+        x=number(data,'x',BOUNDS['l']-800,BOUNDS['r']+800,ox)
+        y=number(data,'y',BOUNDS['u']-800,BOUNDS['d']+800,oy)
+        d=math.hypot(x-ox,y-oy)
+        L=spec.get('range',250 if mode=='line' else 180 if mode in ('target','healTarget') else 162)
+        rad=spec.get('radius',60)
+        width=spec.get('width',21)
+        healing=spec.get('heal',0)*bonus
+        if mode in ('point','healPoint','wall','blink') and (d>L or not line_of_sight(ox,oy,x,y)):
+            return
+        targets=[]
+        healed=[]
+        end_x,end_y=x,y
+        if mode=='line':
+            if d<8:
+                return
+            dx,dy=direction(x-ox,y-oy)
+            end_x,end_y=ox+dx*L,oy+dy*L
+            for m in r['mobs']:
+                xx,yy=m['x']-ox,m['y']-oy
+                if 0<=xx*dx+yy*dy<=L and abs(yy*dx-xx*dy)<width+(9 if m['boss'] else 0) and line_of_sight(ox,oy,m['x'],m['y']):
+                    targets.append(m)
+        elif mode in ('point','selfArea'):
+            if mode=='selfArea':
+                x,y=ox,oy
+            targets=[m for m in r['mobs'] if math.hypot(x-m['x'],y-m['y'])<rad and line_of_sight(x,y,m['x'],m['y'])]
+        elif mode=='target':
+            available=[m for m in r['mobs'] if distance(m,p)<=L and line_of_sight(ox,oy,m['x'],m['y'])]
+            if not available:
+                return
+            m=min(available,key=lambda m:(m['id']!=data.get('target'),distance(m,p)))
+            x,y=m['x'],m['y']
+            targets=[m]
+            if healing:
+                healed=[p]
+        elif mode=='healTarget':
+            available=[q for q in self.members(r) if q['hp']>0 and distance(q,p)<=L and line_of_sight(ox,oy,q['x'],q['y'])]
+            ally=data.get('ally')
+            q=next((q for q in available if type(ally) is int and q['id']==ally),None)
+            if not q:
+                q=min((q for q in available if q is not p and q['hp']<100),key=lambda q:distance(q,p),default=p)
+            x,y=q['x'],q['y']
+            healed=[q]
+        elif mode in ('healPoint','healAura'):
+            if mode=='healAura':
+                x,y=ox,oy
+            healed=[q for q in self.members(r) if q['hp']>0 and math.hypot(x-q['x'],y-q['y'])<=rad and line_of_sight(x,y,q['x'],q['y'])]
+        elif mode=='wall':
+            if not self.put_wall(r,p,x,y,spec,now,bonus):
+                return
+        elif mode=='blink':
+            if d<8 or blocked(x,y,10):
+                return
+            # Don't jump through buildings or locked doors. Sample the
+            # entire path at player radius before applying the endpoint.
+            if not line_of_sight(ox,oy,x,y,radius=10):
+                return
+            p.update(x=x,y=y,inv=max(p['inv'],now+.25))
+        else:
+            return
+        if mode!='line':
+            end_x,end_y=x,y
+        for q in healed:
+            q['hp']=min(100,q['hp']+healing)
+        if len(r['fx'])<80:
+            r['fx'].append(dict(id=self.next_id(),spell=k,x=x,y=y,ox=ox,oy=oy,at=now-r['start'],radius=rad,range=L,width=width,targets=[q['id'] for q in healed]+[m['id'] for m in targets],endX=end_x,endY=end_y))
+        p['cd'][k]=now+spec['cd']*haste
+        if targets:
+            self.damage_mobs(p,r,targets,lambda i:spec.get('damage',0)*bonus,spec.get('slow',0),now)
 
 class HttpServer(ThreadingMixIn,HTTPServer):
     daemon_threads=True
