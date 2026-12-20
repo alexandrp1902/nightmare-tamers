@@ -338,12 +338,12 @@ const gameRoot=document.querySelector('main');
 for(const event of ['selectstart','contextmenu','dragstart'])gameRoot.addEventListener(event,e=>{if(!e.target.closest?.('select,option,input,textarea,[contenteditable]'))e.preventDefault()});
 const $=id=>document.getElementById(id), c=$('map'), field=$('field'), buttons=document.querySelector('.controls');
 let ctx=c.getContext('2d');
-const W=360,H=490, sp={ice:['❄','Лужа',6,'ground'],ray:['☀','Луч',1.2,'line'],wave:['✺','Волна',9,'self'],shield:['⬡','Щит',12,'self'],spark:['ϟ','Искра',2,'target'],fire:['♨','Огонёк',4,'line'],earth:['✿','Корни',8,'ground'],shadow:['☾','Теневой луч',1.2,'line'],mist:['◌','Туман',9,'self'],veil:['◈','Покров',12,'self'],ember:['●','Огненный шар',5,'ground'],chain:['ϟ','Цепная молния',7,'target'],shards:['❅','Осколки льда',5,'line'],heal:['✚','Исцеление',10,'self'],dash:['➤','Теневой рывок',7,'line'],frostline:['❆','Морозная струя',4,'line'],voltline:['ϟ','Электрический луч',4.5,'line']};
+const W=360,H=490, sp={ice:['❄','Лужа',6,'ground'],ray:['☀','Луч',1.2,'line'],wave:['✺','Волна',9,'self'],shield:['⬡','Щит',12,'self'],spark:['ϟ','Искра',2,'target'],fire:['♨','Огненный поток',4,'line'],earth:['✿','Корни',8,'ground'],shadow:['☾','Теневой луч',1.2,'line'],mist:['◌','Туман',9,'self'],veil:['◈','Покров',12,'self'],ember:['●','Огненный шар',5,'ground'],chain:['ϟ','Цепная молния',7,'target'],shards:['❅','Осколки льда',5,'line'],heal:['✚','Исцеление',10,'self'],dash:['➤','Теневой рывок',7,'line'],frostline:['❆','Морозная струя',4,'line'],voltline:['ϟ','Электрический луч',4.5,'line']};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), dist=(x,y,a,b)=>Math.hypot(x-a,y-b), rand=(n)=>Math.random()*n;
 const academy={light:['ray','wave','shield','heal'],dark:['shadow','mist','veil','dash']}, shared=['ice','fire','earth','spark','ember','chain','shards','frostline','voltline'], sets={light:['ice','ray','wave','shield'],dark:['ice','shadow','mist','veil']};
 let mage='light';
 const spellText={
- ice:['Лёд · область','Ледяное пятно: задевает и замедляет паучков. Огненный шар на льду создаёт пар.','#a8f3ff'],ray:['Свет · линия','Слабый луч сквозь ряд паучков. Быстро откатывается.','#ffdf94'],wave:['Свет · вокруг себя','Расчищает круг вокруг героя и отталкивает паучков.','#ffe0a6'],shield:['Свет · на себя','Щит от прикосновений на 3,5 секунды.','#abd9ff'],spark:['Электричество · цель','Выбери паучка, затем ударь его искрой.','#ffe28c'],fire:['Огонь · линия','Широкая огненная полоса поражает всех на пути.','#ff9e7b'],earth:['Земля · область','Корни ненадолго останавливают паучков, затем замедляют их.','#b6ec8f'],shadow:['Тьма · линия','Частый слабый луч поражает ряд паучков.','#d7adff'],mist:['Тьма · вокруг себя','Отталкивает ближайших паучков тёмной волной.','#e0aaff'],veil:['Тьма · на себя','Теневой покров защищает 3,5 секунды.','#c5a6ff'],ember:['Огонь · область','Шар летит к точке и взрывается. По льду удар сильнее.','#ffab77'],chain:['Электричество · цель','От выбранного паучка молния перескакивает ещё на трёх.','#ffec98'],shards:['Лёд · конус','Три ледяных осколка разлетаются веером и тормозят паучков.','#9ae9ff'],heal:['Свет · на себя','Восстанавливает 24 здоровья. Не тратится при полном здоровье.','#c0f397'],dash:['Тьма · направление','Короткий рывок через паучков с уроном по пути.','#dbabff'],frostline:['Лёд · линия','Холодная струя задевает и долго замедляет строй паучков.','#9debff'],voltline:['Электричество · линия','Узкая электрическая дуга проходит через строй паучков.','#ffed99']
+ ice:['Лёд · область','Ледяное пятно: задевает и замедляет паучков. Огненный шар на льду создаёт пар.','#a8f3ff'],ray:['Свет · линия','Слабый луч сквозь ряд паучков. Быстро откатывается.','#ffdf94'],wave:['Свет · вокруг себя','Расчищает круг вокруг героя и отталкивает паучков.','#ffe0a6'],shield:['Свет · на себя','Щит от прикосновений на 3,5 секунды.','#abd9ff'],spark:['Электричество · цель','Выбери паучка, затем ударь его искрой.','#ffe28c'],fire:['Огонь · линия','Сплошной поток пламени бьёт вперёд и поражает всех на пути.','#ff9e7b'],earth:['Земля · область','Корни ненадолго останавливают паучков, затем замедляют их.','#b6ec8f'],shadow:['Тьма · линия','Частый слабый луч поражает ряд паучков.','#d7adff'],mist:['Тьма · вокруг себя','Отталкивает ближайших паучков тёмной волной.','#e0aaff'],veil:['Тьма · на себя','Теневой покров защищает 3,5 секунды.','#c5a6ff'],ember:['Огонь · область','Шар летит к точке и взрывается. По льду удар сильнее.','#ffab77'],chain:['Электричество · цель','От выбранного паучка молния перескакивает ещё на трёх.','#ffec98'],shards:['Лёд · конус','Три ледяных осколка разлетаются веером и тормозят паучков.','#9ae9ff'],heal:['Свет · на себя','Восстанавливает 24 здоровья. Не тратится при полном здоровье.','#c0f397'],dash:['Тьма · направление','Короткий рывок через паучков с уроном по пути.','#dbabff'],frostline:['Лёд · линия','Холодная струя задевает и долго замедляет строй паучков.','#9debff'],voltline:['Электричество · линия','Узкая электрическая дуга проходит через строй паучков.','#ffed99']
 };
 const catalog={"fire":{"school":"fire","requires":[]},"ember":{"school":"fire","requires":["fire"]},"ice":{"school":"ice","requires":[]},"shards":{"school":"ice","requires":["ice"]},"frostline":{"school":"ice","requires":["shards"]},"earth":{"school":"earth","requires":[]},"spark":{"school":"storm","requires":[]},"chain":{"school":"storm","requires":["spark"]},"voltline":{"school":"storm","requires":["chain"]},"ray":{"school":"light","requires":[]},"shield":{"school":"light","requires":["ray"]},"wave":{"school":"light","requires":["shield"]},"heal":{"school":"light","requires":["shield"]},"shadow":{"school":"dark","requires":[]},"veil":{"school":"dark","requires":["shadow"]},"mist":{"school":"dark","requires":["veil"]},"dash":{"school":"dark","requires":["veil"]},"firefly":{"icon":"✦","label":"Огонёк","school":"fire","mode":"target","cd":1,"damage":1,"range":165,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":[],"note":"Огонёк в одну цель. Если цель не выбрана, летит в ближайшего врага."},"scatterfire":{"icon":"✹","label":"Искры вокруг","school":"fire","mode":"selfArea","cd":3.2,"damage":0.8,"range":0,"radius":70,"width":0,"slow":0,"duration":0,"heal":0,"requires":["firefly"],"note":"Быстрая россыпь огоньков задевает врагов вокруг мага."},"inferno":{"icon":"🔥","label":"Огненная струя","school":"fire","mode":"line","cd":8,"damage":4,"range":270,"radius":0,"width":29,"slow":0,"duration":0,"heal":0,"requires":["fire","scatterfire"],"note":"Широкая и мощная струя пламени. Долго восстанавливается."},"frostRing":{"icon":"❄","label":"Морозное кольцо","school":"ice","mode":"selfArea","cd":4.4,"damage":1.5,"range":0,"radius":81,"width":0,"slow":2.3,"duration":0,"heal":0,"requires":["ice"],"note":"Волна мороза вокруг мага наносит урон и замедляет."},"glacier":{"icon":"❅","label":"Ледяной поток","school":"ice","mode":"line","cd":8,"damage":3.4,"range":245,"radius":0,"width":26,"slow":3.2,"duration":0,"heal":0,"requires":["frostRing"],"note":"Мощная холодная струя замедляет всех на линии."},"stoneWall":{"icon":"▥","label":"Каменная стена","school":"earth","mode":"wall","cd":9,"damage":0,"range":130,"radius":0,"width":14,"slow":0,"duration":5,"heal":0,"requires":["earth"],"note":"Временная преграда поперёк направления. Паучки обходят её; урона нет."},"quake":{"icon":"◉","label":"Землетрясение","school":"earth","mode":"point","cd":9,"damage":3.5,"range":155,"radius":70,"width":0,"slow":1.9,"duration":0,"heal":0,"requires":["stoneWall"],"note":"Земля дрожит в отмеченной области, замедляя врагов."},"thorn":{"icon":"❋","label":"Колючка","school":"earth","mode":"target","cd":1.7,"damage":1.2,"range":155,"radius":0,"width":0,"slow":1.2,"duration":0,"heal":0,"requires":[],"note":"Быстрый точечный удар растением. Ненадолго тормозит цель."},"staticTap":{"icon":"ϟ","label":"Щелчок","school":"storm","mode":"target","cd":1.1,"damage":1,"range":170,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":[],"note":"Слабый, зато частый электрический разряд в одну цель."},"thunder":{"icon":"ϟ","label":"Громовой луч","school":"storm","mode":"line","cd":8.5,"damage":4.6,"range":260,"radius":0,"width":21,"slow":0,"duration":0,"heal":0,"requires":["voltline"],"note":"Сильный разряд на длинной линии."},"blink":{"icon":"✧","label":"Скачок","school":"storm","mode":"blink","cd":8,"damage":0,"range":116,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":["staticTap"],"note":"Мгновенный скачок в отмеченную точку. Сквозь стены не проходит."},"dawn":{"icon":"✚","label":"Тёплый свет","school":"light","mode":"healTarget","cd":5.7,"damage":0,"range":175,"radius":0,"width":0,"slow":0,"duration":0,"heal":29,"requires":["heal"],"note":"Коснись союзника в кошмаре и нажми умение. Без выбора лечит ближайшего раненого или себя."},"sanctuary":{"icon":"❋","label":"Светлая поляна","school":"light","mode":"healPoint","cd":10,"damage":0,"range":162,"radius":79,"width":0,"slow":0,"duration":0,"heal":26,"requires":["dawn"],"note":"Отметь область: восстанавливает здоровье всем союзникам в круге."},"renewal":{"icon":"✺","label":"Круг заботы","school":"light","mode":"healAura","cd":8,"damage":0,"range":0,"radius":97,"width":0,"slow":0,"duration":0,"heal":22,"requires":["dawn"],"note":"Сразу лечит себя и союзников вокруг."},"sunbeam":{"icon":"☀","label":"Солнечный луч","school":"light","mode":"line","cd":7.5,"damage":5,"range":258,"radius":0,"width":24,"slow":0,"duration":0,"heal":0,"requires":["wave"],"note":"Редкий мощный луч света."},"dusk":{"icon":"☾","label":"Луч затмения","school":"dark","mode":"line","cd":7.5,"damage":4.8,"range":253,"radius":0,"width":23,"slow":0,"duration":0,"heal":0,"requires":["mist"],"note":"Сильный фиолетовый луч тёмной магии."},"nightstep":{"icon":"✦","label":"Шаг по тени","school":"dark","mode":"blink","cd":6.5,"damage":0,"range":130,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":["dash"],"note":"Перепрыгни в выбранную точку. Не работает сквозь стены."},"siphon":{"icon":"◈","label":"Похититель теней","school":"dark","mode":"target","cd":5.8,"damage":2.5,"range":173,"radius":0,"width":0,"slow":0,"duration":0,"heal":17,"requires":["veil"],"note":"Бьёт по цели и возвращает здоровье магу."},"eclipse":{"icon":"◉","label":"Пятно затмения","school":"dark","mode":"point","cd":11,"damage":3.9,"range":155,"radius":72,"width":0,"slow":2,"duration":0,"heal":0,"requires":["dusk"],"note":"Тёмная область притормаживает и задевает всех врагов внутри."}};
 catalog.siphon.heal=0;catalog.siphon.lifesteal=.55;catalog.siphon.lifestealCap=10;
@@ -741,7 +741,7 @@ buttons.append(b)}}
 function press(k,at=null){if(mode!=='play'||treeOpen||inventoryOpen||!k||!slots.includes(k))return;if(!twilight||rewardPhase()){if(!twilight)hint('Магия доступна только в кошмаре');return}const type=sp[k][3];if((type==='line'||type==='ground')&&!at){cast=cast===k?'':k;aim=null;tipUntil=0;return}if((cd[k]||0)>t){hint('Заклинание ещё отдыхает');return}fire(k,at||player)}
 function hit(m,damage,knock=0){if(emergeProgress(m)<1)return;m.hp-=damage;m.flash=t+.15;if(knock&&!m.boss){let a=Math.atan2(m.y-player.y,m.x-player.x);moveWorld(m,Math.cos(a)*knock,Math.sin(a)*knock,7)}if(m.hp<=0&&!m.gone){m.gone=true;kills++;if(progression)essence.push({x:m.x,y:m.y,ready:t+.42});fx.push({kind:'pop',x:m.x,y:m.y,end:t+.45});if(kills%10===0)drops.push({x:m.x,y:m.y,end:t+16});if(target===m.id)target=null}}
 function fire(k,q){if((cd[k]||0)>t)return;if(net){if(player.hp>0&&twilight){networkAction('cast',{spell:k,x:q.x,y:q.y,target,ally:allyTarget});aim=null;}return;}const spellStart=activateSustained(k,q),upgraded=spellStart===null?newMagic(k,q):spellStart,extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59&&k==='ice')hit(m,spellDirectDamage(k));aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
-if(['ray','shadow','fire','frostline','voltline'].includes(k)){const len=dist(q.x,q.y,player.x,player.y);if(len<10){hint('Покажи направление чуть дальше');return}const dx=(q.x-player.x)/len,dy=(q.y-player.y)/len;fx.push({kind:'ray',color:k==='shadow'?'#c084fa':k==='fire'?'#ffa266':'#fff0a8',x:player.x,y:player.y,ex:player.x+dx*250,ey:player.y+dy*250,end:t+.32});elementalBeam(k,player.x,player.y,player.x+dx*250,player.y+dy*250);for(const m of mobs){const x=m.x-player.x,y=m.y-player.y;if(x*dx+y*dy>=0&&x*dx+y*dy<=250&&Math.abs(x*dy-y*dx)<(m.boss?34:21)&&sight(player.x,player.y,m.x,m.y)){if(k==='frostline')m.chill=t+2.6+bonus(k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,spellText[k][2],6,22)}sparkBurst(player.x,player.y,spellText[k][2],8,21)}}
+if(['ray','shadow','fire','frostline','voltline'].includes(k)){const len=dist(q.x,q.y,player.x,player.y);if(len<10){hint('Покажи направление чуть дальше');return}const dx=(q.x-player.x)/len,dy=(q.y-player.y)/len;if(k!=='fire')fx.push({kind:'ray',color:k==='shadow'?'#c084fa':'#fff0a8',x:player.x,y:player.y,ex:player.x+dx*250,ey:player.y+dy*250,end:t+.32});elementalBeam(k,player.x,player.y,player.x+dx*250,player.y+dy*250);for(const m of mobs){const x=m.x-player.x,y=m.y-player.y;if(x*dx+y*dy>=0&&x*dx+y*dy<=250&&Math.abs(x*dy-y*dx)<(m.boss?34:21)&&sight(player.x,player.y,m.x,m.y)){if(k==='frostline')m.chill=t+2.6+bonus(k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,spellText[k][2],6,22)}sparkBurst(player.x,player.y,spellText[k][2],8,21)}}
 if(k==='wave'||k==='mist'){fx.push({kind:'wave',color:k==='mist'?'#ddabff':'#ffdc9f',x:player.x,y:player.y,end:t+.45});for(const m of mobs)if(dist(m.x,m.y,player.x,player.y)<95)hit(m,spellDirectDamage(k),38)}
 if(k==='shield'||k==='veil'){shield=t+3.5+bonus(k)*1.4;aura(player.x,player.y,spellText[k][2],35);sparkBurst(player.x,player.y,spellText[k][2],14,33)}
 if(k==='spark'){const m=closestTarget();if(!m){hint('Нет цели поблизости');return}if(dist(m.x,m.y,player.x,player.y)>180||!sight(player.x,player.y,m.x,m.y)){hint('Цель далеко или за укрытием');return}arcTrail(player.x,player.y-8,m.x,m.y,'#ffec9d');hit(m,spellDirectDamage(k))}
@@ -2122,15 +2122,40 @@ function glow(x,y,r,col,a){
 }
 function polygon(x,y,r,n,col,angle=0){ctx.fillStyle=col;ctx.beginPath();for(let i=0;i<n;i++){const a=angle+i/n*Math.PI*2;i?ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r):ctx.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}ctx.closePath();ctx.fill()}
 function elementalBeam(kind,x,y,ex,ey){
- fx.push({kind:'element',elem:kind,x,y,ex,ey,start:t,end:t+(kind==='fire'?.65:.47),seed:Math.random()*10});
+ const flame=kind==='fire'||kind==='inferno';
+ if(flame){const dx=ex-x,dy=ey-y,L=Math.hypot(dx,dy)||1;x+=dx/L*10;y+=dy/L*10-11;ey-=11;}
+ fx.push({kind:'element',elem:kind,x,y,ex,ey,start:t,end:t+(kind==='inferno'?.94:flame?.77:.47),seed:Math.random()*10});
+}
+function paintFireStream(f,u,L){
+ const heavy=f.elem==='inferno',half=heavy?37:28;
+ const front=L*(1-(1-clamp(u/.32,0,1))**2.25);
+ const tail=L*.19*clamp((u-.61)/.39,0,1)**1.5;
+ const span=front-tail,fade=Math.min(1,u*19)*(1-clamp((u-.59)/.41,0,1)**1.35);
+ if(span<1||fade<=0)return;
+ const flow=f.seed-u*29;
+ const gradient=(x,stops)=>{const g=ctx.createLinearGradient(tail,0,x,0);for(const [p,c] of stops)g.addColorStop(p,c);return g};
+ function ribbon(len,scale,phase,col,alpha){
+  const N=32, edge=(z,sign)=>{
+   const mouth=Math.min(1,z*7),cap=(1-z**5)**.59;
+   const width=(3.8+half*Math.pow(z,.66))*cap;
+   const roll=Math.sin(z*26+flow+phase)*.14+Math.sin(z*43+flow*1.35+sign)*.075;
+   const sway=Math.sin(z*11+flow*.7+phase)*half*.19*mouth*cap;
+   return sway+sign*width*scale*(1+roll*mouth);
+  };
+  ctx.beginPath();for(let i=0;i<=N;i++){const z=i/N,x=tail+z*len,y=edge(z,1);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+  for(let i=N-1;i>=0;i--){const z=i/N;ctx.lineTo(tail+z*len,edge(z,-1));}
+  ctx.closePath();ctx.fillStyle=col;ctx.globalAlpha=fade*alpha;ctx.fill();
+ }
+ ribbon(span,1.31,0,gradient(front,[[0,'#ffb74e'],[.46,'#ff6c38'],[.83,'#ed332d'],[1,'#ed332d00']]),.23);
+ ribbon(span,1,0,gradient(front,[[0,'#fff2a1'],[.27,'#ffad38'],[.65,'#fe6c27'],[.91,'#f34d2c'],[1,'#ed321900']]),.94);
+ ribbon(span*.94,.70,1.85,gradient(front,[[0,'#fffbd9'],[.31,'#ffe488'],[.73,'#ff9b27'],[1,'#f3582700']]),.94);
+ ribbon(span*.81,.38,2.77,gradient(front,[[0,'#fffdf2'],[.32,'#ffeda1'],[.67,'#ffc035'],[1,'#ff692600']]),.97);
+ ctx.globalAlpha=1;
 }
 function paintElement(f){
  const u=clamp((t-f.start)/(f.end-f.start),0,1),p=1-u,dx=f.ex-f.x,dy=f.ey-f.y,L=Math.hypot(dx,dy)||1;
  ctx.save();ctx.translate(f.x,f.y);ctx.rotate(Math.atan2(dy,dx));
- if(f.elem==='fire'){
-  for(let i=0;i<25;i++){const along=((i/25+u*.55)%1)*L;const w=4+along/L*15;const y=Math.sin(i*3.41+u*12)*w;const r=(3+along/L*9)*(.8+.2*Math.sin(i+u*21));
-   glow(along,y,2.3*r,'#ff663eaa',p*.75);ctx.globalAlpha=p*.86;pathFlame(along,y,r,i%3===0?'#fff2a3':i%3===1?'#ff9c42':'#ff553b');ctx.globalAlpha=1;
-  }
+ if(f.elem==='fire'||f.elem==='inferno'){paintFireStream(f,u,L);
  }else if(f.elem==='frostline'){
   ctx.globalAlpha=p*.68;line(0,0,L,0,'#62bffe',15*p+2);ctx.globalAlpha=p;line(0,0,L,0,'#d7faff',4);
   for(let i=0;i<18;i++){const a=((i/18+u*.7)%1)*L,v=Math.sin(i*2.2+u*6)*(6+u*11);polygon(a,v,2+3*p,4,'#b8eeff',i+u);if(i%3===0){line(a-4,v,a+4,v,'#eafaff',1);line(a,v-4,a,v+4,'#eafaff',1)}}
@@ -2144,7 +2169,14 @@ function paintElement(f){
  }
  ctx.restore()
 }
-function pathFlame(x,y,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x+r*1.8,y);ctx.quadraticCurveTo(x-r*.8,y-r*1.5,x-r,y-r*.05);ctx.quadraticCurveTo(x-r*.4,y+r,x+r*1.8,y);ctx.fill()}
+function paintFirefly(f){
+ const p=clamp((t-f.start)/(f.end-f.start),0,1),x=f.x+(f.ex-f.x)*p,y=f.y+(f.ey-f.y)*p;
+ const a=Math.atan2(f.ey-f.y,f.ex-f.x);
+ glow(x,y,9,'#ff973d',.56);ctx.save();ctx.translate(x,y);ctx.rotate(a);
+ ctx.beginPath();ctx.moveTo(-8,0);ctx.quadraticCurveTo(-3,-.6,-1,-3);
+ ctx.bezierCurveTo(2,-4,4,-2,4,0);ctx.bezierCurveTo(4,3,1,4,-2,2);
+ ctx.closePath();ctx.fillStyle='#ff9f3c';ctx.fill();oval(1,0,2.1,2.0,'#fff0ad');ctx.restore();
+}
 
 function paintEmberFlight(p){
  const u=clamp((t-p.born)/(p.end-p.born),0,1),[x,y]=emberPoint(p,u),flicker=.6*Math.sin(t*73+p.x);
@@ -2196,7 +2228,7 @@ function drawMagic(){
   if(f.kind==='ember-impact'){paintEmberImpact(f);continue}
   if(f.kind==='gear-strike'){paintGearStrike(f);continue}
   if(f.kind==='element-pulse'){paintElementPulse(f);continue}
-  if(f.kind==='element'){paintElement(f);continue}if(f.kind==='dart'){const u=clamp((t-f.start)/(f.end-f.start),0,1),x=f.x+(f.ex-f.x)*u,y=f.y+(f.ey-f.y)*u;glow(x,y,18,f.color,.85);oval(x,y,4.5,4.5,f.color);oval(x,y,2,2,'#fff4b8');continue}if(!['burst','aura','arc','shard'].includes(f.kind))continue;
+  if(f.kind==='element'){paintElement(f);continue}if(f.kind==='dart'){if(f.sprite==='firefly'){paintFirefly(f);continue}const u=clamp((t-f.start)/(f.end-f.start),0,1),x=f.x+(f.ex-f.x)*u,y=f.y+(f.ey-f.y)*u;glow(x,y,18,f.color,.85);oval(x,y,4.5,4.5,f.color);oval(x,y,2,2,'#fff4b8');continue}if(!['burst','aura','arc','shard'].includes(f.kind))continue;
   const u=clamp((t-f.start)/(f.end-f.start),0,1),p=1-u;
   ctx.save();
   if(f.kind==='burst'){
@@ -2556,13 +2588,13 @@ function newMagic(k,q){
    if(m&&near(m,x,y,v.range))target=m.id;
   }else m=closestTarget(v.range);
   if(!near(m,x,y,v.range)){hint('Цель далеко или за укрытием');return false}
-  if(k==='firefly'){fx.push({kind:'dart',x,y:y-8,ex:m.x,ey:m.y-6,color:col,start:t,end:t+.22});sparkBurst(m.x,m.y,col,7,13)}
+  if(k==='firefly'){fx.push({kind:'dart',sprite:'firefly',x,y:y-8,ex:m.x,ey:m.y-6,color:col,start:t,end:t+.22})}
   else arcTrail(x,y-7,m.x,m.y,col);
   strike(m);
  }else if(mode==='line'){
   if(d<9){hint('Покажи направление чуть дальше');return false}
   const dx=(q.x-x)/d,dy=(q.y-y)/d;
-  elementalBeam(({inferno:'fire',glacier:'frostline',thunder:'voltline',sunbeam:'ray',dusk:'shadow'})[k]||'ray',x,y,x+dx*v.range,y+dy*v.range);
+  elementalBeam(({inferno:'inferno',glacier:'frostline',thunder:'voltline',sunbeam:'ray',dusk:'shadow'})[k]||'ray',x,y,x+dx*v.range,y+dy*v.range);
   for(const m of mobs){const a=m.x-x,b=m.y-y;if(near(m,x,y,v.range+18)&&a*dx+b*dy>0&&a*dx+b*dy<=v.range&&Math.abs(a*dy-b*dx)<v.width+(m.boss?13:0))strike(m)}
  }else if(mode==='selfArea'||mode==='point'){
   const self=mode==='selfArea',a=self?x:q.x,b=self?y:q.y;
@@ -3005,13 +3037,13 @@ function showOnlineSpell(f){
  }
  const col=spellText[k][2], origin={x:f.ox,y:f.oy};
  if(catalog[k]?.mode){const entry=catalog[k],r=f.radius||entry.radius||32;
-   if(entry.mode==='line'){const a=Math.atan2(f.y-f.oy,f.x-f.ox),d=f.range||entry.range;return elementalBeam(({inferno:'fire',glacier:'frostline',thunder:'voltline',sunbeam:'ray',dusk:'shadow'})[k]||'ray',f.ox,f.oy,f.ox+Math.cos(a)*d,f.oy+Math.sin(a)*d)}
+   if(entry.mode==='line'){const a=Math.atan2(f.y-f.oy,f.x-f.ox),d=f.range||entry.range;return elementalBeam(({inferno:'inferno',glacier:'frostline',thunder:'voltline',sunbeam:'ray',dusk:'shadow'})[k]||'ray',f.ox,f.oy,f.ox+Math.cos(a)*d,f.oy+Math.sin(a)*d)}
    if(f.lifesteal>0){
     const q=f.caster===net?.s?.me.id?player:net?.peers.get(f.caster);
     if(q)aura(q.sx??q.x,q.sy??q.y,'#e6a1ff',30,'heal');
     if(q===player)hint('Вампиризм: +'+Number(f.lifesteal.toFixed(2)).toLocaleString('ru-RU')+' здоровья',1.2);
    }
-   if(entry.mode==='target'){if(k==='firefly'){fx.push({kind:'dart',x:f.ox,y:f.oy-8,ex:f.x,ey:f.y-6,color:col,start:t,end:t+.22});sparkBurst(f.x,f.y,col,7,14)}else arcTrail(f.ox,f.oy,f.x,f.y,col);return}
+   if(entry.mode==='target'){if(k==='firefly'){fx.push({kind:'dart',sprite:'firefly',x:f.ox,y:f.oy-8,ex:f.x,ey:f.y-6,color:col,start:t,end:t+.22})}else arcTrail(f.ox,f.oy,f.x,f.y,col);return}
    if(entry.mode==='blink'){arcTrail(f.ox,f.oy,f.endX??f.x,f.endY??f.y,col)}
    if(k==='scatterfire')for(let i=0;i<12;i++){const a=i*Math.PI/6;fx.push({kind:'dart',x:f.ox,y:f.oy,ex:f.ox+Math.cos(a)*r,ey:f.oy+Math.sin(a)*r,color:col,start:t,end:t+.34})}
    aura(f.x,f.y,col,r);sparkBurst(f.x,f.y,col,15,r);return;

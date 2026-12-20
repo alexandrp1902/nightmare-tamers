@@ -87,6 +87,11 @@ sets.light=['spark','fire','frostline','voltline'];begin(45);testEnter();const b
 mobs=[{id:922,x:bx+36,y:by,hp:10},{id:923,x:bx+54,y:by,hp:10}];target=null;press('spark');assert.equal(target,922);assert.equal(mobs[0].hp,7);assert.equal(mobs[1].hp,10);
 t+=2.1;target=923;press('spark');assert.equal(mobs[1].hp,7);
 for(const k of ['fire','frostline','voltline']){fire(k,{x:player.x+105,y:player.y});assert.ok(fx.some(f=>f.kind==='element'&&f.elem===k))}
+assert.equal(sp.fire[1],'Огненный поток');assert.equal(sp.firefly[1],'Огонёк');
+fx=[];cd={};fire('fire',{x:player.x+80,y:player.y});fire('inferno',{x:player.x+80,y:player.y});
+assert.ok(fx.some(f=>f.elem==='fire')&&fx.some(f=>f.elem==='inferno'));assert.ok(!fx.some(f=>f.kind==='ray'||f.kind==='dart'));
+fx=[];showOnlineSpell({spell:'firefly',ox:180,oy:245,x:230,y:245});showOnlineSpell({spell:'fire',ox:180,oy:245,x:230,y:245});showOnlineSpell({spell:'inferno',ox:180,oy:245,x:230,y:245});
+assert.equal(fx.filter(f=>f.kind==='dart').length,1);assert.equal(fx[0].sprite,'firefly');assert.ok(fx.some(f=>f.elem==='fire')&&fx.some(f=>f.elem==='inferno'));
 $('mage').value='light';launchCreator(300);assert.equal(slots.filter(Boolean).length,1);assert.equal(slots[0],'ray');testEnter();assert.equal(skillMenuAllowed(),true);t=1;
 for(let i=0;i<4;i++)hit({id:1000+i,x:player.x+i,y:player.y,hp:1},1);
 assert.equal(essence.length,4);assert.equal(xp,0);assert.equal(level,1);xpStep();assert.equal(level,1);t+=.5;xpStep();assert.equal(level,2);assert.equal(skillPoints,1);
