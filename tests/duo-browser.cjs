@@ -322,6 +322,32 @@ async function uiSharedPause(a,b){
  assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
  console.log('PASS two touch clients: non-host pauses, all room clocks/input freeze, teammate resumes, personal exit while paused');
 }
+async function uiBossGait(debug,url){
+ for(const [index,kind,stride] of [[2,'dragon',18],[5,'mirror',21]]){
+  const t=await tab(debug,url,24);
+  await tapReal(t,'#homePlay');
+  await t.ev("document.querySelector('#quickChoices').scrollIntoView({block:'center',behavior:'instant'});true");
+  await tapReal(t,'#quickChoices button:nth-child('+(index+1)+')');
+  await t.ev("document.getElementById('launchBossPreview').scrollIntoView({block:'center',behavior:'instant'});true");
+  await tapReal(t,'#launchBossPreview');
+  await awaitFor(()=>t.ev("!!boss&&!!window.NightmareBossArt"));
+  const received=await t.ev(`(()=>{
+   mode='paused';bossPose=null;
+   bossWarnings=[];bossImpacts=[{kind:${JSON.stringify(kind==='dragon'?'dragonBreath':'stormBolt')},a:Math.PI,x:boss.x,y:boss.y,at:t-.11,end:t+.395}];
+   const original=NightmareBossArt.draw, poses=[];
+   NightmareBossArt.draw=(c,o)=>{if(o.kind===${JSON.stringify(kind)})poses.push([o.dir,o.stepPhase,o.moving,o.attack]);return original(c,o)};
+   draw();boss.x+=${stride/2};t+=.06;draw();boss.y-=4;t+=.06;draw();boss.x-=5;t+=.06;draw();boss.y+=5;t+=.06;draw();
+   NightmareBossArt.draw=original;return poses;
+  })()`);
+  assert.ok(received.length===5,kind+' rendered 5 gait poses');
+  assert.deepEqual(received.slice(1).map(x=>x[0]),['right','up','left','down'],kind+' must face real travel');
+  assert.ok(Math.abs(received[1][1]-Math.PI)<1e-6);
+  assert.ok(received.slice(1).every(x=>x[2]&&!x[3]),'lingering attack must not run backward');
+  assert.deepEqual(t.errors,[]);
+ }
+ console.log('PASS mobile browser: boss gait follows actual travel in four directions after a cast, no backward pose');
+}
+
 async function uiBossArt(debug,url) {
  const roster=[['spider','Паук-кошмар'],['vampire','Граф Дракула'],['dragon','Огненный дракон'],['iceking','Ледяной король']];
 
@@ -421,6 +447,7 @@ function assertMotion(data,sign){
  const debug='http://127.0.0.1:'+port;
  if(process.env.NIGHTMARE_TEST_EMBER==='1'){const page=await tab(debug,url,25);await uiEmber(page);return;}
  if(process.env.NIGHTMARE_TEST_CHARACTER_PARTS==='1'){await uiCharacterParts(debug,url);return;}
+ if(process.env.NIGHTMARE_TEST_BOSS_GAIT==='1'){await uiBossGait(debug,url);return;}
  if(process.env.NIGHTMARE_TEST_BOSSES==='1'){await uiBossArt(debug,url);return;}
  if(process.env.NIGHTMARE_TEST_ACCOUNT==='1'){
   const work=await tab(debug,url,20);await uiAccount(work);return;

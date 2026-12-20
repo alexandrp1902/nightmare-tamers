@@ -315,7 +315,7 @@ main.focus-game #inventoryToggle{top:126px}
 </div></section>
 <section id="screenHelp" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden><div class="card"><button id="closeHelp" aria-label="Закрыть подсказку">×</button><h2 id="helpTitle">Как убрать панели браузера</h2><p>Этот браузер не позволяет скрыть свои панели кнопкой игры.</p><p><strong>На iPhone:</strong> открой игру в Safari → «Поделиться» → «На экран „Домой“». Оставь включённым «Открыть как веб-приложение», если этот переключатель есть. После этого запускай игру с иконки.</p><button class="action" id="continueScreen">Продолжить здесь</button></div></section>
 </main>
-<script src="./boss-art.js?v=3" defer></script>
+<script src="./boss-art.js?v=4" defer></script>
 <script src="./school-art.js?v=1" defer></script>
 <script src="./enemy-rig.js?v=2" defer></script>
 <script src="./enemy-image-art.js" defer></script>
@@ -1077,20 +1077,25 @@ function paintNewBoss(m){
  const art=kind==='teacher'?globalThis.NightmareSchool:globalThis.NightmareBossArt;
  if(!art?.draw)return false;
  const previous=bossPose?.id===m.id?bossPose:null;
- const attack=[...bossWarnings,...bossImpacts].find(z=>!ambientHazard(z)&&z.kind!=='puddle'&&(z.at>=t||z.end>t));
- const dx=m.x-(previous?.x??m.x),dy=m.y-(previous?.y??m.y),moving=!!previous&&Math.hypot(dx,dy)>.14;
+ const visible=z=>!ambientHazard(z)&&z.kind!=='puddle';
+ const casting=bossWarnings.find(z=>visible(z)&&z.at>=t);
+ const tail=bossImpacts.find(z=>visible(z)&&z.end>t);
+ const dx=m.x-(previous?.x??m.x),dy=m.y-(previous?.y??m.y),traveled=Math.hypot(dx,dy);
+ // Turn from interpolated displacement, never from a lingering visual impact.
+ // During the wind-up the planted pose keeps the attack's committed bearing.
+ const advance=!!previous&&traveled>.07&&traveled<34;
+ const moving=advance&&!casting, attack=casting||(!moving?tail:null);
  let dir=previous?.dir||'down';
- if(attack||moving){
-  let sx=dx,sy=dy;
-  if(attack){
-   if(Number.isFinite(attack.a)){sx=Math.cos(attack.a);sy=Math.sin(attack.a)}
-   else if(dist(m.x,m.y,attack.x,attack.y)>16){sx=attack.x-m.x;sy=attack.y-m.y}
-   else{sx=player.x-m.x;sy=player.y-m.y}
-  }
-  if(Math.hypot(sx,sy)>.01)dir=Math.abs(sx)>Math.abs(sy)?(sx>0?'right':'left'):(sy>0?'down':'up');
+ if(moving)dir=directionArt(dx,dy);
+ else if(attack){
+  if(Number.isFinite(attack.a))dir=directionArt(Math.cos(attack.a),Math.sin(attack.a));
+  else if(dist(m.x,m.y,attack.x,attack.y)>16)dir=directionArt(attack.x-m.x,attack.y-m.y);
+  else if(dist(m.x,m.y,player.x,player.y)>1)dir=directionArt(player.x-m.x,player.y-m.y);
  }
- bossPose={id:m.id,x:m.x,y:m.y,dir};
- const painted=art.draw(ctx,{kind,x:m.x,y:m.y,dir,now:t,moving,attack:attack?.kind||null,attackAt:attack?.at,phase:m.phase||0});
+ const stride=kind==='dragon'?18:kind==='mirror'?21:0;
+ const stepPhase=stride?((previous?.stepPhase||0)+(moving?traveled*2*Math.PI/stride:0))%(2*Math.PI):undefined;
+ bossPose={id:m.id,x:m.x,y:m.y,dir,stepPhase};
+ const painted=art.draw(ctx,{kind,x:m.x,y:m.y,dir,now:t,moving,stepPhase,attack:attack?.kind||null,attackAt:attack?.at,phase:m.phase||0});
  if(painted){
   // Anchor the sprite to the existing collision center, including while casting.
   ring(m.x,m.y+4,target===m.id?32:28,m.flash>t?'#fff1c9':target===m.id?'#ffe7a5':'#ba9ee0af',target===m.id?2.4:1.4);

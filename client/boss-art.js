@@ -126,21 +126,20 @@
   // The alternate illustrated source is a one-column directional atlas.
   const shadowSashaMasks=[
     [ // Front: both hands readable; the left picture-side hand holds a Y toy.
-      L("stepL",49,80,43,76,54,78,53,85,47,94,50,103,48,109,32,108,32,103,37,97,39,88),
-      L("stepR",64,81,57,78,69,77,72,85,76,95,83,101,83,109,65,109,61,103,64,94,61,87),
+      L("schoolLegL",49,80,43,76,54,78,53,85,47,94,50,103,48,109,32,108,32,103,37,97,39,88),
+      L("schoolLegR",64,81,57,78,69,77,72,85,76,95,83,101,83,109,65,109,61,103,64,94,61,87),
       L("schoolSling",46,49,28,38,39,37,44,43,48,46,48,54,43,60,42,67,34,66,29,59),
       L("schoolPipe",69,48,75,35,81,35,83,50,83,58,79,66,70,67,68,57,65,52),
       L("schoolHead",56,43,33,22,39,6,51,2,62,2,76,8,81,23,76,34,69,40,64,46,49,48,43,42,36,38)
     ],[
       L("schoolPack",49,53,43,47,50,48,54,56,53,64,49,74,44,77,39,75,40,64,42,58),
-      L("stepL",52,79,47,76,56,77,57,85,53,96,59,100,59,108,44,109,42,104,46,96),
-      L("stepR",56,79,53,77,62,78,60,88,57,96,65,99,70,106,66,108,51,108,49,104,51,96),
+      L("schoolLegR",55,83,47,79,55,76,62,78,61,87,57,96,63,98,71,105,69,109,43,109,42,105,47,96),
       L("schoolPipe",63,51,69,42,70,37,78,33,81,38,77,46,78,52,74,58,68,61,62,59,59,54),
       L("schoolSling",51,55,51,54,60,57,63,62,71,62,76,65,77,70,71,74,70,79,63,81,61,76,54,76,48,69,44,64),
       L("schoolHead",58,43,32,23,37,9,45,4,60,2,76,9,80,23,77,32,72,37,72,42,63,46,53,47,44,42,38,37)
     ],[
-      L("stepL",43,80,38,77,51,78,50,87,45,96,45,101,47,106,46,111,28,110,28,101,35,96,38,86),
-      L("stepR",62,80,58,76,67,77,68,85,67,95,70,100,75,105,74,111,56,111,54,106,56,98,57,91),
+      L("schoolLegL",43,80,38,77,51,78,50,87,45,96,45,101,47,106,46,111,28,110,28,101,35,96,38,86),
+      L("schoolLegR",62,80,58,76,67,77,68,85,67,95,70,100,75,105,74,111,56,111,54,106,56,98,57,91),
       L("schoolPack",52,51,41,49,61,48,69,55,70,69,65,77,41,77,36,70,37,57),
       L("schoolPipe",40,53,28,40,35,39,37,45,42,48,44,55,40,63,36,68,30,68,26,62,27,56),
       L("schoolSling",65,55,70,49,81,47,85,53,84,64,82,70,73,70,68,65,62,62),
@@ -223,6 +222,12 @@
       const h=parts[i].img.getContext("2d");h.globalCompositeOperation="destination-out";
       for(let j=i+1;j<parts.length;j++){path(h,parts[j].poly);h.fill();}
     }
+    if(art===shadowSashaMasks&&row===1){
+      // The profile illustration contains one visible shoe. Layer a duplicate
+      // of that actual textured sneaker behind it to reveal the far leg in stride.
+      const at=parts.findIndex(part=>part.motion==="schoolLegR");
+      if(at>=0)parts.splice(at,0,{...parts[at],motion:"schoolLegL",far:true});
+    }
     return [{motion:"body",img:body,x:56,y:71},...parts];
   }
   function warm(alienOnly=false){
@@ -243,25 +248,39 @@
   },{once:true});
   sashaAtlas.src=new URL("sasha-atlas-v2.png",scriptUrl).href;
   warm(true);
-  // The walking and planted portions of each leg use a diagonal quadruped
-  // gait. Hip travel and toe lift differ, so claws plant rather than swinging
-  // away with the whole silhouette.
+  const TAU=2*Math.PI;
+  // In stance, a foot travels backwards at exactly the actor's forward speed.
+  // In swing it moves forward in one continuous arc, with zero lift at contact.
+  // Renderer units here are atlas pixels, so normalize by each live sprite scale.
+  function strideAt(phase,cycleLength,contact){
+    const u=(phase/TAU%1+1)%1,len=cycleLength*contact;
+    if(u<contact)return {advance:len*.5-u*cycleLength,lift:0,stance:true};
+    const q=(u-contact)/(1-contact),rise=Math.sin(q*Math.PI);
+    return {advance:len*(q*q*(3-2*q)-.5),lift:Math.max(0,rise)**1.15,stance:false};
+  }
   function dragonStep(m,cycle,moving,row,bob){
     if(!moving)return [0,0,0,1,1];
     const toe=m.endsWith("Toe"),front=m[1]==="f",left=m[2]==="L";
-    const offset=left===front?0:Math.PI;
-    const q=cycle+offset+(front?0:.17),push=Math.cos(q);
-    const lift=Math.max(0,Math.sin(q));
-    const visible=row!==1||left?1:.72;
-    const stride=row===1?visible:row===2?-1:1;
-    const height=toe?6.7:2.2;
-    const dx=row===1?push*(toe?6.1:1.55)*stride:
-      (left?-1:1)*(push*(toe?1.3:.45)+lift*(toe?1.65:.53));
-    const dy=(toe?bob*.9:0)-height*lift*visible+(row===1?0:push*(toe?2.75:.95)*stride);
-    const turn=toe?-.049*Math.sin(q+.55):.145*push;
-    return [dx,dy,turn*(row===1?1:left?-.66:.66),1,1];
+    const step=strideAt(cycle+(left===front?0:Math.PI)+(front?0:.17),18/(110/cell),.62);
+    const track=step.advance, lift=step.lift, side=row===1, vertical=row===2?-1:1;
+    const visible=side&&!left?.74:1, width=toe?1:.44;
+    const dx=side?track*width:(left?-1:1)*lift*(toe?1.8:.63);
+    const dy=(toe?bob:0)+(side?0:vertical*track*width)-lift*(toe?7.6:3.0)*visible;
+    const tilt=toe?-.11*lift:.038*track;
+    return [dx,dy,tilt*(side?1:(left?-1:1)*.66),1,1];
   }
-  function schoolPose(m,phase,actor,row){
+  function schoolStep(m,cycle,moving,row,bob){
+    const far=row===1&&m.endsWith("L");
+    const bias=far?-1.65:0;
+    if(!moving)return [far?-1.2:0,bias,0,1,1];
+    const step=strideAt(cycle+(m.endsWith("L")?0:Math.PI),21/(78/cell),.54);
+    const side=row===1,vertical=row===2?-1:1,len=step.advance,h=step.lift;
+    const dx=side?len:(m.endsWith("L")?-1:1)*h*2.4;
+    const dy=bob+bias+(side?0:vertical*len)-h*(far?9.3:12.3);
+    return [dx,dy,side?(step.stance?0:.14*h):(m.endsWith("L")?-.08:.08)*h,1,1];
+  }
+  function schoolPose(m,phase,actor,row,bob){
+    if(m==='schoolLegL'||m==='schoolLegR')return schoolStep(m,phase,actor.moving,row,bob);
     const moving=actor.moving?1:.25, swing=Math.sin(phase)*moving;
     const motion=String(actor.attack||"");
     const pipe=motion==="stormBolt",slingshot=motion==="stormBurst";
@@ -308,10 +327,12 @@
     const side=actor.dir==="left"||actor.dir==="right";
     const row=side?1:actor.dir==="up"?2:0;
     const parts=cache.get(actor.kind+row);if(!parts)return false;
-    const phase=actor.now*(actor.moving?cadence:3.2),cast=!!actor.attack;
+    const cast=!!actor.attack;
     const isDragon=actor.kind==="dragon", school=actor.kind==="mirror"&&parts.some(part=>part.motion==="schoolHead");
+    const phase=actor.moving&&(isDragon||school)&&Number.isFinite(actor.stepPhase)?actor.stepPhase:
+      (Number.isFinite(actor.now)?actor.now:0)*(actor.moving?cadence:3.2);
     const bob=actor.kind==="alien"?3.4+Math.sin(phase)*2:actor.moving?
-      Math.abs(Math.sin(phase))*(isDragon?1.36:2.35):Math.sin(phase)*.69;
+      Math.abs(Math.sin(phase))*(isDragon?1.36:school?1.85:2.35):Math.sin(phase)*.69;
     ctx.save();ctx.translate(actor.x,actor.y);
     ctx.fillStyle="rgba(10,14,27,.30)";ctx.beginPath();
     ctx.ellipse(0,anchor-7,size*.35*(1-bob*.022),size*.092,0,0,Math.PI*2);ctx.fill();
@@ -333,10 +354,10 @@
     ctx.scale(actor.dir==="left"?-1:1,1);
     ctx.translate(-size/2,anchor-size);ctx.scale(size/cell,size/cell);ctx.imageSmoothingEnabled=true;
     for(const part of parts){
-      const [dx,dy,r,sx,sy]=school?schoolPose(part.motion,phase,actor,row):isDragon&&/^d[fh][LR]/.test(part.motion)?
+      const [dx,dy,r,sx,sy]=school?schoolPose(part.motion,phase,actor,row,bob):isDragon&&/^d[fh][LR]/.test(part.motion)?
         dragonStep(part.motion,phase,actor.moving,row,bob):isDragon&&row===2&&part.motion==="tail"&&actor.moving?
         [0,0,.142*Math.sin(phase)-.07*Number(cast),1,1]:pose(part.motion,phase,actor.moving,cast);
-      ctx.save();ctx.translate(part.x+dx,part.y+dy);ctx.rotate(r);ctx.scale(sx,sy);
+      ctx.save();if(part.far)ctx.globalAlpha*=.86;ctx.translate(part.x+dx,part.y+dy);ctx.rotate(r);ctx.scale(sx,sy);
       ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();
     }
     ctx.restore();return true;

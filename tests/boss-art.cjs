@@ -20,16 +20,18 @@ const box={
     addEventListener(event,fn){assert.equal(event,'load');this.ready=fn;}
   }
 };
-vm.runInNewContext(fs.readFileSync('client/boss-art.js','utf8'),box);
+const js=fs.readFileSync('client/boss-art.js','utf8').replace('window.NightmareBossArt={draw};',
+ 'window.NightmareBossArt={draw};window.gait={dragonStep,schoolStep,strideAt};');
+vm.runInNewContext(js,box);
 const {draw}=box.window.NightmareBossArt;
 const [source,alt]=sources;
 assert.equal(source.src,'https://example.org/client/boss-atlas-v1.png');
 assert.equal(alt.src,'https://example.org/client/sasha-atlas-v2.png');
-function frame(kind,dir,now,moving,attack){
+function frame(kind,dir,now,moving,attack,stepPhase){
   const ops=[];
   const ctx={...context(),drawImage(img,x,y){assert.ok(img);ops.push(['image',x,y]);}};
   for(const f of ['translate','rotate','scale'])ctx[f]=(...args)=>{assert.ok(args.every(Number.isFinite));ops.push([f,...args]);};
-  return [draw(ctx,{kind,dir,now,x:100,y:150,moving,attack}),ops];
+  return [draw(ctx,{kind,dir,now,x:100,y:150,moving,attack,stepPhase}),ops];
 }
 assert.equal(frame('dragon','down',1,false)[0],false);
 assert.equal(frame('alien','down',1,false)[0],true);
@@ -64,5 +66,34 @@ for(const dir of ['down','right','up','left']){
  assert.notDeepEqual(pipe,idle);
  assert.notDeepEqual(slingshot,idle);
 }
+const {dragonStep,schoolStep,strideAt}=box.window.gait;
+const phase=u=>u*Math.PI*2, near=(x,y)=>assert.ok(Math.abs(x-y)<1e-8,x+' != '+y);
+const gaits=[
+ [dragonStep,'dfLToe','dfRToe',18,110/112],
+ [schoolStep,'schoolLegL','schoolLegR',21,78/112]
+];
+for(const [step,a,b,len,scale] of gaits){
+ for(const [dir,row,mirror] of [['down',0,1],['up',2,1],['right',1,1],['left',1,-1]]){
+  const axis=row===1?0:1, sign=row===2?-1:mirror;
+  const fore=step(a,phase(.085),true,row,0),aft=step(a,phase(.265),true,row,0);
+  const groundAdvance=scale*((aft[axis]-fore[axis])*mirror**Number(row===1));
+  near(groundAdvance,-len*(.265-.085)*sign);
+  const lifted=step(a,phase(.82),true,row,0),planted=step(b,phase(.82),true,row,0);
+  assert.ok(lifted[1]<planted[1]-2,'alternating swing lift: '+dir);
+ }
+}
+for(const contact of [.54,.62]){
+ const stance=strideAt(phase(.15),18,contact),push=strideAt(phase(.35),18,contact);
+ const first=strideAt(phase(.72),18,contact),last=strideAt(phase(.93),18,contact);
+ assert.ok(stance.advance>push.advance&&stance.lift===0&&push.lift===0);
+ assert.ok(last.advance>first.advance&&first.lift>0&&last.lift>0);
+}
+for(const kind of ['dragon','mirror']){
+ const [,a]=frame(kind,'right',10,true,null,phase(.31));
+ const [,b]=frame(kind,'right',70,true,null,phase(.31));
+ const [,c]=frame(kind,'right',70,true,null,phase(.64));
+ assert.deepEqual(a,b,'explicit travel phase overrides render clock');
+ assert.notDeepEqual(a,c,'advancing travel actually changes pose');
+}
 assert.deepEqual([crops,created,generated],baked,'no re-baking or texture allocation during play');
-console.log('PASS: six articulated bosses; four directions; stable anchor; independent cast/motion; cached atlas; alien without atlas');
+console.log('PASS: six articulated bosses; four directions; stable anchor; independent cast/motion; cached atlas; alien without atlas; grounded forward gaits; actual-travel phase');

@@ -226,6 +226,25 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
  delete globalThis.NightmareBossArt;delete globalThis.NightmareSchool;
  $('quickDream').value='2';$('launchBossPreview').onclick();paintDreamEnemy(boss);assert.equal(bossKind(boss),'dragon');leaveNightmare();
 }
+// Recovery graphics do not force a boss to walk backwards. Feet advance by
+// world distance, so changes in refresh rate do not change the stride cycle.
+{
+ const poses=[];
+ globalThis.NightmareBossArt={draw(_ctx,o){poses.push(o);return true;}};
+ const dragon={id:25102,theme:'dragon',bossKind:'dragon',x:180,y:245};
+ bossPose=null;t=20;bossWarnings=[{kind:'dragonBreath',a:Math.PI,x:180,y:245,at:21}];bossImpacts=[];
+ paintNewBoss(dragon);assert.equal(poses.at(-1).dir,'left');assert.equal(poses.at(-1).moving,false);
+ bossWarnings=[];bossImpacts=[{kind:'dragonBreath',a:Math.PI,x:180,y:245,at:21,end:21.42}];t=21.12;
+ dragon.x+=9;paintNewBoss(dragon);assert.equal(poses.at(-1).dir,'right');assert.equal(poses.at(-1).attack,null);
+ assert.ok(Math.abs(poses.at(-1).stepPhase-Math.PI)<1e-6);
+ t+=.07;dragon.y-=3;paintNewBoss(dragon);assert.equal(poses.at(-1).dir,'up');
+ t+=.05;dragon.x-=2;paintNewBoss(dragon);assert.equal(poses.at(-1).dir,'left');
+ bossImpacts=[];const held=poses.at(-1).stepPhase;paintNewBoss(dragon);assert.equal(poses.at(-1).stepPhase,held);
+ const sasha={id:25103,theme:'mirror',bossKind:'mirror',x:180,y:245};
+ paintNewBoss(sasha);sasha.y+=10.5;t+=.09;paintNewBoss(sasha);
+ assert.equal(poses.at(-1).dir,'down');assert.ok(Math.abs(poses.at(-1).stepPhase-Math.PI)<1e-6);
+ bossPose=null;delete globalThis.NightmareBossArt;
+}
 // Stage-four markers share the deterministic layout and emerging enemies cannot slide or take hits.
 {
  $('quickDream').value='3';$('launchQuick').onclick();assert.ok(startNightmare());
