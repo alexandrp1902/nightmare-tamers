@@ -150,7 +150,11 @@ def main(path):
         alternative=second.api('join',profileKey=a,characterId=two['id'])
         assert alternative['me']['school']=='light' and alternative['me']['xp']==0
         assert alternative['slots']==['ray'] and alternative['me']['look']['hair']==3
+        assert alternative['me']['name']=='Dawn'
         legacy=second.api('join',school='dark')
+        assert len(legacy['players'])==1 and legacy['players'][0]['name']=='Dawn'
+        peers=second.step(alternative['token'],1)['players']
+        assert len(peers)==1 and 'name' not in peers[0] and peers[0]['hp']==100
         assert 'characterId' not in legacy['me'] and legacy['slots']==['shadow','mist','veil','ice']
     finally:
         second.close()

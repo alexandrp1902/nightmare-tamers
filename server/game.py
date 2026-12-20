@@ -248,6 +248,8 @@ def sanitize_look(value):
 
 def player_snapshot(p,*extras):
     out={k:p[k] for k in ('id','x','y','hp','face',*extras)}
+    if p.get('character_name'):
+        out['name']=p['character_name']
     out['vx']=p['vx'] if p['hp']>0 else 0
     out['vy']=p['vy'] if p['hp']>0 else 0
     if p['look'] is not None:
@@ -982,7 +984,7 @@ class Game:
         snap=dict(me=dict(player_snapshot(p,'kills','xp','level'),slow=max(0,p.get('slow_until',0)-now)),players=players,room=None,simTime=round(real_now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         p['message']=None
         if p.get('character_id'):
-            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui'],p['expansion_ui'],p['school_ui'],p['gear_v2_ui']))
+            snap['me'].update(characterId=p['character_id'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui'],p['expansion_ui'],p['school_ui'],p['gear_v2_ui']))
         if p['gear_v2_ui']:
             snap['me']['auraBoost']=0.
         if p['gear_v2_ui'] and r and r.get('gear_v2_ui'):

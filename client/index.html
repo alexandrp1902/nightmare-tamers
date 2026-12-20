@@ -2330,9 +2330,28 @@ if(pending)for(const side of pending){const a=[[player.x,cam.y+40],[cam.x+cam.sp
 for(const m of marks){oval(m.x,m.y,m.r,m.r,m.earth?'#95e7884d':'#73deff4d');ring(m.x,m.y,m.r,m.earth?'#c5f298':'#97efff',2);ctx.fillStyle='#b9f6ff';ctx.font='25px system-ui';ctx.textAlign='center';ctx.fillText(m.earth?'✿':'❄',m.x,m.y+8)}
 for(const d of drops){oval(d.x,d.y,9,9,'#275e61');ring(d.x,d.y,9,'#a0f5ba');line(d.x-4,d.y,d.x+4,d.y,'#a0f5ba');line(d.x,d.y-4,d.x,d.y+4,'#a0f5ba')}
 if(aim&&cast){const v=catalog[cast],ground=sp[cast][3]==='ground',d=dist(player.x,player.y,aim.x,aim.y),reach=v.range|| (ground?160:250),col=d>reach&&ground?'#ffac92':'#a5f6ff';ctx.setLineDash([6,5]);if(v.mode==='wall'){const wide=Math.abs(aim.y-player.y)>Math.abs(aim.x-player.x),rx=wide?48:7,ry=wide?7:48;ctx.strokeStyle=col;ctx.strokeRect(aim.x-rx,aim.y-ry,rx*2,ry*2)}else if(ground)ring(aim.x,aim.y,v.radius||(v.mode==='blink'?15:cast==='ember'?55:59),col);else if(d>4)line(player.x,player.y,player.x+(aim.x-player.x)/d*reach,player.y+(aim.y-player.y)/d*reach,col);ctx.setLineDash([])}
-paintGroundHazards();paintSpellZones();paintBossAttacks();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y);const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintRisingEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintRisingEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside)sprites.push([p.sy,()=>paintPeer(p)]);}sprites.push([player.y,()=>{hero();if(net?.s?.me?.auraBoost)paintBoostHalo(player.x,player.y);if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
+paintGroundHazards();paintSpellZones();paintBossAttacks();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y),visiblePeers=[];const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintRisingEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintRisingEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside){visiblePeers.push(p);sprites.push([p.sy,()=>paintPeer(p)]);}}sprites.push([player.y,()=>{hero();if(net?.s?.me?.auraBoost)paintBoostHalo(player.x,player.y);if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
 for(const f of fx){const p=Math.max(0,(f.end-t)/(f.kind==='ray'?.32:.45));ctx.globalAlpha=Math.min(1,p*1.6);if(f.kind==='ray'){line(f.x,f.y,f.ex,f.ey,f.color||'#fff0a8',10);line(f.x,f.y,f.ex,f.ey,'#fffceb',4)}if(f.kind==='wave')ring(f.x,f.y,15+(1-p)*80,f.color,5);if(f.kind==='pop')for(let i=0;i<6;i++){const a=i*Math.PI/3;oval(f.x+Math.cos(a)*(1-p)*25,f.y+Math.sin(a)*(1-p)*25,3,3,i%2?'#fff0b8':'#dda9f9')}ctx.globalAlpha=1}
  drawWalls();paintEssence();drawMagic();
+ if(['play','paused','win','lose'].includes(mode))paintPlayerStatus(visiblePeers,r.width,r.height,dpr);
+}
+function paintPlayerStatus(peers,w,h,dpr){
+ ctx.save();
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.globalAlpha=1;ctx.font='700 12px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.lineJoin='round';
+ const plate=(x,y,name,hp,local)=>{
+  const left=(x-cam.x)*w/cam.span,top=(y-64-cam.y)*h/cam.high;
+  if(left<-72||left>w+72||top<0||top>h+24)return;
+  const full=local?44:38,fill=Math.round(full*clamp((Number(hp)||0)/100,0,1));
+  ctx.strokeStyle='#15182b';ctx.lineWidth=3.5;ctx.fillStyle=local?'#fff5cf':'#f3f8ff';
+  ctx.strokeText?.(name,left,top-5,144);ctx.fillText(name,left,top-5,144);
+  ctx.fillStyle='#192137';ctx.fillRect(left-full/2-1,top-1,full+2,7);
+  ctx.fillStyle='#e3e7ed';ctx.fillRect(left-full/2,top,full,5);
+  if(fill){ctx.fillStyle=local?'#75f045':'#52e39b';ctx.fillRect(left-full/2,top,fill,5);}
+ };
+ for(const p of peers)plate(p.sx,p.sy,p.name||'Маг',p.hp,false);
+ plate(player.x,player.y,net?.s?.me?.name||net?.savedHero?.name||'Герой',player.hp,true);
+ ctx.restore();
 }
 function healthHud(){
  const raw=clamp(Number(player.hp)||0,0,100),label=Math.ceil(raw)+'%',b=$('hp'),meter=$('life');
@@ -3175,10 +3194,10 @@ function trackRemote(n,p,sec,now){
    prior.samples.push(sample);
    if(prior.samples.length>10)prior.samples.shift();
   }
-  prior.hp=p.hp;prior.equipment=p.equipment?activeEquipment(p.equipment):null;prior.auraBoost=p.auraBoost||0;return;
+  prior.hp=p.hp;prior.name=p.name||prior.name;prior.equipment=p.equipment?activeEquipment(p.equipment):null;prior.auraBoost=p.auraBoost||0;return;
  }
  const look=characterLook(p.look,(p.color||0)*13);
- n.peers.set(p.id,{id:p.id,hp:p.hp,sx:p.x,sy:p.y,equipment:p.equipment?activeEquipment(p.equipment):null,auraBoost:p.auraBoost||0,face:p.face||1,phase:0,pace:0,samples:[sample],look,rig:decodedRig(look)});
+ n.peers.set(p.id,{id:p.id,name:p.name,hp:p.hp,sx:p.x,sy:p.y,equipment:p.equipment?activeEquipment(p.equipment):null,auraBoost:p.auraBoost||0,face:p.face||1,phase:0,pace:0,samples:[sample],look,rig:decodedRig(look)});
 }
 function trackEnemy(n,m,time){
  let q=n.actors.get(m.id);
@@ -3274,10 +3293,7 @@ function paintPeer(p){
  else{oval(x,y+5,16,5,'#20294077');oval(x,y-23,16,23,'#8c87a155');}
  if(p.auraBoost)paintBoostHalo(x,y);
  if(p.id===allyTarget)ring(x,y-20,20,'#bfeeb5',2);
- ctx.fillStyle='#faf0d7';ctx.textAlign='center';ctx.font='bold 10px system-ui';
- ctx.strokeStyle='#212237';ctx.lineWidth=2.5;
- const label=p.hp?'Маг · '+Math.ceil(p.hp):'Ждёт команду';
- ctx.strokeText(label,x,y-55);ctx.fillText(label,x,y-55);ctx.restore();
+ ctx.restore();
 }
 addEventListener('pagehide',()=>{
  const n=net;if(n&&(!n.room||n.savedHero))apiPost(n.api,'step',{token:n.token,seq:n.seq+2,mx:0,my:0,action:'disconnect'},true).catch(()=>{});
