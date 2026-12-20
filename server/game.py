@@ -22,6 +22,7 @@ import threading
 import time
 import unicodedata
 from inventory import Inventory, hurt_player, melee
+import sustained
 
 WORLD = json.loads(Path(__file__).with_name('world.json').read_text(encoding='utf-8'))
 BOUNDS = WORLD['bounds']
@@ -582,6 +583,7 @@ class Game:
                      level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'])
         p['reward_ui']=type(data.get('rewardUi')) is int and data['rewardUi']==1
         p['loot_ui']=type(data.get('lootUi')) is int and data['lootUi']==1
+        p['gear_fx_ui']=type(data.get('gearFxUi')) is int and data['gearFxUi']==1
         p['pause_ui']=type(data.get('pauseUi')) is int and data['pauseUi']==1
         p['inventory_ui']=bool(character is not None and type(data.get('inventoryUi')) is int and data['inventoryUi']==1)
         if p['inventory_ui']:
@@ -596,8 +598,10 @@ class Game:
     def disconnect(self,token,p):
         self.players.pop(token,None)
         r=self.rooms.get(p['room'])
-        if r and not self.members(r):
-            self.rooms.pop(r['id'],None)
+        if r:
+            sustained.drop_owner(r,p['id'])
+            if not self.members(r):
+                self.rooms.pop(r['id'],None)
 
     def members(self,r):
         return [p for p in self.players.values() if p['room']==r['id']]
@@ -728,12 +732,14 @@ class Game:
         r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0,walls=[],orbs=[],hazards=[],hazard_index=0,hazard_at=0,
                hazard_ui=all(q['hazard_ui'] for q in peers),reward_ui=all(q['reward_ui'] for q in peers),completed=False,
                pause_ui=all(q['pause_ui'] for q in peers),paused_at=None,paused_total=0.,resumed_at=now,
-               loot_tier=DREAM_TIERS[d['id']] if all(q['loot_ui'] for q in peers) else 0)
+               loot_tier=DREAM_TIERS[d['id']] if all(q['loot_ui'] for q in peers) else 0,
+               gear_fx_ui=all(q['gear_fx_ui'] for q in peers))
         self.rooms[rid]=r
         for q in peers:
             q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,message='entered',kills=0)
 
     def leave_dream(self,p,r,reason):
+        sustained.drop_owner(r,p['id'])
         x,y=p['origin']
         p.update(x=x,y=y,room=None,hp=100,mx=0,my=0,vx=0,vy=0,cd={},shield=0,inv=0,message=reason)
         if not self.members(r):
@@ -755,7 +761,7 @@ class Game:
         if not r['reward_ui']:
             self.finish(r,'win')
             return
-        r.update(mobs=[],warnings=[],hazards=[],walls=[],drops=[],orbs=[])
+        r.update(mobs=[],warnings=[],hazards=[],walls=[],drops=[],orbs=[],magic=[])
         if any(p.get('item_inventory') for p in peers):
             # Keep the actual drop on the boss if a living player can approach
             # it. Temporary walls are gone so the party can walk to the prize.
@@ -786,7 +792,8 @@ class Game:
               effects=[f for f in r['fx']],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
               walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now)) for w in r['walls'] if w['end']>now],
               orbs=[{k:o[k] for k in ('id','x','y')} for o in r['orbs']],
-              hazards=[dict(id=h['id'],x=h['x'],y=h['y'],r=h['r'],kind=h['kind'],start=h['start']-r['start'],end=h['end']-r['start']) for h in r['hazards'] if h['end']>now])
+              hazards=[dict(id=h['id'],x=h['x'],y=h['y'],r=h['r'],kind=h['kind'],start=h['start']-r['start'],end=h['end']-r['start']) for h in r['hazards'] if h['end']>now],
+              magicZones=sustained.zones(r,now))
         return snap
 
     def make_mob(self,r,p,is_boss,wave,now):
@@ -938,6 +945,9 @@ class Game:
                     p.update(hp=hurt_player(p,z['damage']),inv=now+.72)
             r['warnings'].remove(z)
         self.ambient_fields(r,live,now)
+        sustained.update(self,r,live,now,blocked,line_of_sight)
+        if r['completed'] or r['id'] not in self.rooms:
+            return
         melee(self,r,live,now,line_of_sight)
         if r['completed'] or r['id'] not in self.rooms:
             return
@@ -1072,6 +1082,10 @@ class Game:
         ox,oy=p['x'],p['y']
         x=number(data,'x',BOUNDS['l']-800,BOUNDS['r']+800,ox)
         y=number(data,'y',BOUNDS['u']-800,BOUNDS['d']+800,oy)
+        if spec.get('sustain') and sustained.activates(k):
+            if sustained.activate(self,r,p,k,spec,x,y,now,bonus,blocked,line_of_sight):
+                p['cd'][k]=now+spec['cd']*haste
+            return
         d=math.hypot(x-ox,y-oy)
         L=spec.get('range',250 if mode=='line' else 180 if mode in ('target','healTarget') else 162)
         rad=spec.get('radius',60)

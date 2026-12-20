@@ -227,25 +227,84 @@ class Inventory:
         # extra bounded slot even when players have filled the ground with gear.
         self.prune(now,room).append(dict(_item(boss_item_kind(room['loot_tier'],rng)),x=x,y=y,end=now+DROP_LIFETIME))
 
+HAND_APPEARANCE = {
+    'twig-sword':('steel','sword'), 'garden-axe':('fire','axe'),
+    'moon-wand':('storm','wand'),
+    't1-hand':('steel','sword'), 't2-hand':('ice','spear'),
+    't3-hand':('fire','axe'), 't4-hand':('storm','spear'),
+    't5-hand':('storm','sword'),
+}
+# (slot, first tier, element, radius, cooldown, base damage, added damage per tier, area).
+PASSIVES = (
+    ('cloak',2,'storm',72,3.5,.4,.1,True),
+    ('body',3,'fire',49,3.6,.45,.10,True),
+    ('hat',4,'ice',62,3.0,.5,.10,False),
+)
+
+def _in_reach(room, player, radius, sight):
+    return sorted((m for m in room['mobs'] if m['hp']>0 and _near(player,m,radius)
+        and sight(player['x'],player['y'],m['x'],m['y'],room['walls'])),
+        key=lambda m: (m['x']-player['x'])**2+(m['y']-player['y'])**2)
+
+def _finished(game, room):
+    return room['id'] not in game.rooms or room.get('completed') or room.get('paused_at') is not None
+
+def _hand_strike(game, room, p, gear, now, sight, elemental):
+    if not gear or p.get('melee_at',0)>now:
+        return
+    kind=gear['kind']
+    tier,_=TIER_GEAR.get(kind,(0,None))
+    if tier and not p.get('loot_ui'):
+        return
+    nearby=_in_reach(room,p,MELEE_RANGE,sight)
+    if not nearby:
+        return
+    target=nearby[0]
+    element,style=HAND_APPEARANCE.get(kind,('steel','sword'))
+    p['melee_at']=now+MELEE_INTERVAL
+    if len(room['fx'])<80:
+        room['fx'].append(dict(id=game.next_id(),spell='gear-strike',actorId=p['id'],gear=kind,
+            element=element,style=style,x=target['x'],y=target['y'],ox=p['x'],oy=p['y'],at=now-room['start']))
+    damage=HAND_DAMAGE[tier-1] if tier else 1
+    game.damage_mobs(p,room,[target],lambda _:damage,.75 if elemental and element=='ice' else 0,now)
+
+def _passive_strikes(game, room, p, equipped, now, sight):
+    times=room.setdefault('gear_cooldowns',{}).setdefault(p['id'],{})
+    for slot,minimum,element,radius,cooldown,base,increment,area in PASSIVES:
+        if _finished(game,room):
+            return
+        gear=equipped[slot]
+        if not gear or times.get(slot,0)>now:
+            continue
+        kind=gear['kind']
+        tier,gear_slot=TIER_GEAR.get(kind,(0,None))
+        if tier<minimum or gear_slot!=slot:
+            continue
+        targets=_in_reach(room,p,radius,sight)
+        if not targets:
+            continue
+        if not area:
+            targets=targets[:1]
+        times[slot]=now+cooldown
+        damage=round(base+(tier-minimum)*increment,3)
+        if len(room['fx'])<80:
+            # Keep the snapshot modest under a crowded wave. Every eligible
+            # enemy still takes damage, even if not every arc is rendered.
+            points=[[round(m['x'],2),round(m['y'],2)] for m in targets[:20]]
+            x,y=(p['x'],p['y']) if area else points[0]
+            room['fx'].append(dict(id=game.next_id(),spell='gear-pulse',actorId=p['id'],gear=kind,
+                element=element,x=x,y=y,ox=p['x'],oy=p['y'],at=now-room['start'],radius=radius,points=points))
+        game.damage_mobs(p,room,targets,lambda _:damage,.55 if element=='ice' else 0,now)
+
 def melee(game, room, live, now, sight):
     for p in live:
-        if room['id'] not in game.rooms:
+        if _finished(game,room):
             return
-        inv = p.get('item_inventory')
-        if not p.get('inventory_ui') or not inv or not inv['equipped']['hand'] or p['hp']<=0 or p.get('melee_at',0)>now:
+        inv=p.get('item_inventory')
+        if not p.get('inventory_ui') or not inv or p['hp']<=0 or p['room']!=room['id']:
             continue
-        kind=inv['equipped']['hand']['kind']
-        tier,_=TIER_GEAR.get(kind,(0,None))
-        if tier and not p.get('loot_ui'):
-            continue
-        damage=HAND_DAMAGE[tier-1] if tier else 1
-        target=min((m for m in room['mobs'] if _near(p,m,MELEE_RANGE) and
-                    sight(p['x'],p['y'],m['x'],m['y'],room['walls'])),
-                   key=lambda m: (m['x']-p['x'])**2+(m['y']-p['y'])**2, default=None)
-        if target is not None:
-            p['melee_at']=now+MELEE_INTERVAL
-            if len(room['fx'])<80:
-                room['fx'].append(dict(id=game.next_id(),spell='gear-strike',actorId=p['id'],gear=inv['equipped']['hand']['kind'],
-                    x=target['x'],y=target['y'],ox=p['x'],oy=p['y'],at=now-room['start']))
-            game.damage_mobs(p,room,[target],lambda _:damage,0,now)
-
+        equipped=inv['equipped']
+        elemental=bool(room.get('gear_fx_ui') and p.get('gear_fx_ui') and p.get('loot_ui'))
+        _hand_strike(game,room,p,equipped['hand'],now,sight,elemental)
+        if elemental and not _finished(game,room):
+            _passive_strikes(game,room,p,equipped,now,sight)

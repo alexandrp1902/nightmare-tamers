@@ -465,5 +465,74 @@
       "siphon"
     ],
     "note": "Поражает врагов вокруг и возвращает 33% снятого у них ХП, до 13 ХП."
+  },
+  "stormCharge": {
+    "icon": "⚡",
+    "label": "Грозовой заряд",
+    "school": "storm",
+    "mode": "selfArea",
+    "requires": [
+      "chain"
+    ],
+    "sustain": true,
+    "cd": 19.0,
+    "duration": 7.0,
+    "radius": 120,
+    "damage": 1.15,
+    "pulseInterval": 1.1,
+    "note": "Одно нажатие: молнии бьют ближайшего видимого врага 7 секунд."
+  },
+  "fireOrbit": {
+    "icon": "◉",
+    "label": "Огненное кольцо",
+    "school": "fire",
+    "mode": "selfArea",
+    "requires": [
+      "scatterfire"
+    ],
+    "sustain": true,
+    "cd": 18.0,
+    "duration": 6.0,
+    "radius": 60,
+    "damage": 0.75,
+    "pulseInterval": 0.85,
+    "note": "Огонь кружит вокруг мага 6 секунд и короткими импульсами задевает врагов."
+  },
+  "fireTrail": {
+    "icon": "❉",
+    "label": "Огненный след",
+    "school": "fire",
+    "mode": "selfArea",
+    "requires": [
+      "scatterfire"
+    ],
+    "sustain": true,
+    "cd": 22.0,
+    "duration": 6.0,
+    "radius": 21,
+    "damage": 0.55,
+    "pulseInterval": 0.75,
+    "trailInterval": 0.45,
+    "trailLifetime": 2.1,
+    "trailSpacing": 22,
+    "note": "Пока ты бежишь, за тобой остаются короткие очаги огня. Стоя на месте новых очагов не создать."
+  },
+  "fireWall": {
+    "icon": "░",
+    "label": "Огненная стена",
+    "school": "fire",
+    "mode": "point",
+    "requires": [
+      "inferno"
+    ],
+    "sustain": true,
+    "cd": 17.0,
+    "duration": 5.0,
+    "radius": 14,
+    "damage": 0.9,
+    "pulseInterval": 0.7,
+    "range": 145,
+    "length": 98,
+    "note": "Стена огня на 5 секунд обжигает проходящих врагов, но не мешает идти."
   }
 }

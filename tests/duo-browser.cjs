@@ -237,6 +237,36 @@ async function enter(t,look,extra=false){
  return await awaitFor(()=>t.ev("net && net.s?.me.id"));
 }
 
+
+async function uiElements(t){
+ await t.ev("$('homePlay').click();sets.light=['stormCharge','fireOrbit','fireTrail','fireWall'];$('quickChoices').children[2].click();$('launchQuick').click()");
+ await awaitFor(()=>t.ev("!$('veil').hidden"));await tapReal(t,'#veil');
+ await awaitFor(()=>t.ev("!!twilight"));
+ await t.ev("player.x=180;player.y=245;spawnAt=40;for(const it of localGear.bag.slice())if(['t3-hand','t3-cloak','t3-body'].includes(it.kind))itemAction('equip',it.id);");
+ await tapReal(t,'.spell[data-spell=stormCharge]');
+ await tapReal(t,'.spell[data-spell=fireOrbit]');
+ assert.ok(await t.ev("localZones.some(z=>z.kind==='stormCharge')&&localZones.some(z=>z.kind==='fireOrbit')"));
+ const sample=await t.ev(`(()=>{
+  const a={id:8881,theme:'snake',x:203,y:245,hp:16,max:16,phase:0};
+  const b={id:8882,theme:'snake',x:180,y:274,hp:16,max:16,phase:0};
+  mobs=[a,b];localAutoAttack();
+  const direction=fx.findLast(f=>f.kind==='gear-strike');
+  t+=1.13;tickSustained();localAutoAttack();draw();
+  return {hp:[a.hp,b.hp],element:direction.element,style:direction.style,toward:direction.x>direction.ox,motion:localSwingEnd>t};
+ })()`);
+ assert.equal(sample.element,'fire');assert.equal(sample.style,'axe');assert.equal(sample.toward,true);
+ assert.ok(sample.hp.every(h=>h<16));
+ await t.ev(`(()=>{
+  t+=.14;localSwingAt=0;localGearNext={};localAutoAttack();
+  addElementPulse('storm',player.x,player.y,68,[[203,245],[180,274]]);
+  draw();
+ })()`);
+ const shot=await t.cmd('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(os.tmpdir(),'nightmare-elemental-fx.png'),Buffer.from(shot.data,'base64'));
+ await t.ev("openInventory();gearTab='loot';lootBookTier=3;renderInventory()");
+ assert.ok((await t.ev("document.querySelector('.loot-row').textContent")).includes('огонь'));
+ assert.deepEqual(t.errors,[]);
+ console.log('PASS mobile browser: one tap enables lightning and orbit, elemental weapon and independent gear damage, catalog shows weapon element');
+}
 async function uiSharedPause(a,b){
  const [idA,idB]=await Promise.all([a,b].map(async t=>{
   await t.ev("$('homePlay').click();onlineJoin();");
@@ -292,6 +322,9 @@ function assertMotion(data,sign){
  const debug='http://127.0.0.1:'+port;
  if(process.env.NIGHTMARE_TEST_ACCOUNT==='1'){
   const work=await tab(debug,url,20);await uiAccount(work);return;
+ }
+ if(process.env.NIGHTMARE_TEST_ELEMENTS==='1'){
+  const work=await tab(debug,url,20);await uiElements(work);return;
  }
  if(process.env.NIGHTMARE_TEST_GEAR==='1'){
   const work=await tab(debug,url,20);await runGearUi(work);await runOnlineGear(work);return;

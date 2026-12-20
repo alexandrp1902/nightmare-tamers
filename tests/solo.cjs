@@ -70,7 +70,7 @@ assert.notEqual(art[5][0],avatarLayers({...caseA,hair:1})[5][0]);
 const top=avatarLayers({...caseA,top:3});assert.notEqual(art[2][0],top[2][0]);assert.notEqual(art[4][0],top[4][0]);assert.equal(art[5][0],top[5][0]);
 const bottom=avatarLayers({...caseA,pants:2});assert.notEqual(art[0][0],bottom[0][0]);assert.equal(art[4][0],bottom[4][0]);
 openCreator();assert.equal(mode,'creator');assert.equal($('creator').hidden,false);creation={...caseA};launchCreator(45);assert.deepEqual(activeLook,caseA);assert.equal(total,45);assert.equal($('creator').hidden,true);
-assert.equal(Object.keys(sp).length,38);
+assert.equal(Object.keys(sp).length,42);
 preset('combo');assert.ok(sets.light.includes('ember'));assert.equal(new Set(sets.light).size,4);
 begin(45);testEnter();fire('ice',{x:player.x+40,y:player.y});const center={x:player.x+40,y:player.y};mobs.push({...center,id:891,hp:4,s:0});fire('ember',center);assert.equal(orbs.length,1);t+=.34;tick(.01);assert.equal(orbs.length,0);assert.ok(!mobs.find(m=>m.id===891));assert.ok(fx.some(f=>f.style==='steam'));
 $('mage').value='dark';preset('mobile');assert.ok(sets.dark.includes('dash'));assert.ok(!sets.dark.includes('heal'));begin(45);testEnter();const px0=player.x;fire('dash',{x:px0+100,y:player.y});assert.ok(player.x>px0+70);
@@ -208,9 +208,28 @@ $('quickDream').value='4';$('launchQuick').onclick();assert.equal(total,45);asse
  assert.ok(localGear.bag.some(it=>it.kind==='t5-hand'));assert.equal(startNightmare(),true);
  for(const it of localGear.bag.filter(it=>it.kind.startsWith('t5-')))assert.equal(itemAction('equip',it.id),true);
  player.hp=100;localDamage(20);assert.equal(player.hp,86);
- t=10;player.x=180;player.y=245;mobs=[{id:7222,theme:'spider',x:192,y:245,hp:5,max:5}];localAutoAttack();assert.equal(mobs[0].hp,2.5);
+ t=10;player.x=180;player.y=245;mobs=[{id:7222,theme:'spider',x:192,y:245,hp:5,max:5}];localAutoAttack();assert.ok(Math.abs(mobs[0].hp-.55)<.001);
  startBoss();boss.hp=0;tickBoss(0);assert.ok(groundGear()[0].kind.startsWith('t5-'));
  leaveNightmare();
+}
+// One activation creates timed effects; equipment slots trigger separately.
+{
+ $('quickDream').value='0';$('launchQuick').onclick();assert.equal(startNightmare(),true);
+ player.x=180;player.y=245;t=10;wave=2;mobs=[{id:1761,theme:'spider',x:208,y:245,hp:12,max:12},{id:1762,theme:'spider',x:220,y:245,hp:12,max:12}];
+ assert.equal(activateSustained('stormCharge',player),true);const charge=localZones[0];assert.equal(charge.end-t,7);
+ t=11.2;tickSustained();assert.equal(mobs[0].hp,10.85);assert.equal(mobs[1].hp,12);
+ t=12.35;tickSustained();assert.ok(Math.abs(mobs[0].hp-9.7)<1e-6);assert.equal(mobs[1].hp,12);
+ assert.equal(activateSustained('fireOrbit',player),true);t=13.25;tickSustained();assert.equal(mobs[1].hp,11.25);
+ assert.equal(activateSustained('fireTrail',player),true);t=13.8;tickSustained();assert.equal(localZones.filter(z=>z.kind==='fireTrail').length,0);
+ player.x=208;t=14.4;tickSustained();assert.equal(localZones.filter(z=>z.kind==='fireTrail').length,1);
+ assert.equal(activateSustained('fireWall',{x:180,y:240}),true);assert.ok(localZones.some(z=>z.kind==='fireWall'&&Number.isFinite(z.wx)));
+ updateCamera(375,615,false);paintSpellZones();for(const f of fx){if(f.kind==='element-pulse')paintElementPulse(f)}
+ localGear.equipped={hand:makeGear('t3-hand'),cloak:makeGear('t2-cloak'),body:makeGear('t3-body'),hat:makeGear('t4-hat')};
+ player.x=180;player.y=245;t=16;localGearNext={};localSwingAt=0;mobs=[{id:1763,x:208,y:245,hp:10,max:10,theme:'spider'},{id:1764,x:223,y:245,hp:10,max:10,theme:'spider'}];
+ localAutoAttack();assert.ok(Math.abs(mobs[0].hp-6.85)<.001);assert.ok(Math.abs(mobs[1].hp-9.15)<.001);
+ assert.equal(Object.keys(localGearNext).length,3);const hp=mobs[0].hp;localAutoAttack();assert.equal(mobs[0].hp,hp);
+ assert.deepEqual(gearSkin('t2-hand'),['ice','spear']);paintGearStrike(fx.find(f=>f.kind==='gear-strike'));
+ leaveNightmare();assert.equal(localZones.length,0);assert.equal(localTrail,null);
 }
 const old=t; await toggleScreen();assert.equal(focusGame,true);assert.equal($('screenHelp').hidden,false);closeScreenHelp();await toggleScreen();assert.equal(focusGame,false);assert.equal(t,old);
 document.fullscreenEnabled=true;gameRoot.requestFullscreen=async()=>{document.fullscreenElement=gameRoot};document.exitFullscreen=async()=>{document.fullscreenElement=null};await toggleScreen();assert.equal(document.fullscreenElement,gameRoot);await toggleScreen();assert.equal(document.fullscreenElement,null);assert.equal(t,old)})();
