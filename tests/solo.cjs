@@ -360,8 +360,8 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
  assert.equal(buttons.children.map(b=>b.dataset.hotkey).join('|'),DESKTOP_KEYS.join('|'));
  desktopAttack(0,p);assert.ok(cd.ray>t);assert.equal(cast,'');
  desktopAttack(1,p);assert.ok(cd.ice>t);assert.equal(marks.length,1);
- desktopAttack(DESKTOP_CODES.KeyQ,p);assert.ok(cd.wave>t);
- desktopAttack(DESKTOP_CODES.KeyE,p);assert.ok(cd.shield>t);
+ desktopAttack(DESKTOP_CODES.KeyE,p);assert.ok(cd.wave>t);
+ desktopAttack(DESKTOP_CODES.KeyQ,p);assert.ok(cd.shield>t);
  cd={};inventoryOpen=true;desktopAttack(0,p);inventoryOpen=false;assert.equal(cd.ray,undefined);
  leaveNightmare();
 }

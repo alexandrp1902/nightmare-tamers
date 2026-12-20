@@ -674,7 +674,8 @@ function readStick(e){let r=$('stick').getBoundingClientRect(),x=(e.clientX-r.le
 $('stick').addEventListener('pointerdown',e=>{if(mode!=='play'||stick.id!==null)return;e.preventDefault();stick.id=e.pointerId;$('stick').setPointerCapture(e.pointerId);readStick(e)});
 $('stick').addEventListener('pointermove',e=>{if(stick.id===e.pointerId)readStick(e)});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])$('stick').addEventListener(event,e=>{if(stick.id===e.pointerId){stick.id=null;moveStick(0,0)}});
-const DESKTOP_KEYS=Object.freeze(['ЛКМ','ПКМ','Q','E']), DESKTOP_CODES=Object.freeze({KeyQ:2,KeyE:3});
+const DESKTOP_KEYS=Object.freeze(['ЛКМ','ПКМ','E','Q']);
+const DESKTOP_CODES=Object.freeze({['Key'+DESKTOP_KEYS[2]]:2,['Key'+DESKTOP_KEYS[3]]:3});
 const pointerMode=typeof matchMedia==='function'?matchMedia('(hover: hover) and (pointer: fine)'):null;
 let desktopInput=!!pointerMode?.matches, mouseCursor=null, aim=null, finger=null;
 function desktopControls(on){if(desktopInput===on)return;desktopInput=on;gameRoot.classList.toggle('desktop-spells',on);}
