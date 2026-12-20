@@ -323,7 +323,114 @@ function fittedMageHat(g,id){
  paint([M(stars?52:57,64),C(78,69,99,62,123,63),C(156,63,175,69,stars?193:183,64)],null,gold,1.7);
 }
 
+
+const frontPieces={
+ city:{
+  't1-hat':['knit','#e0b77f','#896341','#f9d69a','pom'],
+  't3-hat':['field','#86925a','#45512c','#cbd28a','leaf'],
+  't5-hat':['tinsel','#cdaeee','#8264a7','#f5e2ff','spark'],
+  'g2-hat-ice':['knit','#759aca','#38577f','#b4d0ed','droop'],
+  'g2-hat-storm':['felt','#a45265','#52243c','#f0ab98','ribbon'],
+  'g2-hat-light':['knit','#f2d6ae','#9d6f47','#ffe8bb','ears'],
+  'g2-hat-dark':['paper','#937991','#54415a','#d9ad91','patch']
+ },
+ dream:{
+  't1-hat':['field','#8d685b','#4b2c32','#d7a580','web'],
+  't7-hat':['academic','#4a9ca3','#1f4e65','#f6c864','tassel'],
+  'g2-hat-ice':['knit','#668ad1','#254b8c','#e1edff','snow'],
+  'g2-hat-storm':['cone','#eaa14b','#89494e','#ffe175','bolt'],
+  'g2-hat-light':['mitre','#fff4bf','#b48550','#fff5cf','sun'],
+  'g2-hat-dark':['witch','#a25790','#432441','#ffc5a0','bow']
+ }
+};
+function fittedFrontPiece(g,[style,hi,lo,trim,detail]){
+ const M=(...v)=>['moveTo',...v],L=(...v)=>['lineTo',...v],Q=(...v)=>['quadraticCurveTo',...v],C=(...v)=>['bezierCurveTo',...v];
+ const edge='#3b2c42';
+ const grad=(x,y,x2,y2,a,b)=>{const p=g.createLinearGradient(x,y,x2,y2);p.addColorStop(0,a);p.addColorStop(1,b);return p};
+ const cloth=grad(88,5,155,69,hi,lo), brim=grad(108,45,130,71,hi,lo);
+ const draw=(p,fill,stroke=edge,w=2.3)=>{
+  g.beginPath();for(const [k,...v] of p)g[k](...v);
+  if(fill){g.closePath();g.fillStyle=fill;g.fill()}
+  if(stroke){g.strokeStyle=stroke;g.lineWidth=w;g.stroke()}
+ };
+ const oval=(x,y,rx,ry,col,stroke=edge)=>{
+  g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fillStyle=col;g.fill();
+  if(stroke){g.strokeStyle=stroke;g.lineWidth=1.7;g.stroke();}
+ };
+ const sparkle=(x,y,k,col)=>draw([M(x,y-k),L(x+2,y-2),L(x+k,y),L(x+2,y+2),L(x,y+k),L(x-2,y+2),L(x-k,y),L(x-2,y-2)],col,null);
+ g.lineCap='round';g.lineJoin='round';
+ switch(style){
+ case 'knit':{
+  const slouch=['droop','snow'].includes(detail);
+  if(detail==='ears'){oval(86,16,18,17,hi);oval(153,16,18,17,hi);}
+  if(slouch)draw([M(66,59),C(65,40,72,15,99,7),C(140,-8,160,9,172,22),Q(185,40,180,53),Q(173,61,163,46),L(173,59),Q(119,71,66,59)],cloth);
+  else draw([M(66,57),C(69,23,90,5,121,5),C(150,5,173,27,174,57),Q(121,69,66,57)],cloth);
+  if(detail==='pom')oval(120,1,20,18,trim);
+  if(detail==='snow')oval(180,37,12,13,trim);
+  if(detail==='droop')oval(176,45,10,9,hi);
+  for(let k=-36;k<=36;k+=12)draw([M(120+k*.48,16),Q(120+k*.94,25,120+k,52)],null,trim,1.55);
+  draw([M(65,52),Q(120,48,175,52),L(177,68),Q(121,71,63,68),L(65,52)],detail==='snow'?trim:brim);
+  for(let x=70;x<174;x+=7)draw([M(x,55),Q(x+1,57,x,65)],null,detail==='snow'?'#abc4e4':trim,1);
+  if(detail==='ears')oval(119,60,9,6,'#cb9559');
+  if(detail==='snow'){sparkle(114,28,7,'#dfeeff');sparkle(140,26,4,'#c7dbff')}
+  return;
+ }
+ case 'field':
+  draw([M(67,57),C(71,29,78,18,108,15),Q(142,10,159,25),Q(171,36,174,55),Q(118,65,67,57)],cloth);
+  draw([M(74,45),Q(121,34,165,44)],null,trim,2);
+  if(detail==='leaf')draw([M(108,37),Q(109,22,135,22),Q(133,37,108,37)],trim);
+  if(detail==='web'){draw([M(94,26),L(111,38),L(134,23),M(104,32),Q(112,28,118,34),M(123,24),L(115,42)],null,trim,1.5);}
+  break;
+ case 'felt':
+  draw([M(66,57),Q(78,29,89,12),C(101,3,131,4,150,13),L(173,57),Q(120,66,66,57)],cloth);
+  draw([M(76,42),Q(120,35,164,43)],null,trim,4);
+  break;
+ case 'tinsel':
+  draw([M(63,61),C(86,38,103,-3,118,-24),Q(124,-29,130,-10),Q(148,29,178,61),Q(125,72,63,61)],cloth);
+  for(const [x,y] of [[116,-3],[105,25],[130,20],[151,44],[88,49],[119,47]])sparkle(x,y,4,trim);
+  break;
+ case 'paper':
+  draw([M(62,62),Q(96,28,112,-16),L(127,-25),L(156,-15),Q(170,11,163,20),L(138,1),Q(138,28,177,61),Q(118,72,62,62)],cloth);
+  draw([M(117,-5),L(116,19),L(106,35),M(139,2),L(147,4)],null,trim,1.2);
+  sparkle(125,26,8,trim);break;
+ case 'academic':
+  draw([M(70,55),L(77,25),L(166,24),L(172,54),Q(117,70,70,55)],cloth);
+  draw([M(49,16),L(112,-8),Q(118,-10,123,-7),L(192,16),L(121,38),L(49,16)],hi);
+  draw([M(52,17),L(121,37),L(188,17),M(120,14),L(177,19),L(183,46)],null,trim,2);
+  oval(120,14,4,3,trim);
+  draw([M(183,42),L(190,58),Q(183,62,176,58),L(183,42)],trim);
+  draw([M(72,54),Q(119,64,169,54)],null,trim,2);
+  return;
+ case 'cone':
+  draw([M(61,61),Q(98,34,121,-30),Q(128,-21,140,5),Q(152,36,179,61),Q(120,72,61,61)],cloth);
+  draw([M(95,35),L(120,23),L(113,41),L(141,30),L(125,51)],null,trim,3);
+  draw([M(84,47),Q(118,42,159,47)],null,'#b26476',2.5);
+  for(const k of [[101,36],[113,13],[131,12],[145,37],[156,49],[87,49]])sparkle(k[0],k[1],2.8,'#ffdca2');
+  break;
+ case 'mitre':
+  draw([M(64,59),C(84,44,96,19,106,-2),Q(121,-42,135,-1),Q(149,28,176,58),Q(120,68,64,59)],cloth);
+  draw([M(85,51),Q(110,23,119,-18),M(156,50),Q(132,26,123,-18)],null,'#eecc8c',2);
+  oval(122,32,11,10,trim);
+  for(let i=0;i<8;i++){const z=i*Math.PI/4;draw([M(122+Math.cos(z)*13,32+Math.sin(z)*12),L(122+Math.cos(z)*19,32+Math.sin(z)*18)],null,'#ce9b57',1.9)}
+  break;
+ case 'witch':
+  draw([M(63,59),C(98,29,98,-15,113,-31),C(123,-44,145,-41,154,-31),Q(147,-27,135,-24),C(126,-12,146,24,176,60),Q(123,72,63,59)],cloth);
+  draw([M(77,47),Q(119,35,158,44)],null,'#e697a8',4);
+  // Keep the bow on the exterior side above the brim, never across the face.
+  draw([M(153,41),C(137,25,146,22,159,31),C(171,18,185,24,171,40),Q(162,45,153,41)],hi);
+  oval(161,37,5,4,trim);
+  draw([M(102,12),C(112,-5,115,-18,127,-29),M(117,18),L(113,28),M(129,13),L(133,18)],null,'#d894bc',1.5);
+  sparkle(110,11,5,'#fbc9e6');break;
+ }
+ const span=style==='felt'?198:style==='field'?184:192;
+ draw([M(65,54),C(89,49,101,50,122,49),Q(152,49,174,54),Q(span-4,57,span,63),
+  C(173,71,150,66,122,66),C(93,66,70,71,240-span,64),Q(240-(span-4),57,65,54)],brim);
+ draw([M(243-span,63),C(80,69,104,63,122,64),C(151,64,176,68,span-3,63)],null,trim,1.6);
+}
+
 function placeHat(g,p,d,opts){
+ const frontPiece=frontPieces[opts.city?"city":"dream"][opts.id];
+ if(frontPiece){fittedFrontPiece(g,frontPiece);return;}
  if(!opts.city&&fittedMageHats.has(opts.id)){fittedMageHat(g,opts.id);return;}
  const front=!opts.city&&crownKind[opts.id];
  if(front){frontCrown(g,front);return;}
@@ -414,6 +521,7 @@ function draw(ctx,opts){
    const crown=!opts.city&&crownKind[opts.id];
    if(crown){const w=opts.w||28,h=opts.h||28,k=Math.min(w/120,h/61);ctx.translate((opts.x||0)+(w-120*k)/2-60*k,(opts.y||0)+(h-61*k)/2-13*k);ctx.scale(k,k);frontCrown(ctx,crown);}
    else if(!opts.city&&fittedMageHats.has(opts.id)){const w=opts.w||28,h=opts.h||28,k=Math.min(w/157,h/131);ctx.translate((opts.x||0)+(w-157*k)/2-43*k,(opts.y||0)+(h-131*k)/2+57*k);ctx.scale(k,k);fittedMageHat(ctx,opts.id);}
+   else if(frontPieces[opts.city?"city":"dream"][opts.id]){const w=opts.w||28,h=opts.h||28,k=Math.min(w/160,h/118);ctx.translate((opts.x||0)+(w-160*k)/2-40*k,(opts.y||0)+(h-118*k)/2+43*k);ctx.scale(k,k);fittedFrontPiece(ctx,frontPieces[opts.city?"city":"dream"][opts.id]);}
    else fit(ctx,p,opts.x||0,opts.y||0,opts.w||28,opts.h||28);
   }else return false;
   return true;
