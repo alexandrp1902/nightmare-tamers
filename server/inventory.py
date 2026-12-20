@@ -2,6 +2,7 @@
 import json
 import secrets
 import sqlite3
+from pathlib import Path
 
 SLOTS = ('hand', 'cloak', 'hat', 'legs', 'body')
 LEGACY_CATALOG = {
@@ -21,7 +22,22 @@ SCHOOL_GEAR = frozenset(kind for kind,(tier,_) in TIER_GEAR.items() if tier==7)
 EARLY_CATALOG = {**LEGACY_CATALOG, **{kind:slot for kind,(tier,slot) in TIER_GEAR.items() if tier<=5}}
 ALIEN_CATALOG = {**EARLY_CATALOG, **{kind:slot for kind,(tier,slot) in TIER_GEAR.items() if tier==6}}
 SCHOOL_CATALOG = {**EARLY_CATALOG, **{kind:slot for kind,(tier,slot) in TIER_GEAR.items() if tier==7}}
-CATALOG = {**ALIEN_CATALOG, **SCHOOL_CATALOG}
+GEAR_V2_PATH=Path(__file__).with_name('gear-v2.json')
+GEAR_V2_CONFIG=json.loads(GEAR_V2_PATH.read_text(encoding='utf-8')) if GEAR_V2_PATH.exists() else {}
+V2_ITEMS={item['id']:item for item in GEAR_V2_CONFIG.get('items',())}
+V2_CATALOG={kind:item['slot'] for kind,item in V2_ITEMS.items()}
+OLD_CATALOG = {**ALIEN_CATALOG, **SCHOOL_CATALOG}
+CATALOG = {**OLD_CATALOG, **V2_CATALOG}
+V2_POOLS = {
+    dream: {slot:tuple(kind for kind,item in V2_ITEMS.items() if item['slot']==slot and item['element'] in elements)
+            for slot in SLOTS}
+    for dream,elements in GEAR_V2_CONFIG.get('pools',{}).items()
+}
+V2_CATALOGS={
+    (expansion,school):{**catalog, **V2_CATALOG}
+    for expansion,school,catalog in ((False,False,EARLY_CATALOG),(True,False,ALIEN_CATALOG),
+        (False,True,SCHOOL_CATALOG),(True,True,OLD_CATALOG))
+}
 BAG_CAPACITY = 16
 STASH_CAPACITY = 32
 STASH_POSITION = {'x': 180, 'y': 245, 'r': 42}
@@ -41,12 +57,28 @@ def boss_item_kind(tier, rng):
         roll-=weight
     raise AssertionError('loot weights must add to 100')
 
-def gear_catalog(loot, expansion, school=False):
+def gear_catalog(loot, expansion, school=False, gear_v2=False):
     if not loot:
         return LEGACY_CATALOG
+    if gear_v2:
+        return V2_CATALOGS[(bool(expansion),bool(school))]
     if school:
-        return CATALOG if expansion else SCHOOL_CATALOG
+        return OLD_CATALOG if expansion else SCHOOL_CATALOG
     return ALIEN_CATALOG if expansion else EARLY_CATALOG
+
+def room_reward_kind(room,rng):
+    tier=room['loot_tier']
+    pools=V2_POOLS.get(room['dream']['id'])
+    if tier and room.get('gear_v2_ui') and pools and rng.random()<GEAR_V2_CONFIG.get('dropShare',.55):
+        weights=[(slot,weight) for slot,weight in POOL_WEIGHTS if pools[slot]]
+        total=sum(weight for _,weight in weights)
+        if total:
+            roll=rng.randrange(total)
+            for slot,weight in weights:
+                if roll<weight:
+                    return rng.choice(pools[slot])
+                roll-=weight
+    return boss_item_kind(tier,rng)
 
 def can_use_tier(tier,p):
     return (tier!=6 or p.get('expansion_ui')) and (tier!=7 or p.get('school_ui'))
@@ -58,6 +90,11 @@ def armor_points(p):
     points=0
     for slot,gear in inv['equipped'].items():
         if slot=='hand' or not gear:
+            continue
+        v2=V2_ITEMS.get(gear['kind'])
+        if v2:
+            if p.get('gear_v2_ui') and v2['slot']==slot:
+                points+=max(0,v2.get('armor',0))
             continue
         tier,piece=TIER_GEAR.get(gear['kind'],(0,None))
         if piece==slot and can_use_tier(tier,p):
@@ -132,11 +169,11 @@ class Inventory:
         p['item_inventory'] = state
         return True
 
-    def equipment(self, p, reveal_tiers=True, expansion=False, school=False):
+    def equipment(self, p, reveal_tiers=True, expansion=False, school=False, gear_v2=False):
         inv = p.get('item_inventory')
         if not inv:
             return dict.fromkeys(SLOTS)
-        catalog=gear_catalog(reveal_tiers,expansion and p.get('expansion_ui'),school and p.get('school_ui'))
+        catalog=gear_catalog(reveal_tiers,expansion and p.get('expansion_ui'),school and p.get('school_ui'),gear_v2 and p.get('gear_v2_ui'))
         return {s: item['kind'] if item and item['kind'] in catalog else None for s,item in inv['equipped'].items()}
 
     def ground(self, room):
@@ -151,7 +188,7 @@ class Inventory:
         if not p.get('inventory_ui') or not p.get('item_inventory'):
             return {}
         ground = self.prune(now, room)
-        catalog=gear_catalog(p.get('loot_ui'),p.get('expansion_ui'),p.get('school_ui'))
+        catalog=gear_catalog(p.get('loot_ui'),p.get('expansion_ui'),p.get('school_ui'),p.get('gear_v2_ui'))
         return {'inventory': _view(p['item_inventory'],catalog), 'stashPosition': STASH_POSITION.copy(),
             'groundItems': [dict(id=d['id'],kind=d['kind'],x=d['x'],y=d['y'],remaining=max(0,d['end']-now)) for d in ground if d['kind'] in catalog],
             'inventoryResult':p.pop('inventory_result',None)}
@@ -176,7 +213,7 @@ class Inventory:
         equip = current['equipped'].copy()
         state = {'bag':bag,'stash':stash,'equipped':equip}
         ground = self.prune(now,room)
-        catalog=gear_catalog(p.get('loot_ui'),p.get('expansion_ui'),p.get('school_ui'))
+        catalog=gear_catalog(p.get('loot_ui'),p.get('expansion_ui'),p.get('school_ui'),p.get('gear_v2_ui'))
         if any(x and x['id']==item_id and x['kind'] not in catalog
                 for x in (*bag,*stash,*equip.values(),*ground)):
             return result('unknown_item')
@@ -249,7 +286,7 @@ class Inventory:
     def boss_reward(self, room, x, y, now, rng):
         # The room's completion guard ensures exactly one call. Retain one
         # extra bounded slot even when players have filled the ground with gear.
-        self.prune(now,room).append(dict(_item(boss_item_kind(room['loot_tier'],rng)),x=x,y=y,end=now+DROP_LIFETIME))
+        self.prune(now,room).append(dict(_item(room_reward_kind(room,rng)),x=x,y=y,end=now+DROP_LIFETIME))
 
 HAND_APPEARANCE = {
     'twig-sword':('steel','sword'), 'garden-axe':('fire','axe'),
@@ -265,8 +302,8 @@ PASSIVES = (
     ('hat',4,'ice',62,3.0,.5,.10,False),
 )
 
-def _in_reach(room, player, radius, sight):
-    return sorted((m for m in room['mobs'] if m['hp']>0 and _near(player,m,radius)
+def _in_reach(room, player, radius, sight, now=None):
+    return sorted((m for m in room['mobs'] if m['hp']>0 and (now is None or m.get('emerge_until',0)<=now) and _near(player,m,radius)
         and sight(player['x'],player['y'],m['x'],m['y'],room['walls'])),
         key=lambda m: (m['x']-player['x'])**2+(m['y']-player['y'])**2)
 
@@ -278,19 +315,22 @@ def _hand_strike(game, room, p, gear, now, sight, elemental):
         return
     kind=gear['kind']
     tier,_=TIER_GEAR.get(kind,(0,None))
+    v2=V2_ITEMS.get(kind)
     if (tier and not p.get('loot_ui')) or not can_use_tier(tier,p):
         return
-    nearby=_in_reach(room,p,MELEE_RANGE,sight)
+    if v2 and (v2['slot']!='hand' or not p.get('gear_v2_ui') or not p.get('loot_ui')):
+        return
+    nearby=_in_reach(room,p,MELEE_RANGE,sight,now if v2 else None)
     if not nearby:
         return
     target=nearby[0]
-    element,style=HAND_APPEARANCE.get(kind,('steel','sword'))
+    element,style=(v2['element'],v2['type']) if v2 else HAND_APPEARANCE.get(kind,('steel','sword'))
     p['melee_at']=now+MELEE_INTERVAL
     if len(room['fx'])<80:
         room['fx'].append(dict(id=game.next_id(),spell='gear-strike',actorId=p['id'],gear=kind,
             element=element,style=style,x=target['x'],y=target['y'],ox=p['x'],oy=p['y'],at=now-room['start']))
-    damage=HAND_DAMAGE[tier-1] if tier else 1
-    game.damage_mobs(p,room,[target],lambda _:damage,.75 if elemental and element=='ice' else 0,now)
+    damage=v2['damage'] if v2 else HAND_DAMAGE[tier-1] if tier else 1
+    game.damage_mobs(p,room,[target],lambda _:damage,.75 if (elemental or v2 and room.get('gear_v2_ui')) and element=='ice' else 0,now)
 
 def _passive_strikes(game, room, p, equipped, now, sight):
     times=room.setdefault('gear_cooldowns',{}).setdefault(p['id'],{})
@@ -321,6 +361,86 @@ def _passive_strikes(game, room, p, equipped, now, sight):
                 element=element,x=x,y=y,ox=p['x'],oy=p['y'],at=now-room['start'],radius=radius,points=points))
         game.damage_mobs(p,room,targets,lambda _:damage,.55 if element=='ice' else 0,now)
 
+def _v2_player(p,room,real_now):
+    return (p['room']==room['id'] and p['hp']>0 and p.get('gear_v2_ui') and p.get('loot_ui')
+            and (real_now is None or real_now-p.get('seen',real_now)<8))
+
+def _v2_passive(gear,slot):
+    item=V2_ITEMS.get(gear['kind']) if gear else None
+    if item and item['slot']==slot and item.get('passive'):
+        return item,item['passive']
+    return None,None
+
+def _near_players(p,peers,room,radius,sight,real_now,include_self=True):
+    return [q for q in peers if (include_self or q is not p) and _v2_player(q,room,real_now)
+            and _near(p,q,radius) and (q is p or sight(p['x'],p['y'],q['x'],q['y'],room['walls']))]
+
+def ally_damage_boost(p,room,peers,sight,real_now=None):
+    if not room or not room.get('gear_v2_ui') or room.get('completed') or not _v2_player(p,room,real_now):
+        return 0.
+    best=0.
+    for q in peers:
+        if q is p or not _v2_player(q,room,real_now):
+            continue
+        inv=q.get('item_inventory')
+        item,spec=_v2_passive(inv['equipped'].get('cloak') if inv else None,'cloak')
+        if not spec:
+            continue
+        boost=min(.10,max(0.,spec.get('boost') or 0.))
+        if boost>best and _near(p,q,spec['radius']) and sight(p['x'],p['y'],q['x'],q['y'],room['walls']):
+            best=boost
+    return best
+
+def _v2_effect(game,room,p,item,now,radius,effect,targets,**extra):
+    if not len(room['fx'])<80:
+        return
+    pts=[[round(q['x'],2),round(q['y'],2)] for q in targets[:20]]
+    room['fx'].append(dict(id=game.next_id(),spell='gear-pulse',effect=effect,actorId=p['id'],
+        caster=p['id'],gear=item['id'],element=item['element'],x=p['x'],y=p['y'],ox=p['x'],oy=p['y'],
+        at=now-room['start'],radius=radius,points=pts,targets=[q['id'] for q in targets[:20]],**extra))
+
+def _new_passives(game,room,p,equipped,live,now,sight):
+    times=room.setdefault('gear_cooldowns',{}).setdefault(p['id'],{})
+    clock=game.now()
+    for slot,gear in equipped.items():
+        if _finished(game,room):
+            return
+        item,spec=_v2_passive(gear,slot)
+        if not spec or times.get(slot,0)>now:
+            continue
+        radius=max(0,min(160,spec['radius']))
+        cooldown=max(2.4,spec.get('cooldown',4.5))
+        healing=max(0,spec.get('healing') or 0)
+        if healing:
+            lock=room.setdefault('gear_heal_lock',{})
+            nearby=_near_players(p,live,room,radius,sight,clock) if radius else [p]
+            allies=[q for q in nearby if q['hp']<100 and lock.get(q['id'],0)<=now]
+            if not allies:
+                continue
+            healed=0.
+            for q in allies:
+                before=q['hp']
+                q['hp']=min(100,before+healing)
+                healed+=q['hp']-before
+                lock[q['id']]=now+4.9
+            times[slot]=now+cooldown
+            _v2_effect(game,room,p,item,now,radius,'heal',allies,healed=healed,healedIds=[q['id'] for q in allies[:20]])
+        elif spec.get('boost'):
+            allies=_near_players(p,live,room,radius,sight,clock,include_self=False)
+            if not allies:
+                continue
+            times[slot]=now+cooldown
+            _v2_effect(game,room,p,item,now,radius,'boost',allies,boost=min(.10,spec['boost']))
+        elif spec.get('damage',0)>0:
+            targets=_in_reach(room,p,radius,sight,now)
+            if not targets:
+                continue
+            if spec.get('target')=='nearest':
+                targets=targets[:1]
+            times[slot]=now+cooldown
+            _v2_effect(game,room,p,item,now,radius,'damage',targets)
+            game.damage_mobs(p,room,targets,lambda _:spec['damage'],spec.get('slow') or 0.,now)
+
 def melee(game, room, live, now, sight):
     for p in live:
         if _finished(game,room):
@@ -333,3 +453,5 @@ def melee(game, room, live, now, sight):
         _hand_strike(game,room,p,equipped['hand'],now,sight,elemental)
         if elemental and not _finished(game,room):
             _passive_strikes(game,room,p,equipped,now,sight)
+        if room.get('gear_v2_ui') and _v2_player(p,room,game.now()) and not _finished(game,room):
+            _new_passives(game,room,p,equipped,live,now,sight)

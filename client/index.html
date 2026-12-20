@@ -249,7 +249,7 @@ main.focus-game #inventoryToggle{top:126px}
 .gear-tier{font-weight:900;letter-spacing:.08em}.tier-details{color:#ffdd9c!important}
 #itemCells.loot-catalog{display:block}.loot-boss-picker{display:flex;gap:5px}
 .loot-boss-picker .mini{flex:1;min-width:0}.loot-boss-picker .mini[aria-pressed=true]{background:#ffe0a2;color:#262140}
-.loot-catalog h3{margin:9px 0 4px}.loot-summary{margin:0 0 8px;font-size:12px;color:#d9d0ee}
+.gear-try-controls{display:flex;gap:5px;flex-wrap:wrap;margin:5px 0}.gear-try-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.gear-try-grid .mini{text-align:left}.gear-try-preview{width:126px;height:130px;background:#313655;border-radius:12px;display:block;margin:6px auto}.loot-catalog h3{margin:9px 0 4px}.loot-summary{margin:0 0 8px;font-size:12px;color:#d9d0ee}
 .loot-chances{display:grid;gap:5px}.loot-row{display:grid;grid-template-columns:25px 1fr auto;gap:5px;align-items:center;background:#262b49;padding:5px 8px;border-radius:8px;font-size:12px}
 .loot-row>b,.loot-row>strong{color:#ffdd9c;font-variant-numeric:tabular-nums}
 </style>
@@ -320,6 +320,8 @@ main.focus-game #inventoryToggle{top:126px}
 <script src="./enemy-rig.js?v=2" defer></script>
 <script src="./enemy-image-art.js" defer></script>
 <script src="./mob-frame-art.js?v=1" defer></script>
+<script src="./gear-v2-data.js?v=1" defer></script>
+<script src="./gear-image-art.js?v=1" defer></script>
 <script src="./town-rig.js" defer></script>
 <script>
 'use strict';
@@ -1671,7 +1673,7 @@ function startNightmare(){
  warmStageArt(d.theme);
  if(net){networkAction('enter');return true;}
  activeDream={id:d.id,origin:{x:player.x,y:player.y},length:total};
- localDropLayers.dream=[];localSwingAt=0;localGearNext={};
+ localDropLayers.dream=[];localSwingAt=0;localGearNext={};localGearHealAt=0;
  stopContacts();resetDreamCombat();twilight=1;
  if(inSchool()){const p=schoolLayout().spawn;player.x=p.x;player.y=p.y;}
  hint(d.trial+' · '+(total===45?'45 секунд до босса':'5 минут до босса, собирай опыт'),4);return true;
@@ -2077,7 +2079,7 @@ if(pending)for(const side of pending){const a=[[player.x,cam.y+40],[cam.x+cam.sp
 for(const m of marks){oval(m.x,m.y,m.r,m.r,m.earth?'#95e7884d':'#73deff4d');ring(m.x,m.y,m.r,m.earth?'#c5f298':'#97efff',2);ctx.fillStyle='#b9f6ff';ctx.font='25px system-ui';ctx.textAlign='center';ctx.fillText(m.earth?'✿':'❄',m.x,m.y+8)}
 for(const d of drops){oval(d.x,d.y,9,9,'#275e61');ring(d.x,d.y,9,'#a0f5ba');line(d.x-4,d.y,d.x+4,d.y,'#a0f5ba');line(d.x,d.y-4,d.x,d.y+4,'#a0f5ba')}
 if(aim&&cast){const v=catalog[cast],ground=sp[cast][3]==='ground',d=dist(player.x,player.y,aim.x,aim.y),reach=v.range|| (ground?160:250),col=d>reach&&ground?'#ffac92':'#a5f6ff';ctx.setLineDash([6,5]);if(v.mode==='wall'){const wide=Math.abs(aim.y-player.y)>Math.abs(aim.x-player.x),rx=wide?48:7,ry=wide?7:48;ctx.strokeStyle=col;ctx.strokeRect(aim.x-rx,aim.y-ry,rx*2,ry*2)}else if(ground)ring(aim.x,aim.y,v.radius||(v.mode==='blink'?15:cast==='ember'?55:59),col);else if(d>4)line(player.x,player.y,player.x+(aim.x-player.x)/d*reach,player.y+(aim.y-player.y)/d*reach,col);ctx.setLineDash([])}
-paintGroundHazards();paintSpellZones();paintBossAttacks();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y);const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintRisingEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintRisingEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside)sprites.push([p.sy,()=>paintPeer(p)]);}sprites.push([player.y,()=>{hero();if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
+paintGroundHazards();paintSpellZones();paintBossAttacks();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y);const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintRisingEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintRisingEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside)sprites.push([p.sy,()=>paintPeer(p)]);}sprites.push([player.y,()=>{hero();if(net?.s?.me?.auraBoost)paintBoostHalo(player.x,player.y);if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
 for(const f of fx){const p=Math.max(0,(f.end-t)/(f.kind==='ray'?.32:.45));ctx.globalAlpha=Math.min(1,p*1.6);if(f.kind==='ray'){line(f.x,f.y,f.ex,f.ey,f.color||'#fff0a8',10);line(f.x,f.y,f.ex,f.ey,'#fffceb',4)}if(f.kind==='wave')ring(f.x,f.y,15+(1-p)*80,f.color,5);if(f.kind==='pop')for(let i=0;i<6;i++){const a=i*Math.PI/3;oval(f.x+Math.cos(a)*(1-p)*25,f.y+Math.sin(a)*(1-p)*25,3,3,i%2?'#fff0b8':'#dda9f9')}ctx.globalAlpha=1}
  drawWalls();paintEssence();drawMagic();
 }
@@ -2093,6 +2095,7 @@ function frame(now){
   networkTick(dt,now/1000);
  }else if(mode==='play'&&(!treeOpen||twilight)&&$('screenHelp').hidden)tick(dt);
  draw();
+ paintPracticePreview();
  if(!net||now-hudAt>=85){hud();hudAt=now}
  if(net&&now-diagAt>400&&location.search.includes('diag=1')){
   const diag=$('netDebug');diag.hidden=false;diag.textContent=(net.live?'Прямое соединение':'Резервное соединение')+' · '+Math.round(net.latency||net.lastRtt||0)+' мс · '+Math.round(1000/frameMs)+' FPS · последний кадр '+Math.round(now-net.seen)+' мс назад';diagAt=now;
@@ -2115,7 +2118,7 @@ const skins=['#f1b188','#e6a680','#d59171','#bd7c57','#ac694b','#8b563e'],dyes=[
 const options=$('customOptions');
 let creation={}, activeLook={}, liveSprites=[], buildNonce=0, stepPhase=0, moved=false;
 const choose=()=>Object.fromEntries(Object.entries(pickDefs).map(([k,v])=>[k,k==='hat'?(Math.random()<.58?0:1+Math.floor(Math.random()*4)):Math.floor(Math.random()*v[1].length)]));
-function avatarLayers(a){
+function avatarLayers(a,bare=false){
  const skin=skins[a.skin],hair=rig.hair[[0,1,2,7][a.hair]],t=rig.tops[a.top];
  const clothes=(s)=>s.replaceAll('#a1b2c3',skin);
  const tone=(s)=>s.replaceAll('#a1b2c3',dyes[a.dye]);
@@ -2124,7 +2127,17 @@ function avatarLayers(a){
  const hat=a.hat===1?'<path d="M60 58Q61 24 96 16Q149 2 176 52L181 63Q116 52 59 72Z" fill="'+hatColors[1]+'" stroke="#342839" stroke-width="3"/><path d="M63 63Q123 48 176 57" fill="none" stroke="#a1c9b8" stroke-width="5"/>':a.hat===2?'<path d="M57 58Q65 19 109 15Q163 14 178 53Q209 67 191 76Q161 83 120 70Q64 65 51 74Q37 68 57 58Z" fill="'+hatColors[2]+'" stroke="#342839" stroke-width="3"/><path d="M62 54Q116 42 177 54" fill="none" stroke="#77664d" stroke-width="4"/>':a.hat===3?'<path d="M63 120 Q40 96 48 62Q57 24 106 18Q163 15 184 65 Q193 84 177 120L165 117 Q177 87 169 66Q147 41 116 42Q78 44 66 80L75 118Z" fill="'+hatColors[3]+'" stroke="#342839" stroke-width="3"/><path d="M57 71 Q78 33 115 33Q152 32 171 55" fill="none" stroke="#eac1bd" stroke-width="2"/>':a.hat===4?'<path d="M65 88Q54 22 116 20Q173 20 177 87" fill="none" stroke="#342839" stroke-width="10"/><path d="M65 88Q54 22 116 20Q173 20 177 87" fill="none" stroke="#ffe0a6" stroke-width="6"/><rect x="55" y="77" width="21" height="32" rx="8" fill="#dca548" stroke="#342839" stroke-width="3"/><rect x="164" y="77" width="21" height="32" rx="8" fill="#dca548" stroke="#342839" stroke-width="3"/>':'';
  const scl=[.86,1,1.14][a.fit],wrap=s=>'<g transform="translate(120 0) scale('+scl+' 1) translate(-120 0)">'+s+'</g>';
  const scalePivot=x=>120+(x-120)*scl;
- return [[bottom(legs[0],0),scalePivot(103),189,1],[bottom(legs[1],1),scalePivot(137),189,-1],[clothes(t[0]),scalePivot(90),145,-1],[clothes(t[1]),scalePivot(150),145,1],[clothes(t[2]),120,181,0]].map(([s,x,y,osc])=>[wrap(s),x,y,osc]).concat([[tone(hair[0])+clothes(rig.faces[a.face])+tone(hair[1])+hat,120,134,0]]);
+ return [[bottom(legs[0],0),scalePivot(103),189,1],[bottom(legs[1],1),scalePivot(137),189,-1],[clothes(t[0]),scalePivot(90),145,-1],[clothes(t[1]),scalePivot(150),145,1],[clothes(t[2]),120,181,0]].map(([s,x,y,osc])=>[wrap(s),x,y,osc]).concat([[(bare?'':tone(hair[0]))+clothes(rig.faces[a.face])+(bare?'':tone(hair[1])+hat),120,134,0]]);
+}
+function decodeAvatar(look){
+ const full=avatarLayers(look), bare=avatarLayers(look,true).at(-1);
+ return Promise.all([...full,bare].map(([markup,x,y,osc])=>new Promise(resolve=>{
+  const img=new Image();img.onload=()=>resolve({img,x,y,osc});img.onerror=()=>resolve(null);
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="250" viewBox="0 0 240 250">'+markup+'</svg>');
+ }))).then(decoded=>{
+  const out=decoded.slice(0,6);out.bare=decoded[6];
+  return out.every(Boolean)?out:null
+ })
 }
 function updateCreator(newRandom=false){
  if(newRandom)creation=choose();
@@ -2132,7 +2145,7 @@ function updateCreator(newRandom=false){
  const layers=avatarLayers(creation);$('avatarPreview').innerHTML=layers.map(x=>x[0]).join('');
  if(typeof Image!=='undefined'){
   const nonce=++buildNonce;
-  Promise.all(layers.map(([markup,x,y,osc])=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve({img,x,y,osc});img.onerror=()=>resolve(null);img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="250" viewBox="0 0 240 250">'+markup+'</svg>');}))).then(arr=>{if(nonce===buildNonce&&arr.every(Boolean))liveSprites=arr;});
+  decodeAvatar(creation).then(arr=>{if(nonce===buildNonce&&arr)liveSprites=arr;});
  }
 }
 const wardrobeGroups=[['Лицо',['face','skin']],['Волосы',['hair','dye','hat']],['Одежда',['top','fit','lower','pants']]];
@@ -2195,15 +2208,37 @@ function launchPractice(preview=false){
 $('launchQuick').onclick=()=>launchPractice(false);$('launchBossPreview').onclick=()=>launchPractice(true);
 
 
+function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
+ const art=globalThis.NightmareGearArt;
+ const draw=(id,stage,extra)=>!!(id&&art?.draw?.(ctx,{id,stage,city,pace:a,swing,...extra}));
+ const base=(part,i)=>{
+  ctx.save();ctx.translate(part.x,part.y);
+  ctx.rotate(a*part.osc+(i===3&&swing?Math.sin(swing*Math.PI)*(.45-1.1*swing):0)-(i===3?throwing*1.06:0));ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();
+ };
+ if(!equip){parts.forEach(base);return}
+ if(equip.cloak&&!draw(equip.cloak,'back'))paintGearParts({cloak:equip.cloak},'back',a,swing);
+ for(let i=0;i<5;i++){
+  const p=parts[i];
+  if(i===4&&draw(equip.body,'body'))continue;
+  if(i<2&&draw(equip.legs,'legs',{side:i===0?-1:1,pivot:p.x}))continue;
+  base(p,i);
+ }
+ const hat=equip.hat,hood=!hat&&gearV2Item(equip.cloak)?.hood?equip.cloak:null;
+ if(hat&&art?.ready?.(hat,{city,stage:'hat'})){
+   if(!art.resolve(hat,{city,stage:'hat'})?.closed&&parts.bare)base(parts.bare,5);
+   draw(hat,'hat');
+ }else if(hood&&parts.bare&&art?.ready?.(hood,{city,stage:'hood'})){
+   base(parts.bare,5);draw(hood,'hood');
+ }else base(parts[5],5);
+ if(equip.hand&&!draw(equip.hand,'hand'))paintGearParts({hand:equip.hand},'front',a,swing);
+}
 function drawHeroRig(x,y,face,parts=liveSprites,phase=stepPhase,pace=moved?1:0,equip=null,swing=0,throwing=0){
  oval(x,y+5,16,5,'#20294077');ctx.save();
  ctx.translate(x,y-Math.abs(Math.sin(phase))*2*pace);ctx.scale(face*.235,.235);
  ctx.translate(-120,-235);
  if(parts===(net?.avatar.parts??liveSprites)&&inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.55;
  const a=Math.sin(phase)*.29*pace;
- if(equip)paintGearParts(equip,'back',a,swing);
- parts.forEach((part,i)=>{ctx.save();ctx.translate(part.x,part.y);ctx.rotate(a*part.osc+(i===3&&swing?Math.sin(swing*Math.PI)*(.45-1.1*swing):0)-(i===3?throwing*1.06:0));ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();if(equip&&i===1)paintGearParts(equip,'legs',a,swing)});
- if(equip)paintGearParts(equip,'front',a,swing);
+ paintWardrobeRig(parts,equip,a,swing,throwing);
  ctx.restore()
 }
 
@@ -2564,7 +2599,7 @@ async function onlineJoin(hero=null,resume=false){
  report('Подключаемся к городу…');
  const api=apiRoot(), side=hero?.school||mageSide(), look=characterLook(hero?.look||creation);
  try{
-  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1}:{school:side,look,progression:true,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1,slots:sets[side].filter(k=>!catalog[k].mode)};
+  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1,gearV2Ui:1}:{school:side,look,progression:true,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1,gearV2Ui:1,slots:sets[side].filter(k=>!catalog[k].mode)};
   const s=await apiPost(api,'join',body);
   if(mode!==expected){
    await apiPost(api,'step',{token:s.token,seq:1,mx:0,my:0,action:'disconnect'},true).catch(()=>{});
@@ -2740,6 +2775,21 @@ function applySnapshot(s,received=performance.now(),rtt=0){
  if(s.message==='trainingDenied')hint('Этот навык пока недоступен',1.4);
   if(s.message==='outside')hint('Зайди чуть глубже в круг',1.4);
 }
+function showGearPulse(f){
+ const x=f.ox??f.x,y=f.oy??f.y;
+ if(!Number.isFinite(x)||!Number.isFinite(y))return;
+ if(f.effect==='heal'){
+  aura(x,y,'#fff3b6',f.radius||34,'heal');
+  for(const [px,py] of f.points||[[x,y]]){
+   aura(px,py,'#fff1ae',27,'heal');sparkBurst(px,py,'#f7eca8',8,28);
+  }
+  return
+ }
+ if(f.effect==='boost'){
+  aura(x,y,'#c697f4',f.radius||42,'aura');return
+ }
+ addElementPulse(f.element,x,y,f.radius||38,f.points||[]);
+}
 function showOnlineSpell(f){
  if(f.spell==='gear-strike'){
   const skin=gearSkin(f.gear),face=Math.abs(f.x-f.ox)>1?Math.sign(f.x-f.ox):0;
@@ -2750,9 +2800,7 @@ function showOnlineSpell(f){
   else if(net){const q=[...net.peers.values()].find(p=>dist(f.ox,f.oy,p.sx,p.sy)<18);if(q){q.swingUntil=performance.now()+310;q.swingFace=face;}}
   return
  }
- if(f.spell==='gear-pulse'){
-  addElementPulse(f.element,f.ox??f.x,f.oy??f.y,f.radius||38,f.points||[]);return;
- }
+ if(f.spell==='gear-pulse'){showGearPulse(f);return;}
  if(SUSTAIN_SPECS[f.spell]){
   if(f.pulse)addElementPulse(f.spell==='stormCharge'?'storm':'fire',f.ox??f.x,f.oy??f.y,f.radius||SUSTAIN_SPECS[f.spell].radius,f.points|| (f.spell==='stormCharge'?[[f.x,f.y]]:[]));
   else aura(f.x,f.y,f.spell==='stormCharge'?'#ffe47a':'#ff985f',26);
@@ -2804,10 +2852,7 @@ function decodedRig(look){
  if(onlineRigCache.has(key))return onlineRigCache.get(key);
  const result={parts:[]};onlineRigCache.set(key,result);
  if(onlineRigCache.size>32)onlineRigCache.delete(onlineRigCache.keys().next().value);
- if(typeof Image!=='undefined')Promise.all(avatarLayers(look).map(([markup,x,y,osc])=>new Promise(resolve=>{
-  const img=new Image();img.onload=()=>resolve({img,x,y,osc});img.onerror=()=>resolve(null);
-  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="250" viewBox="0 0 240 250">'+markup+'</svg>');
- }))).then(parts=>{if(parts.every(Boolean))result.parts=parts});
+ if(typeof Image!=='undefined')decodeAvatar(look).then(parts=>{if(parts)result.parts=parts;});
  return result;
 }
 function schedulePoll(n,delay){
@@ -2845,10 +2890,10 @@ function trackRemote(n,p,sec,now){
    prior.samples.push(sample);
    if(prior.samples.length>10)prior.samples.shift();
   }
-  prior.hp=p.hp;prior.equipment=p.equipment??null;return;
+  prior.hp=p.hp;prior.equipment=p.equipment??null;prior.auraBoost=p.auraBoost||0;return;
  }
  const look=characterLook(p.look,(p.color||0)*13);
- n.peers.set(p.id,{id:p.id,hp:p.hp,sx:p.x,sy:p.y,equipment:p.equipment??null,face:p.face||1,phase:0,pace:0,samples:[sample],look,rig:decodedRig(look)});
+ n.peers.set(p.id,{id:p.id,hp:p.hp,sx:p.x,sy:p.y,equipment:p.equipment??null,auraBoost:p.auraBoost||0,face:p.face||1,phase:0,pace:0,samples:[sample],look,rig:decodedRig(look)});
 }
 function trackEnemy(n,m,time){
  let q=n.actors.get(m.id);
@@ -2931,11 +2976,18 @@ function networkTick(dt,now=performance.now()/1000){
  }
  stepEmbers();fx=fx.filter(f=>f.end>t);bossImpacts=bossImpacts.filter(z=>z.end>t);
 }
+function paintBoostHalo(x,y){
+ if(!twilight)return;
+ ctx.save();ctx.globalAlpha=.58+.16*Math.sin(t*4.6);
+ ring(x,y+6,20,'#bb8bef',1.5);ring(x,y+6,17,'#e2b3ff8a',1);
+ ctx.restore()
+}
 function paintPeer(p){
  const x=p.sx,y=p.sy,parts=p.rig.parts;
  ctx.save();ctx.globalAlpha=p.hp>0?1:.36;
  if(parts.length===6){const throwPose=emberGesture(x,y,p.id);drawHeroRig(x,y,throwPose?.face||(p.swingUntil>performance.now()?p.swingFace||p.face:p.face),parts,p.phase,p.pace,p.equipment,p.swingUntil?clamp((p.swingUntil-performance.now())/270,0,1):0,throwPose?.amount||0);}
  else{oval(x,y+5,16,5,'#20294077');oval(x,y-23,16,23,'#8c87a155');}
+ if(p.auraBoost)paintBoostHalo(x,y);
  if(p.id===allyTarget)ring(x,y-20,20,'#bfeeb5',2);
  ctx.fillStyle='#faf0d7';ctx.textAlign='center';ctx.font='bold 10px system-ui';
  ctx.strokeStyle='#212237';ctx.lineWidth=2.5;
@@ -2977,27 +3029,60 @@ for(let i=0;i<LOOT_NAMES.length;i++)Object.keys(LOOT_WEIGHTS).forEach((slot,j)=>
  LOOT_STATS[id]={tier,slot,damage:slot==='hand'?[1.25,1.5,1.8,2.1,2.5,2.3,2.8][i]:0,armor:slot==='hand'?0:slot==='body'?power*3:power};
 });
 const GEAR_ROMAN=['','I','II','III','IV','VI','V','VII'];
+const GEAR_ELEMENT_COLORS={steel:'#c1d2e2',fire:'#ffc080',ice:'#99e7fd',storm:'#f3d18a',light:'#fff1b3',dark:'#da9aff'};
+const GEAR_ELEMENT_LABELS={steel:'Сталь',fire:'Огонь',ice:'Лёд',storm:'Электричество',light:'Свет',dark:'Тьма'};
+let gearV2Source=null;const gearV2Ids={};
+function refreshGearCatalog(){
+ const input=globalThis.NightmareGearV2Data;
+ if(input?.version!==1||!Array.isArray(input.items))return null;
+ if(gearV2Source!==input){
+  gearV2Source=input;
+  for(const it of input.items){
+   if(!it||!/^g2-[a-z]+-[a-z]+$/.test(it.id)||!Object.hasOwn(GEAR_SLOTS,it.slot)||!Object.hasOwn(GEAR_ELEMENT_COLORS,it.element))continue;
+   gearV2Ids[it.id]=it;
+   GEAR_META[it.id]=[it.slot,it.cityName,it.name,TIER_ICONS[it.slot],GEAR_ELEMENT_COLORS[it.element]];
+  }
+ }
+ return input
+}
+function gearV2Item(id){refreshGearCatalog();return gearV2Ids[id]??null}
+function statsForGear(id){return gearV2Item(id)||LOOT_STATS[id]||null}
+function newLootPool(d){
+ const source=refreshGearCatalog();
+ const types=source?.pools?.[d?.id];
+ return Array.isArray(types)?Object.values(gearV2Ids).filter(it=>types.includes(it.element)):[];
+}
+function selectSoloReward(d,value=Math.random(),pick=Math.random(),variant=Math.random()){
+ const pool=newLootPool(d),share=gearV2Source?.dropShare??0;
+ if(pool.length&&value<share){
+  const slot=pickBossLoot(1,pick).slice(3);
+  const eligible=pool.filter(it=>it.slot===slot);
+  if(eligible.length)return eligible[Math.min(eligible.length-1,Math.floor(clamp(variant,0,1)*eligible.length))].id;
+ }
+ return pickBossLoot(d.lootTier,pick)
+}
 const sourceDream=tier=>dreamSites.find(d=>d.lootTier===tier)||firstDream;
 function pickBossLoot(tier,value=Math.random()){
  let n=clamp(value*100,0,99.999999);
  for(const [slot,weight] of Object.entries(LOOT_WEIGHTS)){if(n<weight)return 't'+tier+'-'+slot;n-=weight}
  return 't'+tier+'-legs'
 }
-function gearBonus(meta){
- const id='t'+meta.tier+'-'+meta.slot, element={steel:'сталь',fire:'огонь',ice:'лёд',storm:'молния'};
- return meta.damage?'Автоудар: '+meta.damage.toLocaleString('ru-RU')+' урона · '+element[gearSkin(id)[0]]:'Входящий урон −'+meta.armor+'%'+(gearPassive(id)?' · '+gearPassive(id).label:'');
+function gearBonus(meta,id=meta.id??'t'+meta.tier+'-'+meta.slot){
+ const p=gearPassive(id), e=GEAR_ELEMENT_LABELS[gearSkin(id)[0]];
+ return meta.damage?'Автоудар: '+meta.damage.toLocaleString('ru-RU')+' урона · '+e:
+  'Входящий урон −'+meta.armor.toLocaleString('ru-RU')+'%'+(p?.label?' · '+p.label:'');
 }
 function armorSum(e){
- return Object.values(e||{}).reduce((sum,it)=>sum+(LOOT_STATS[it?.kind??it]?.armor||0),0);
+ return Object.values(e||{}).reduce((sum,it)=>sum+(statsForGear(it?.kind??it)?.armor||0),0);
 }
 function localDamage(amount){player.hp=Math.max(0,player.hp-amount*(1-Math.min(30,armorSum(localGear?.equipped))/100));}
 const GEAR_LOCAL='nightmare-solo-gear:v1';
 const startingStash={x:180,y:245,r:42};
-let inventoryOpen=false,gearTab='bag',gearSelected=null,lootBookTier=1,localGear=null,localPractice=false,localDropLayers={city:[],dream:[]},localSwingAt=0,localSwingEnd=0,localSwingFace=0,localGearNext={},gearUid=0;
-const gearItems=x=>Array.isArray(x)?x.filter(o=>o&&typeof o.id==='string'&&Object.hasOwn(GEAR_META,o.kind)):[];
+let inventoryOpen=false,gearTab='bag',gearSelected=null,lootBookTier=1,localGear=null,localPractice=false,localDropLayers={city:[],dream:[]},localSwingAt=0,localSwingEnd=0,localSwingFace=0,localGearNext={},gearUid=0,practiceFilter='hand',practiceAffinity='all',practicePreview=null,practiceCity=false,localGearHealAt=0;
+const gearItems=x=>(refreshGearCatalog(),Array.isArray(x)?x.filter(o=>o&&typeof o.id==='string'&&Object.hasOwn(GEAR_META,o.kind)):[]);
 const makeGear=kind=>({kind,id:'local-'+Date.now().toString(36)+'-'+(++gearUid)});
 function initLocalGear(practice=false){
- localPractice=practice;localDropLayers={city:[],dream:[]};localSwingAt=0;localSwingEnd=0;localGearNext={};
+ refreshGearCatalog();practiceFilter='hand';practiceAffinity='all';practiceCity=false;localGearHealAt=0;localPractice=practice;localDropLayers={city:[],dream:[]};localSwingAt=0;localSwingEnd=0;localGearNext={};
  const defaults=()=>({bag:(practice?BASE_GEAR_IDS:['twig-sword']).map(makeGear),stash:[],equipped:{},bagCapacity:16,stashCapacity:32});
  localGear=defaults();
  if(!practice)try{
@@ -3008,6 +3093,7 @@ function initLocalGear(practice=false){
 function keepLocalGear(){if(!localPractice)try{localStorage.setItem(GEAR_LOCAL,JSON.stringify(localGear))}catch(_){}}
 function inventoryState(){return net?net.gear??null:localGear}
 function currentGear(){
+ refreshGearCatalog();
  if(net?.s?.me?.equipment)return net.s.me.equipment;
  const o=inventoryState()?.equipped;if(!o)return null;
  return Object.fromEntries(Object.entries(o).map(([slot,it])=>[slot,it?.kind??null]))
@@ -3032,7 +3118,7 @@ function soloRewards(m){
  if(soloWon)return;
  soloWon=true;if(total===300&&activeDream)dreamWins.add(activeDream.id);
  if(!localGear)initLocalGear(total===45);
- const item=makeGear(pickBossLoot(dreamInfo().lootTier));
+ const item=makeGear(selectSoloReward(dreamInfo()));
  const familiar=Number.isFinite(m.x)&&!blocked(m.x,m.y,10)&&sight(player.x,player.y,m.x,m.y);
  if(!placeLocalItem(item,familiar?m.x:player.x,familiar?m.y:player.y)){
   // The reserved boss reward takes precedence over an abandoned ground slot.
@@ -3050,15 +3136,23 @@ function localAutoAttack(){
    const [element,style]=gearSkin(e.hand.kind);
    localSwingAt=t+1.25;localSwingEnd=t+.31;localSwingFace=Math.sign(nearest.x-player.x)||player.face;
    fx.push({kind:'gear-strike',x:nearest.x,y:nearest.y,ox:player.x,oy:player.y,element,style,end:t+.32});
-   hit(nearest,LOOT_STATS[e.hand.kind]?.damage??1);
+   hit(nearest,statsForGear(e.hand.kind)?.damage??1);
    if(element==='ice')nearest.chill=Math.max(nearest.chill||0,t+.75);
   }
  }
  for(const slot of ['cloak','body','hat']){
   const passive=gearPassive(e[slot]?.kind);if(!passive||t<(localGearNext[slot]||0))continue;
-  const visible=near(passive.radius),targets=slot==='hat'?visible.slice(0,1):visible;if(!targets.length)continue;
+  if(passive.kind==='boost')continue; // A dark cape boosts other players, never its wearer.
+  if(passive.kind==='heal'){
+   if(player.hp>0&&player.hp<100&&t>=localGearHealAt){
+    const before=player.hp;player.hp=Math.min(100,player.hp+passive.healing);localGearNext[slot]=t+passive.cd;localGearHealAt=t+4.9;
+    showGearPulse({effect:'heal',x:player.x,y:player.y,radius:passive.radius,points:[[player.x,player.y]],healed:player.hp-before});
+   }
+   continue
+  }
+  const visible=near(passive.radius),targets=passive.target==='nearest'||slot==='hat'?visible.slice(0,1):visible;if(!targets.length)continue;
   localGearNext[slot]=t+passive.cd;
-  for(const m of targets){hit(m,passive.damage);if(passive.element==='ice')m.chill=Math.max(m.chill||0,t+.55)}
+  for(const m of targets){hit(m,passive.damage);if(passive.slow>0)m.chill=Math.max(m.chill||0,t+passive.slow)}
   addElementPulse(passive.element,player.x,player.y,passive.radius,targets.map(m=>[m.x,m.y]));
  }
  mobs=mobs.filter(m=>!m.gone);
@@ -3100,8 +3194,9 @@ function itemAction(op,id){
  const bag=a.bag,stash=a.stash,eq=a.equipped;
  const b=bag.findIndex(it=>it.id===id),s=stash.findIndex(it=>it.id===id),k=Object.keys(eq).find(slot=>eq[slot]?.id===id);
  if(op==='equip'&&b>=0){
-  const [it]=bag.splice(b,1),slot=GEAR_META[it.kind][0];if(eq[slot])bag.push(eq[slot]);eq[slot]=it;gearSelected=it.id;
+  const [it]=bag.splice(b,1),slot=GEAR_META[it.kind][0];if(eq[slot]&&!isPracticePiece(eq[slot]))bag.push(eq[slot]);eq[slot]=it;gearSelected=it.id;
  }else if(op==='unequip'&&k){
+  if(isPracticePiece(eq[k])){delete eq[k];if(inventoryOpen)renderInventory();return true}
   if(bag.length>=16)return hint('Рюкзак заполнен',1.4),false;
   bag.push(eq[k]);delete eq[k];
  }else if(op==='stash'&&b>=0&&atStash()){
@@ -3111,6 +3206,7 @@ function itemAction(op,id){
   if(bag.length>=16)return hint('Рюкзак заполнен',1.4),false;
   bag.push(stash.splice(s,1)[0]);
  }else if(op==='drop'&&(b>=0||k)){
+  if(k&&isPracticePiece(eq[k]))return false;
   const x=player.x+player.face*16,y=player.y+4,clear=!blocked(x,y,5);
   if(!placeLocalItem(b>=0?bag[b]:eq[k],clear?x:player.x,clear?y:player.y))return false;
   if(b>=0)bag.splice(b,1);else delete eq[k];gearSelected=null;
@@ -3133,21 +3229,72 @@ function applyInventorySnapshot(n,s){
 }
 function openInventory(tab='bag'){
  if(mode!=='play'||!inventoryState()||player.hp<=0||roomPaused())return;
- if(treeOpen)closeTree();stopContacts();inventoryOpen=true;gearTab=tab==='stash'&&atStash()?'stash':'bag';lootBookTier=(twilight?dreamInfo():nearDream())?.lootTier||1;gearSelected=null;
+ if(treeOpen)closeTree();stopContacts();refreshGearCatalog();inventoryOpen=true;gearTab=tab==='stash'&&atStash()?'stash':tab==='try'&&localPractice&&!net?'try':'bag';lootBookTier=(twilight?dreamInfo():nearDream())?.lootTier||1;gearSelected=null;
  $('inventoryPanel').hidden=false;$('inventoryPanel').classList.toggle('during-fight',!!twilight);$('inventoryPanel').scrollTop=0;renderInventory();
 }
 function closeInventory(){
- inventoryOpen=false;gearSelected=null;$('inventoryPanel').hidden=true;
+ practicePreview=null;inventoryOpen=false;gearSelected=null;$('inventoryPanel').hidden=true;
 }
 function gearCell(item,slot){
  const b=tap('gear-cell','',()=>{gearSelected=item.id;renderInventory()});
  b.disabled=!item;b.setAttribute('aria-pressed',String(!!item&&gearSelected===item.id));
  b.append(ui('span','',GEAR_META[item?.kind]?.[3]||'·'),ui('span','',item?gearName(item):GEAR_SLOTS[slot]));
- const tier=LOOT_STATS[item?.kind]?.tier;if(tier){const mark=ui('small','gear-tier',GEAR_ROMAN[tier]);mark.style.color=LOOT_COLORS[tier-1];b.append(mark)}
+ const newer=gearV2Item(item?.kind),tier=LOOT_STATS[item?.kind]?.tier;
+ if(newer){const mark=ui('small','gear-tier',GEAR_ELEMENT_LABELS[newer.element]);mark.style.color=GEAR_ELEMENT_COLORS[newer.element];b.append(mark)}
+ else if(tier){const mark=ui('small','gear-tier',GEAR_ROMAN[tier]);mark.style.color=LOOT_COLORS[tier-1];b.append(mark)}
  return b;
+}
+function isPracticePiece(it){return typeof it?.id==='string'&&it.id.startsWith('try:')}
+function equipPractice(kind){
+ if(!localPractice||net||!localGear)return false;
+ const item=gearV2Item(kind);if(!item)return false;
+ const prev=localGear.equipped[item.slot];
+ if(prev?.kind===kind)return true;
+ if(prev&&!isPracticePiece(prev)){
+  if(localGear.bag.length>=localGear.bagCapacity)return hint('Освободи ячейку, чтобы убрать текущую вещь.',1.4),false;
+  localGear.bag.push(prev);
+ }
+ localGear.equipped[item.slot]={id:'try:'+kind,kind};
+ renderInventory();return true
+}
+function paintPracticePreview(){
+ if(!inventoryOpen||gearTab!=='try'||!practicePreview||net||liveSprites.length!==6)return;
+ const g=practicePreview.getContext('2d');if(!g?.setTransform||!g.drawImage)return;
+ const original=ctx;ctx=g;
+ try{
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,248,256);
+  g.translate(4,8);
+  paintWardrobeRig(liveSprites,currentGear(),0,0,0,practiceCity);
+ }finally{ctx=original}
+}
+function practiceDressingRoom(cells,details){
+ const top=ui('div','gear-try-controls');
+ for(const [key,label] of [['all','Все стихии'],...Object.entries(GEAR_ELEMENT_LABELS)]){
+  const b=tap('mini',label,()=>{practiceAffinity=key;renderInventory()});b.setAttribute('aria-pressed',String(practiceAffinity===key));top.append(b);
+ }
+ const slots=ui('div','gear-try-controls');
+ for(const [slot,title] of Object.entries(GEAR_SLOTS)){
+  const b=tap('mini',title,()=>{practiceFilter=slot;renderInventory()});
+  b.setAttribute('aria-pressed',String(practiceFilter===slot));slots.append(b)
+ }
+ const preview=ui('canvas','gear-try-preview');preview.width=248;preview.height=256;
+ preview.setAttribute('aria-label','Как экипировка выглядит на твоём герое');practicePreview=preview;
+ const switcher=tap('mini',practiceCity?'Вид: город':'Вид: кошмар',()=>{practiceCity=!practiceCity;renderInventory()});
+ const grid=ui('div','gear-try-grid'),items=Object.values(gearV2Ids).filter(it=>it.slot===practiceFilter&&(practiceAffinity==='all'||it.element===practiceAffinity));
+ for(const it of items){
+  const b=tap('mini',it.name,()=>equipPractice(it.id));b.title=gearBonus(it);
+  b.setAttribute('aria-pressed',String(localGear.equipped[it.slot]?.kind===it.id));grid.append(b)
+ }
+ const selected=localGear.equipped[practiceFilter];
+ if(isPracticePiece(selected))details.append(tap('mini','Снять пробную вещь',()=>{delete localGear.equipped[practiceFilter];renderInventory()}));
+ if(selected){const info=gearV2Item(selected.kind);if(info)details.append(ui('p','',gearBonus(info)));}
+ cells.append(preview,switcher,slots,top,grid);
+ details.append(ui('small','','Пробные вещи действуют только на Полигоне. В обычный рюкзак не переносятся.'));
+ paintPracticePreview();
 }
 function renderInventory(){
  if(!inventoryOpen)return;
+ refreshGearCatalog();practicePreview=null;
  const inv=inventoryState();if(!inv){closeInventory();return}
  const near=atStash(),bag=inv.bag,stash=inv.stash,eq=inv.equipped;
  if(gearTab==='stash'&&!near)gearTab='bag';
@@ -3156,10 +3303,13 @@ function renderInventory(){
  const equipped=$('equipmentCells');equipped.replaceChildren();
  for(const slot in GEAR_SLOTS){const b=gearCell(eq[slot],slot);b.title=GEAR_SLOTS[slot];equipped.append(b)}
  const tabs=$('bagTabs');tabs.replaceChildren();
- for(const [k,label] of [['bag','Рюкзак '+bag.length+'/'+inv.bagCapacity],['stash','Сундук '+stash.length+'/'+inv.stashCapacity],['loot','Добыча боссов']]){
+ const choices=[['bag','Рюкзак '+bag.length+'/'+inv.bagCapacity],['stash','Сундук '+stash.length+'/'+inv.stashCapacity],['loot','Добыча боссов']];
+ if(localPractice&&!net&&Object.keys(gearV2Ids).length)choices.push(['try','Примерочная']);
+ for(const [k,label] of choices){
   const b=tap('mini',label,()=>{gearTab=k;gearSelected=null;renderInventory()});b.disabled=k==='stash'&&!near;b.setAttribute('aria-pressed',String(k===gearTab));tabs.append(b);
  }
- const list=gearTab==='stash'?stash:bag, cells=$('itemCells');cells.replaceChildren();cells.classList.toggle('loot-catalog',gearTab==='loot');
+ const list=gearTab==='stash'?stash:bag, cells=$('itemCells');cells.replaceChildren();cells.classList.toggle('loot-catalog',gearTab==='loot'||gearTab==='try');
+ if(gearTab==='try'&&localPractice&&!net){const details=$('itemDetails');details.replaceChildren();practiceDressingRoom(cells,details);return}
  if(gearTab==='loot'){
   const details=$('itemDetails');details.replaceChildren();
   const nav=ui('nav','loot-boss-picker');nav.setAttribute('aria-label','Выбери босса');
@@ -3172,7 +3322,18 @@ function renderInventory(){
    const id='t'+lootBookTier+'-'+slot,m=GEAR_META[id],row=ui('div','loot-row');
    row.append(ui('b','',m[3]),ui('span','',m[2]+' · '+gearBonus(LOOT_STATS[id])),ui('strong','',weight+'%'));table.append(row);
   }
-  cells.append(nav,ui('h3','',sourceDream(lootBookTier).boss),ui('p','loot-summary','Одна вещь за победу на всю команду.'),table);
+  const dream=sourceDream(lootBookTier),pool=newLootPool(dream);
+  const share=pool.length?(gearV2Source.dropShare??0):0;
+  if(share){
+   table.prepend(ui('p','loot-summary','Если выпала вещь из основного набора:'));
+   const types=[...new Set(pool.map(it=>it.element))].map(e=>GEAR_ELEMENT_LABELS[e]).join(', ');
+   const alt=ui('div','loot-chances');
+   for(const it of pool){
+    const row=ui('div','loot-row');
+    row.append(ui('b','',TIER_ICONS[it.slot]),ui('span','',it.name+' · '+gearBonus(it)),ui('strong','',GEAR_ELEMENT_LABELS[it.element]));alt.append(row);
+   }
+   cells.append(nav,ui('h3','',dream.boss),ui('p','loot-summary','Одна вещь за победу на всю команду. '+Math.round(share*100)+'%: новые предметы ('+types+'). Остальное: основной набор.'),alt,table);
+  }else cells.append(nav,ui('h3','',dream.boss),ui('p','loot-summary','Одна вещь за победу на всю команду.'),table);
   return
  }
  for(const item of list)cells.append(gearCell(item,null));
@@ -3183,12 +3344,13 @@ function renderInventory(){
  if(!it){details.append(ui('p','','Выбери вещь, чтобы надеть, убрать или положить её на землю.'));return}
  const meta=GEAR_META[it.kind];if(!meta)return;
  details.append(ui('strong','',gearName(it)),ui('p','',twilight?'В городе: '+meta[1]:'В кошмаре: '+meta[2]));
- const stat=LOOT_STATS[it.kind];
- if(stat)details.append(ui('p','tier-details','Ступень '+GEAR_ROMAN[stat.tier]+' · '+sourceDream(stat.tier).boss+' · '+gearBonus(stat)));
+ const newer=gearV2Item(it.kind),stat=LOOT_STATS[it.kind];
+ if(newer)details.append(ui('p','tier-details',GEAR_ELEMENT_LABELS[newer.element]+' · '+gearBonus(newer)));
+ else if(stat)details.append(ui('p','tier-details','Ступень '+GEAR_ROMAN[stat.tier]+' · '+sourceDream(stat.tier).boss+' · '+gearBonus(stat)));
  if(meta[0]==='hand')details.append(ui('p','','В кошмаре автоматически бьёт ближайшего врага вблизи.'));
  const actions=ui('div','gear-actions');
  const ops=source==='bag'?[['equip','Надеть'],...(near?[['stash','В сундук']]:[]),['drop','Положить на землю']]:source==='stash'?[['unstash','В рюкзак']]:[['unequip','Снять'],['drop','Положить на землю']];
- for(const [op,label] of ops){
+ for(const [op,label] of ops.filter(([op])=>op!=='drop'||!isPracticePiece(it))){
   const b=tap('mini',label,()=>itemAction(op,it.id));b.disabled=!!net?.gearPending;
   if(b.disabled)b.dataset.waiting='yes';actions.append(b)
  }
@@ -3207,9 +3369,11 @@ function paintGearGround(){
  }
  for(const it of groundGear()){
   if(it.x<cam.x-22||it.x>cam.x+cam.span+22||it.y<cam.y-22||it.y>cam.y+cam.high+22)continue;
-  const g=GEAR_META[it.kind], col=g[4];
+  const g=GEAR_META[it.kind];if(!g)continue;const col=g[4];
   oval(it.x,it.y+4,12,6,'#2530479a');polygon(it.x,it.y-2,10,4,'#393550',0);ring(it.x,it.y-2,10,col,1.45);
-  ctx.fillStyle='#ffefd2';ctx.textAlign='center';ctx.font='bold 11px system-ui';ctx.fillText(g[3],it.x,it.y+2);
+  if(!globalThis.NightmareGearArt?.draw?.(ctx,{id:it.kind,stage:'icon',city:!twilight,x:it.x-10,y:it.y-12,w:20,h:20})){
+   ctx.fillStyle='#ffefd2';ctx.textAlign='center';ctx.font='bold 11px system-ui';ctx.fillText(g[3],it.x,it.y+2);
+  }
  }
 }
 function paintGearParts(e,stage,a,swing){
@@ -3273,20 +3437,23 @@ const ELEMENT_FX={
  steel:['#eef8ff','#a2b6d4','#ffffff'],
  fire:['#ff8454','#eb425e','#fff0a1'],
  ice:['#91eaff','#558dff','#edfdff'],
- storm:['#ffe589','#a990ff','#fff7bd']
+ storm:['#ffe589','#a990ff','#fff7bd'],light:['#fff7ba','#ffd173','#fffce3'],dark:['#d799ff','#8c5cda','#f6dbff']
 };
 function gearSkin(id){
+ const known=gearV2Item(id);if(known?.slot==='hand')return [known.element,known.type];
  return ({
   'twig-sword':['steel','sword'],'garden-axe':['fire','axe'],'moon-wand':['storm','wand'],
   't1-hand':['steel','sword'],'t2-hand':['ice','spear'],'t3-hand':['fire','axe'],'t4-hand':['storm','spear'],'t5-hand':['storm','sword'],'t6-hand':['storm','wand'],'t7-hand':['ice','wand']
  })[id]||['steel','sword']
 }
 function gearPassive(id){
+ const known=gearV2Item(id);
+ if(known)return known.passive?{...known.passive,element:known.element,cd:known.passive.cooldown}:null;
  const o=LOOT_STATS[id];if(!o)return null;
  const t=o.tier;
- if(o.slot==='cloak'&&t>=2)return {element:'storm',cd:3.5,damage:[0,0,.4,.5,.6,.7,.65,.75][t],radius:72,label:'Слабые молнии вокруг'};
- if(o.slot==='body'&&t>=3)return {element:'fire',cd:3.6,damage:[0,0,0,.45,.55,.65,.6,.7][t],radius:49,label:'Слабое кольцо огня'};
- if(o.slot==='hat'&&t>=4)return {element:'ice',cd:3,damage:t===4?.5:t===6?.55:t===7?.65:.6,radius:62,label:'Ледяная искра в одну цель'};
+ if(o.slot==='cloak'&&t>=2)return {element:'storm',cd:3.5,damage:[0,0,.4,.5,.6,.7,.65,.75][t],radius:72,slow:0,label:'Слабые молнии вокруг'};
+ if(o.slot==='body'&&t>=3)return {element:'fire',cd:3.6,damage:[0,0,0,.45,.55,.65,.6,.7][t],radius:49,slow:0,label:'Слабое кольцо огня'};
+ if(o.slot==='hat'&&t>=4)return {element:'ice',cd:3,damage:t===4?.5:t===6?.55:t===7?.65:.6,radius:62,slow:.55,label:'Ледяная искра в одну цель'};
  return null
 }
 function paintGearStrike(f){

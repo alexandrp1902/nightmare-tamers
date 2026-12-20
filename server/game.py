@@ -21,7 +21,7 @@ from socketserver import ThreadingMixIn
 import threading
 import time
 import unicodedata
-from inventory import ALIEN_GEAR, SCHOOL_GEAR, Inventory, hurt_player, melee
+from inventory import ALIEN_GEAR, SCHOOL_GEAR, V2_ITEMS, Inventory, ally_damage_boost, hurt_player, melee
 import sustained
 
 WORLD = json.loads(Path(__file__).with_name('world.json').read_text(encoding='utf-8'))
@@ -747,6 +747,7 @@ class Game:
         p['boss_ui']=type(data.get('bossUi')) is int and data['bossUi']==1
         p['expansion_ui']=type(data.get('expansionUi')) is int and data['expansionUi']==1
         p['school_ui']=type(data.get('schoolUi')) is int and data['schoolUi']==1
+        p['gear_v2_ui']=type(data.get('gearV2Ui')) is int and data['gearV2Ui']==1
         p['pause_ui']=type(data.get('pauseUi')) is int and data['pauseUi']==1
         p['inventory_ui']=bool(character is not None and type(data.get('inventoryUi')) is int and data['inventoryUi']==1)
         if p['inventory_ui']:
@@ -905,6 +906,7 @@ class Game:
                hazard_ui=all(q['hazard_ui'] for q in peers),reward_ui=all(q['reward_ui'] for q in peers),completed=False,
                pause_ui=all(q['pause_ui'] for q in peers),paused_at=None,paused_total=0.,resumed_at=now,
                loot_tier=DREAM_TIERS.get(d['id'],0) if all(q['loot_ui'] for q in peers) else 0,
+               gear_v2_ui=all(q['gear_v2_ui'] and q['loot_ui'] for q in peers),
                expansion_ui=all(q['expansion_ui'] for q in peers),
                gear_fx_ui=all(q['gear_fx_ui'] for q in peers),boss_ui=all(q['boss_ui'] for q in peers),
                dragon_ui=all(q['dragon_ui'] or q['boss_ui'] for q in peers))
@@ -971,19 +973,28 @@ class Game:
         real_now=self.now()
         r=self.rooms.get(p['room'])
         now=self.room_now(r,real_now)
-        players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q,p['loot_ui'],p['expansion_ui'],p['school_ui']),
-                      slow=max(0,q.get('slow_until',0)-now)) for q in self.players.values() if q is not p and q['room']==p['room']]
+        peers=[q for q in self.players.values() if q['room']==p['room']]
+        players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q,p['loot_ui'],p['expansion_ui'],p['school_ui'],p['gear_v2_ui']),
+                      slow=max(0,q.get('slow_until',0)-now)) for q in peers if q is not p]
         snap=dict(me=dict(player_snapshot(p,'kills','xp','level'),slow=max(0,p.get('slow_until',0)-now)),players=players,room=None,simTime=round(real_now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         p['message']=None
         if p.get('character_id'):
-            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui'],p['expansion_ui'],p['school_ui']))
+            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui'],p['expansion_ui'],p['school_ui'],p['gear_v2_ui']))
+        if p['gear_v2_ui']:
+            snap['me']['auraBoost']=0.
+        if p['gear_v2_ui'] and r and r.get('gear_v2_ui'):
+            sight=arena_sight(r)
+            snap['me']['auraBoost']=ally_damage_boost(p,r,peers,sight,real_now)
+            for view,q in zip(players,(q for q in peers if q is not p)):
+                view['auraBoost']=ally_damage_boost(q,r,peers,sight,real_now)
         snap.update(self.inventory.snapshot(p,r,now))
         if r:
             snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=0 if r['completed'] else max(0,DURATION-(now-r['start'])),kills=r['kills'],completed=r['completed'],paused=r['paused_at'] is not None,pauseSupported=r['pause_ui'] and not r['completed'],
               mobs=[self.mob_snapshot(r,m,now) for m in r['mobs']],
               warnings=[{**z,'at':z['at']-r['start'],'start':z['start']-r['start']} for z in r['warnings']],
               effects=[f for f in r['fx'] if (f.get('gear') not in ALIEN_GEAR or (p['expansion_ui'] and p['loot_ui']))
-                       and (f.get('gear') not in SCHOOL_GEAR or (p['school_ui'] and p['loot_ui']))],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
+                       and (f.get('gear') not in SCHOOL_GEAR or (p['school_ui'] and p['loot_ui']))
+                       and (f.get('gear') not in V2_ITEMS or (p['gear_v2_ui'] and p['loot_ui']))],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
               walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now)) for w in r['walls'] if w['end']>now],
               orbs=[{k:o[k] for k in ('id','x','y')} for o in r['orbs']],
               hazards=[dict(id=h['id'],x=h['x'],y=h['y'],r=h['r'],kind=h['kind'],start=h['start']-r['start'],end=h['end']-r['start']) for h in r['hazards'] if h['end']>now],
@@ -1414,6 +1425,7 @@ class Game:
     def damage_mobs(self,p,r,targets,amount,slow,now,*,life_fraction=0,life_cap=0):
         if r['completed'] or r['id'] not in self.rooms:
             return 0
+        power=1+ally_damage_boost(p,r,self.members(r),arena_sight(r),self.now()) if r.get('gear_v2_ui') else 1
         budget=life_cap
         recovered=0
         for i,m in enumerate(targets):
@@ -1421,7 +1433,7 @@ class Game:
                 continue
             if slow:
                 m['slow']=max(m['slow'],now+slow)
-            damage=max(0,amount(i))
+            damage=max(0,amount(i)*power)
             removed=min(max(0,m['hp']),damage)
             m['hp']-=damage
             if life_fraction and removed and budget>0:
