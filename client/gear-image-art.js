@@ -144,7 +144,7 @@ function resolveLegacy(id,{city=false,stage=null}={}){
 }
 function compose(equip={},city=false){
  const hat=resolve(equip.hat,{city,stage:"hat"});
- if(hat)return {id:equip.hat,stage:"hat",face:!hat.closed,...((!city&&!!crownKind[equip.hat])||(city&&equip.hat==="t7-hat")?{hair:true}:{})};
+ if(hat)return {id:equip.hat,stage:"hat",face:!hat.closed||hat.shape==='bucket',...((!city&&!!crownKind[equip.hat])||(city&&equip.hat==="t7-hat")?{hair:true}:{})};
  const body=resolve(equip.body,{city,stage:"body"});
  if(body?.shape==="robe")return {id:equip.body,stage:"bodyHood",face:true};
  if(body?.shape==="mantle")return null;
@@ -222,11 +222,11 @@ const bodyBoxes={plate:[46,113,148,111],coat:[58,118,124,113],parka:[50,117,140,
 // [width, height cap, source seat x, source seat y, avatar seat y]
 const headFits={
  city:{
-  'star-hat':[139,91,.50,.98,111],'t1-hat':[119,134,.50,.97,72],
-  't2-hat':[141,93,.50,.98,112],'t3-hat':[143,91,.50,.79,68],
-  't4-hat':[185,103,.36,.98,117],'t5-hat':[135,110,.50,.94,72],
+  'star-hat':[139,102,.50,.98,114],'t1-hat':[119,134,.50,.97,72],
+  't2-hat':[141,103,.50,.98,115],'t3-hat':[143,91,.50,.79,68],
+  't4-hat':[185,105,.36,.98,120],'t5-hat':[135,110,.50,.94,72],
   't6-hat':[124,111,.50,.74,78],'t7-hat':[111,84,.50,.79,89],
-  'g2-hat-steel':[137,113,.50,.98,124],'g2-hat-fire':[138,137,.50,.53,84],
+  'g2-hat-steel':[137,117,.50,.98,134],'g2-hat-fire':[138,137,.50,.53,84],
   'g2-hat-ice':[133,112,.40,.95,72],'g2-hat-storm':[151,94,.50,.71,59],
   'g2-hat-light':[122,115,.50,.97,73],'g2-hat-dark':[146,135,.50,.88,69]
  },
@@ -236,7 +236,7 @@ const headFits={
   't6-hat':[124,129,.50,.97,145],'t7-hat':[156,114,.47,.66,65],
   'g2-hat-steel':[123,129,.50,.98,143],'g2-hat-fire':[140,139,.50,.55,81],
   'g2-hat-ice':[143,114,.43,.85,63],'g2-hat-storm':[153,132,.50,.84,61],
-  'g2-hat-light':[145,133,.50,.87,69],'g2-hat-dark':[154,135,.52,.84,70]
+  'g2-hat-light':[145,133,.50,.87,69],'g2-hat-dark':[154,135,.52,.84,64]
  }
 };
 const crownKind={'t3-hat':'vines','t5-hat':'frost'};
@@ -306,6 +306,32 @@ function placeCloak(g,p,opts){
  g.drawImage(p.elem,p.x,p.y+top,p.w,rest,x,ground-8,w,8);
 }
 
+// Short coats end above the knees. Only deliberate robes and armor skirts reach the boots.
+const cityBodyCut={
+ 'dream-shirt':[49,121,142,94],'pillow-armor':[50,121,140,96],'t1-body':[55,120,130,96],
+ 't2-body':[55,121,130,94],'t3-body':[54,122,132,104],'t4-body':[53,122,134,100],
+ 't5-body':[56,120,128,99],'t6-body':[50,119,140,98],'t7-body':[50,121,140,93],
+ 'g2-body-steel':[50,120,140,94],'g2-body-fire':[49,120,142,96],
+ 'g2-body-ice':[52,120,136,90],'g2-body-storm':[51,119,138,98],
+ 'g2-body-light':[52,120,136,101],'g2-body-dark':[51,120,138,103]
+};
+const fittedDreamBodies={'t1-body':[58,118,124,112],'t6-body':[50,117,140,110],
+ 'g2-body-ice':[52,118,136,113],'g2-body-dark':[48,118,144,115]};
+const tailoredShoulders=new Set(['dream-shirt','t2-body','t7-body','g2-body-steel','g2-body-fire',
+ 'g2-body-ice','g2-body-storm','g2-body-light','g2-body-dark']);
+function placeBody(g,p,d,opts){
+ const box=d.box||(opts.city?cityBodyCut[opts.id]:fittedDreamBodies[opts.id])||bodyBoxes[d.shape]||[56,119,128,92];
+ if(!(opts.city&&d.unique&&tailoredShoulders.has(opts.id))){fit(g,p,...box);return;}
+ const [x,y,w,h]=box,k=Math.min(w/p.w,h/p.h),sw=p.w*k,sh=p.h*k;
+ const left=x+(w-sw)/2,top=y+(h-sh)/2;
+ // Open the armholes in screen space: behind this cut are the animated sleeve layers.
+ g.beginPath();g.moveTo(left,top);g.lineTo(left+sw,top);
+ g.lineTo(left+sw*.91,top+sh*.20);g.quadraticCurveTo(left+sw*.80,top+sh*.31,left+sw*.83,top+sh*.58);
+ g.lineTo(left+sw,top+sh*.83);g.lineTo(left+sw,top+sh);g.lineTo(left,top+sh);
+ g.lineTo(left,top+sh*.83);g.lineTo(left+sw*.17,top+sh*.58);
+ g.quadraticCurveTo(left+sw*.20,top+sh*.31,left+sw*.09,top+sh*.20);g.closePath();g.clip();
+ fit(g,p,...box);
+}
 function draw(ctx,opts){
  const d=resolve(opts.id,opts),p=sprite(d);
  if(!p)return false;
@@ -313,7 +339,7 @@ function draw(ctx,opts){
  ctx.save();
  try{
   if(stage==="back")placeCloak(ctx,p,opts);
-  else if(stage==="body")fit(ctx,p,...(d.box||bodyBoxes[d.shape]||(opts.city?[57,119,126,87]:[56,119,128,92])));
+  else if(stage==="body")placeBody(ctx,p,d,opts);
   else if(stage==="hat")placeHat(ctx,p,d,opts);
   else if(stage==="hood"||stage==="bodyHood")fit(ctx,p,...(d.box||[31,0,178,159]));
   else if(stage==="sleeve"){
@@ -333,7 +359,7 @@ function draw(ctx,opts){
     const [gx,gy]=d.grip||defaultGrip;
     const source=d.direction, desired=opts.city&&d.style==="axe"?-Math.PI/3:-Math.PI/4;
     const steer=source==null?0:desired-source;
-    ctx.rotate(grip.angle+(swing?-1.40*Math.sin(swing*Math.PI):-.05)+steer+(d.rotation||0));
+    ctx.rotate(grip.angle+(swing?1.12*Math.sin(swing*Math.PI)*(.75+swing*.25):-.05)+steer+(d.rotation||0));
     const box=d.box||[0,0,opts.city?66:84,opts.city?77:101],f=Math.min(box[2]/p.w,box[3]/p.h);
     const w=p.w*f,h=p.h*f;
     ctx.drawImage(p.elem,p.x,p.y,p.w,p.h,box[0]-w*gx,box[1]-h*gy,w,h);
