@@ -20,7 +20,7 @@ function jitterPipe(input,output,direction){
 const awaitFor=async fn=>{for(let i=0;i<90;i++){const v=await fn();if(v)return v;await delay(135)}throw Error('Condition timed out');};
 let proc,web,clients=[],otherBrowser;
 async function localPage(){
- web=http.createServer((req,res)=>{const p=new URL(req.url,'http://localhost').pathname;if(p==='/'){res.setHeader('content-type','text/html;charset=utf-8');return res.end(fs.readFileSync('client/index.html'));}const assets={'/boss-art.js':'text/javascript;charset=utf-8','/boss-atlas-v1.png':'image/png','/enemy-rig.js':'text/javascript;charset=utf-8','/town-rig.js':'text/javascript;charset=utf-8','/enemy-image-art.js':'text/javascript;charset=utf-8','/enemy-atlas-v1.png':'image/png','/sasha-atlas-v2.png':'image/png'};if(Object.hasOwn(assets,p)){res.setHeader('content-type',assets[p]);return res.end(fs.readFileSync('client'+p));}res.statusCode=404;res.end()});
+ web=http.createServer((req,res)=>{const p=new URL(req.url,'http://localhost').pathname;if(p==='/'){res.setHeader('content-type','text/html;charset=utf-8');return res.end(fs.readFileSync('client/index.html'));}const assets={'/boss-art.js':'text/javascript;charset=utf-8','/boss-atlas-v1.png':'image/png','/enemy-rig.js':'text/javascript;charset=utf-8','/town-rig.js':'text/javascript;charset=utf-8','/enemy-image-art.js':'text/javascript;charset=utf-8','/enemy-atlas-v1.png':'image/png','/sasha-atlas-v2.png':'image/png','/school-art.js':'text/javascript;charset=utf-8','/school-atlas-v1.png':'image/png'};if(Object.hasOwn(assets,p)){res.setHeader('content-type',assets[p]);return res.end(fs.readFileSync('client'+p));}res.statusCode=404;res.end()});
  await new Promise(r=>web.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+web.address().port;
  const api='http://127.0.0.1:5195';
  proc=spawn('py',['-3','server/game.py','--host','127.0.0.1','--port','5195','--origin',origin],{windowsHide:true,stdio:'ignore',env:{...process.env,NIGHTMARES_DB_PATH:path.join(dir,'profiles.sqlite3')}});
@@ -329,7 +329,7 @@ async function uiBossArt(debug,url) {
   const t=await tab(debug,url,24);
   await tapReal(t,'#homePlay');
   const controls=await t.ev("Array.from($('quickChoices').querySelectorAll('button')).map((b,i)=>b.getAttribute('aria-pressed'))");
-  if(i===0){if(controls.length===6)roster.push(['alien','Капитан Марс']);roster.push(['mirror','Зеркальный Саша']);}
+  if(i===0){if(controls.length>=6)roster.push(['alien','Капитан Марс']);roster.push(['mirror','Зеркальный Саша']);if(controls.length===7)roster.push(['teacher','Учительница математики']);}
   assert.equal(controls.length,roster.length);
   const [kind,label]=roster[i];
   await t.ev("document.querySelector('#quickChoices').scrollIntoView({block:'center',behavior:'instant'});true"); await tapReal(t,'#quickChoices button:nth-child('+(i+1)+')');
@@ -342,7 +342,8 @@ async function uiBossArt(debug,url) {
    const frames=[];
    for(const dir of ['up','down','left','right']){
     ctx.clearRect(0,0,160,160);
-    if(!window.NightmareBossArt?.draw(ctx,{kind:${JSON.stringify(kind)},dir,now:0,x:80,y:120,moving:false,attack:false}))return null;
+    const rig=${JSON.stringify(kind)}==='teacher'?window.NightmareSchool:window.NightmareBossArt;
+    if(!rig?.draw(ctx,{kind:${JSON.stringify(kind)},dir,now:0,x:80,y:120,moving:false,attack:false}))return null;
     frames.push(c.toDataURL());
    }
    return new Set(frames).size;
@@ -350,7 +351,7 @@ async function uiBossArt(debug,url) {
   assert.equal(results,4);
   if(kind==='mirror')assert.equal(await t.ev("performance.getEntriesByType('resource').some(r=>r.name.includes('sasha-atlas-v2.png'))"),true);
  await t.ev("boss.x=player.x+40;boss.y=player.y-52;boss.next=t+0.2;bossWarnings=[];bossImpacts=[];draw();true");
-  if(['dragon','iceking','alien','mirror'].includes(kind)) {
+  if(['dragon','iceking','alien','mirror','teacher'].includes(kind)) {
    const shot=await t.cmd('Page.captureScreenshot',{format:'png'});
    fs.writeFileSync(path.join(os.tmpdir(),'nightmare-boss-'+kind+'.png'),Buffer.from(shot.data,'base64'));
   }
@@ -384,7 +385,7 @@ async function uiCharacterParts(debug,url){
   });
   return {out,enemyCount:new Set(portraits).size,cityCount:new Set(city.map(p=>p[0])).size,cityMotion:city.every(([a,b])=>!!a&&!!b&&a!==b)};
  })()`));
- assert.equal(sample.enemyCount,9);assert.equal(sample.cityCount,6);assert.equal(sample.cityMotion,true);
+ assert.equal(sample.enemyCount,9);assert.equal(sample.cityCount,7);assert.equal(sample.cityMotion,true);
  for(const k of types)assert.deepEqual(sample.out[k],[true,true,true,true,true],k+' idle/walk/hit/facing should have distinct poses');
  await tapReal(t,'#homePlay');
  await t.ev("document.getElementById('launchBossPreview').scrollIntoView({block:'center',behavior:'instant'});true");
@@ -399,7 +400,7 @@ async function uiCharacterParts(debug,url){
  const shot=await t.cmd('Page.captureScreenshot',{format:'png'});
  fs.writeFileSync(path.join(os.tmpdir(),'nightmare-enemy-rig-scene.png'),Buffer.from(shot.data,'base64'));
  assert.deepEqual(t.errors,[]);
- console.log('PASS mobile browser: independently animated walk, contact, and facing of 9 GPT Image mob types, 6 animated sleeping NPCs, existing six-layer hero');
+ console.log('PASS mobile browser: independently animated walk, contact, and facing of 9 GPT Image mob types, 7 animated sleeping NPCs, existing six-layer hero');
 }
 
 function assertMotion(data,sign){

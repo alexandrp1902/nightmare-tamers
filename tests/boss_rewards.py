@@ -15,7 +15,7 @@ def run(path):
         _,profile=g.profile({})
         key=profile['profileKey']
         _,made=g.create_character({'profileKey':key,'name':name,'school':'light'})
-        code,s=g.join({'profileKey':key,'characterId':made['character']['id'],'inventoryUi':1,'rewardUi':reward,'expansionUi':int(type(reward) is int and reward==1)})
+        code,s=g.join({'profileKey':key,'characterId':made['character']['id'],'inventoryUi':1,'rewardUi':reward,'expansionUi':int(type(reward) is int and reward==1),'schoolUi':int(type(reward) is int and reward==1)})
         assert code==200
         return s['token']
     def step(token,action=None,**kwargs):
@@ -96,7 +96,7 @@ def run(path):
 
         # Full ground still leaves a reserved reward; abandoning it can't
         # leak the unclaimed item into the street, or stop teammates leaving.
-        r=enter(DREAMS[-1],a,b)
+        r=enter(next(d for d in DREAMS if d['id']=='mirror-dream'),a,b)
         ready_ray(r,p)
         q['hp']=0
         r['item_ground']=[dict(_item('star-hat'),x=180,y=246,end=now[0]+300) for _ in range(MAX_DROPS)]
@@ -121,5 +121,5 @@ def run(path):
 if __name__=='__main__':
     with TemporaryDirectory() as tmp:
         run(str(Path(tmp)/'test.sqlite'))
-    print('PASS: one shared reward per boss across all six dreams, one-time XP, safe victory room, individual exits, expiry, and legacy victory')
+    print('PASS: one shared reward per boss across all seven dreams, one-time XP, safe victory room, individual exits, expiry, and legacy victory')
 

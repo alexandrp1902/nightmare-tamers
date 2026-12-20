@@ -37,7 +37,7 @@ def run(path):
         if key is None:
             key=g.profile({})[1]['profileKey']
             cid=g.create_character(dict(profileKey=key,name=name,school='light'))[1]['character']['id']
-        code,s=g.join(dict(profileKey=key,characterId=cid,inventoryUi=1,rewardUi=1,lootUi=loot,expansionUi=expansion))
+        code,s=g.join(dict(profileKey=key,characterId=cid,inventoryUi=1,rewardUi=1,lootUi=loot,expansionUi=expansion,schoolUi=expansion))
         assert code==200
         return key,cid,s['token']
     def act(token,action=None,**args):
@@ -84,7 +84,7 @@ def run(path):
                 assert armor_points(p)==EFFECTIVE_TIERS[tier]*3
                 assert act(b,'inventory',op='pickup',item=item['id'])['inventoryResult']['error']=='unknown_item'
                 act(a,'exit');act(b,'exit')
-            assert armor_points(p)==15
+            assert armor_points(p)==EFFECTIVE_TIERS[7]*3
             assert next(s for s in act(old)['players'] if s['id']==p['id'])['equipment']['body'] is None
             # Legacy negotiation uses the familiar pool even for a fifth-boss victory.
             r=enter(next(d for d in DREAMS if d['id']=='mirror-dream'),a,old)
@@ -94,12 +94,12 @@ def run(path):
 
             for tier,strength in EFFECTIVE_TIERS.items():
                 full={s:_item(f't{tier}-{s}') for s in CATALOG.values()}
-                fixture={'item_inventory':{'equipped':full},'loot_ui':True,'expansion_ui':True,'hp':100}
-                assert armor_points(fixture)==strength*6
-                assert hurt_player(fixture,10)==round(90+strength*.6,6)
+                fixture={'item_inventory':{'equipped':full},'loot_ui':True,'expansion_ui':True,'school_ui':True,'hp':100}
+                assert armor_points(fixture)==min(30,strength*6)
+                assert hurt_player(fixture,10)==round(90+min(30,strength*6)*.1,6)
                 fixture['loot_ui']=False
                 assert hurt_player(fixture,10)==90
-            assert armor_points(p)==15
+            assert armor_points(p)==EFFECTIVE_TIERS[7]*3
             inv=p['item_inventory']
             full={s:_item(f't5-{s}') if s!='hand' else None for s in inv['equipped']}
             assert g.inventory.save(p,dict(bag=list(inv['bag']),stash=list(inv['stash']),equipped=full))
@@ -158,5 +158,5 @@ def run(path):
 if __name__=='__main__':
     with TemporaryDirectory() as tmp:
         run(str(Path(tmp)/'loot.sqlite'))
-    print('PASS: six exclusive weighted boss pools, compatible rewards and snapshots, persistent equipment, melee damage, all armor paths, and healing')
+    print('PASS: seven exclusive weighted boss pools, compatible rewards and snapshots, persistent equipment, melee damage, all armor paths, and healing')
 

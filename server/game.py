@@ -5,7 +5,7 @@ import base64
 import hashlib
 import hmac
 import ipaddress
-from collections import defaultdict
+from collections import OrderedDict, defaultdict, deque
 import json
 import math
 import os
@@ -21,14 +21,15 @@ from socketserver import ThreadingMixIn
 import threading
 import time
 import unicodedata
-from inventory import ALIEN_GEAR, Inventory, hurt_player, melee
+from inventory import ALIEN_GEAR, SCHOOL_GEAR, Inventory, hurt_player, melee
 import sustained
 
 WORLD = json.loads(Path(__file__).with_name('world.json').read_text(encoding='utf-8'))
 BOUNDS = WORLD['bounds']
 SPAWN = (180, 245)
 DREAMS = WORLD['dreams']
-DREAM_TIERS = {'spider-dream':1,'bat-dream':2,'snake-dream':3,'bone-dream':4,'mirror-dream':5,'alien-dream':6}
+DREAM_TIERS = {'spider-dream':1,'bat-dream':2,'snake-dream':3,'bone-dream':4,'mirror-dream':5,'alien-dream':6,'school-dream':7}
+SCHOOL_PATH = Path(__file__).with_name('school.json')
 SPELLS = WORLD['spells']
 BOOK_PATH = Path(__file__).with_name('spellbook.json')
 BOOK = json.loads(BOOK_PATH.read_text(encoding='utf-8')) if BOOK_PATH.exists() else {}
@@ -74,7 +75,137 @@ def hit_rect(x,y,r,rect):
 def blocked(x, y, r=10, walls=()):
     if x < BOUNDS['l']+r or x > BOUNDS['r']-r or y < BOUNDS['u']+r or y > BOUNDS['d']-r:
         return True
-    return any(hit_rect(x,y,r,rect) for rect in GRID[x//64,y//64]) or any(hit_rect(x,y,r,w['rect']) for w in walls)
+    return any(hit_rect(x,y,r,rect) for rect in GRID.get((x//64,y//64),())) or any(hit_rect(x,y,r,w['rect']) for w in walls)
+
+class SchoolArena:
+    # Indoor collision and a compact navigation field are deliberately
+    # separate from the city, despite overlapping numeric coordinates.
+    STEP=16
+    STEPS=((1,0),(-1,0),(0,1),(0,-1))
+
+    def __init__(self,data):
+        self.bounds=data['bounds']
+        self.solid=tuple(tuple(r) for r in data['solid'])
+        self.spawn=dict(x=data['spawn']['x'],y=data['spawn']['y'])
+        self.boss_spawn=data.get('bossSpawn')
+        self.grid=defaultdict(list)
+        for rect in self.solid:
+            x,y,w,h=rect
+            for j in range(int((y-18)//64),int((y+h+18)//64)+1):
+                for i in range(int((x-18)//64),int((x+w+18)//64)+1):
+                    self.grid[i,j].append(rect)
+        if self.blocked(self.spawn['x'],self.spawn['y'],10):
+            raise ValueError('blocked school spawn')
+        self.nav=None
+        self.flow=OrderedDict()
+
+    def blocked(self,x,y,r=10,walls=()):
+        b=self.bounds
+        if x<b['l']+r or x>b['r']-r or y<b['u']+r or y>b['d']-r:
+            return True
+        return any(hit_rect(x,y,r,rect) for rect in self.grid.get((x//64,y//64),())) or any(hit_rect(x,y,r,w['rect']) for w in walls)
+
+    def sight(self,x,y,xx,yy,walls=(),radius=3):
+        n=max(1,math.ceil(math.hypot(xx-x,yy-y)/4))
+        return not any(self.blocked(x+(xx-x)*i/n,y+(yy-y)*i/n,radius,walls) for i in range(n+1))
+
+    def _point(self,key):
+        x,y=key
+        return self.bounds['l']+self.STEP*(x+.5),self.bounds['u']+self.STEP*(y+.5)
+
+    def _nav(self):
+        if self.nav is None:
+            b=self.bounds
+            nodes={(i,j) for i in range(math.ceil((b['r']-b['l'])/self.STEP))
+                   for j in range(math.ceil((b['d']-b['u'])/self.STEP))
+                   if not self.blocked(*self._point((i,j)),8)}
+            self.nav={k:tuple(v for dx,dy in self.STEPS if (v:=(k[0]+dx,k[1]+dy)) in nodes
+                        and self.sight(*self._point(k),*self._point(v),radius=8)) for k in nodes}
+        return self.nav
+
+    def _snap(self,p):
+        nav=self._nav()
+        x,y=p['x'],p['y']
+        i=int((x-self.bounds['l'])//self.STEP)
+        j=int((y-self.bounds['u'])//self.STEP)
+        found=[]
+        for dx in range(-2,3):
+            for dy in range(-2,3):
+                k=i+dx,j+dy
+                if k not in nav:
+                    continue
+                xx,yy=self._point(k)
+                d=(x-xx)**2+(y-yy)**2
+                found.append((d,k,xx,yy))
+        for _,k,xx,yy in sorted(found):
+            if self.sight(x,y,xx,yy,radius=7):
+                return k
+        return None
+
+    def _distances(self,key):
+        if key in self.flow:
+            self.flow.move_to_end(key)
+            return self.flow[key]
+        nav=self._nav()
+        todo=deque([key])
+        steps={key:0}
+        while todo:
+            vertex=todo.popleft()
+            for k in nav[vertex]:
+                if k not in steps:
+                    steps[k]=steps[vertex]+1
+                    todo.append(k)
+        self.flow[key]=steps
+        if len(self.flow)>20:
+            self.flow.popitem(last=False)
+        return steps
+
+    def spawn_monster(self,p,peers,walls,rng,boss):
+        fixed=self.boss_spawn if boss else None
+        if (fixed and not self.blocked(fixed['x'],fixed['y'],10,walls)
+                and all(distance(fixed,q)>=100 for q in peers)):
+            return fixed['x'],fixed['y']
+        spacing=75 if boss else 48
+        def unsuitable(x,y,r=10):
+            return self.blocked(x,y,r,walls) or any(math.hypot(x-q['x'],y-q['y'])<spacing for q in peers)
+        out=free_near(p['x'],p['y'],rng,110 if boss else 140,180 if boss else 280,tries=34,collider=unsuitable)
+        if out!=(p['x'],p['y']):
+            return out
+        points=(self._point(k) for k in self._nav())
+        return min(((x,y) for x,y in points if not unsuitable(x,y)),key=lambda xy:math.hypot(xy[0]-p['x'],xy[1]-p['y']),
+                   default=(self.spawn['x'],self.spawn['y']))
+
+    def waypoint(self,m,p,walls):
+        x,y,xx,yy=m['x'],m['y'],p['x'],p['y']
+        if self.sight(x,y,xx,yy,radius=7):
+            return route_waypoint(m,p,walls,self.blocked,self.sight)
+        start,target=self._snap(m),self._snap(p)
+        if start is None or target is None:
+            return xx,yy
+        steps=self._distances(target)
+        if start not in steps:
+            return xx,yy
+        val=steps[start]
+        for k in self._nav()[start]:
+            if steps.get(k,val)<val and self.sight(x,y,*self._point(k),walls,7):
+                return self._point(k)
+        if self.sight(x,y,*self._point(start),walls,7):
+            return self._point(start)
+        return xx,yy
+
+SCHOOL_ARENA=SchoolArena(json.loads(SCHOOL_PATH.read_text(encoding='utf-8'))) if SCHOOL_PATH.exists() else None
+
+def arena_bounds(room):
+    arena=room.get('arena') if room else None
+    return arena.bounds if arena else BOUNDS
+
+def arena_block(room):
+    arena=room.get('arena') if room else None
+    return arena.blocked if arena else blocked
+
+def arena_sight(room):
+    arena=room.get('arena') if room else None
+    return arena.sight if arena else line_of_sight
 
 def grave_layout():
     # Deterministic tile jitter shared with the offline map. Check alternate
@@ -98,12 +229,12 @@ def line_of_sight(x,y,xx,yy,walls=(),radius=3):
     n=max(1,math.ceil(math.hypot(xx-x,yy-y)/(6 if walls else 9)))
     return not any(blocked(x+(xx-x)*i/n,y+(yy-y)*i/n,radius,walls) for i in range(1,n))
 
-def move(p, dx, dy, r=10, walls=()):
+def move(p, dx, dy, r=10, walls=(), collider=blocked):
     n=max(1,math.ceil(math.hypot(dx,dy)/6))
     for _ in range(n):
-        if not blocked(p['x']+dx/n,p['y'],r,walls):
+        if not collider(p['x']+dx/n,p['y'],r,walls):
             p['x']+=dx/n
-        if not blocked(p['x'],p['y']+dy/n,r,walls):
+        if not collider(p['x'],p['y']+dy/n,r,walls):
             p['y']+=dy/n
 
 def sanitize_look(value):
@@ -135,12 +266,12 @@ def number(data,key,lo,hi,default=0.):
         pass
     return default
 
-def free_near(x,y,rng,lo,hi,tries=24):
+def free_near(x,y,rng,lo,hi,tries=24,collider=blocked,visible=None):
     for _ in range(tries):
         a=rng.uniform(0,2*math.pi)
         d=rng.uniform(lo,hi)
         xx,yy=x+math.cos(a)*d,y+math.sin(a)*d
-        if not blocked(xx,yy):
+        if not collider(xx,yy) and (visible is None or visible(x,y,xx,yy)):
             return xx,yy
     return x,y
 
@@ -153,7 +284,7 @@ def overlap(a,b,pad=0):
     xx,yy,ww,hh=b
     return x-pad<xx+ww and x+w+pad>xx and y-pad<yy+hh and y+h+pad>yy
 
-def route_waypoint(m,p,walls):
+def route_waypoint(m,p,walls,blocked=blocked,line_of_sight=line_of_sight):
     # Use the expanded corners of the first small, temporary barrier in the
     # path. Prefer arrows with a clear final leg; commit to the corner until
     # directly visible again so pursuit cannot keep changing sides.
@@ -458,7 +589,7 @@ class Game:
             if now-p['input_at']<=STALE_INPUT and p['hp']>0 and delta>0:
                 x,y=p['x'],p['y']
                 speed=136*(.55 if room and p.get('slow_until',0)>self.room_now(room,now) else 1)
-                move(p,p['mx']*speed*delta,p['my']*speed*delta)
+                move(p,p['mx']*speed*delta,p['my']*speed*delta,collider=arena_block(room))
                 p.update(vx=round((p['x']-x)/delta,2),vy=round((p['y']-y)/delta,2))
                 if abs(p['mx'])>.06:
                     p['face']=1 if p['mx']>0 else -1
@@ -615,6 +746,7 @@ class Game:
         p['dragon_ui']=type(data.get('dragonUi')) is int and data['dragonUi']==1
         p['boss_ui']=type(data.get('bossUi')) is int and data['bossUi']==1
         p['expansion_ui']=type(data.get('expansionUi')) is int and data['expansionUi']==1
+        p['school_ui']=type(data.get('schoolUi')) is int and data['schoolUi']==1
         p['pause_ui']=type(data.get('pauseUi')) is int and data['pauseUi']==1
         p['inventory_ui']=bool(character is not None and type(data.get('inventoryUi')) is int and data['inventoryUi']==1)
         if p['inventory_ui']:
@@ -728,7 +860,7 @@ class Game:
             return 200, {'ok':True}
         if action=='inventory':
             if not paused:
-                self.inventory.apply(p,room,data,self.room_now(room,now),line_of_sight)
+                self.inventory.apply(p,room,data,self.room_now(room,now),arena_sight(room))
         elif p['room'] is None and action=='enter':
             self.enter(p,now)
         elif p['room'] is None and data.get('room') is None:
@@ -751,14 +883,21 @@ class Game:
                     self.loadout(p,data.get('slots'))
         return 200,self.state(p) if snapshot else {'ok':True}
 
+    @staticmethod
+    def can_enter(d,p):
+        if d['id']=='alien-dream':
+            return p.get('expansion_ui')
+        if d['id']=='school-dream':
+            return SCHOOL_ARENA is not None and p.get('school_ui')
+        return True
+
     def enter(self,p,now):
-        d=next((d for d in DREAMS if (d['id']!='alien-dream' or p['expansion_ui'])
-                and distance(d,p)<=d['r']),None)
+        d=next((d for d in DREAMS if self.can_enter(d,p) and distance(d,p)<=d['r']),None)
         if not d:
             p['message']='outside'
             return
         peers=[q for q in self.players.values() if q['room'] is None and now-q['seen']<=2.5 and distance(d,q)<=d['r']
-               and (d['id']!='alien-dream' or q['expansion_ui'])]
+               and self.can_enter(d,q)]
         if len(self.rooms)>=MAX_USERS:
             return
         rid=self.next_id()
@@ -769,9 +908,13 @@ class Game:
                expansion_ui=all(q['expansion_ui'] for q in peers),
                gear_fx_ui=all(q['gear_fx_ui'] for q in peers),boss_ui=all(q['boss_ui'] for q in peers),
                dragon_ui=all(q['dragon_ui'] or q['boss_ui'] for q in peers))
+        if d['id']=='school-dream':
+            r['arena']=SCHOOL_ARENA
         self.rooms[rid]=r
         for q in peers:
             q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,slow_until=0,grave_layout_packets=0,message='entered',kills=0)
+            if r.get('arena'):
+                q.update(r['arena'].spawn)
 
     def leave_dream(self,p,r,reason):
         sustained.drop_owner(r,p['id'])
@@ -798,6 +941,7 @@ class Game:
             return
         r.update(mobs=[],warnings=[],hazards=[],walls=[],drops=[],orbs=[],magic=[])
         if any(p.get('item_inventory') for p in peers):
+            blocked,line_of_sight=arena_block(r),arena_sight(r)
             # Keep the actual drop on the boss if a living player can approach
             # it. Temporary walls are gone so the party can walk to the prize.
             x,y=m['x'],m['y']
@@ -827,22 +971,25 @@ class Game:
         real_now=self.now()
         r=self.rooms.get(p['room'])
         now=self.room_now(r,real_now)
-        players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q,p['loot_ui'],p['expansion_ui']),
+        players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q,p['loot_ui'],p['expansion_ui'],p['school_ui']),
                       slow=max(0,q.get('slow_until',0)-now)) for q in self.players.values() if q is not p and q['room']==p['room']]
         snap=dict(me=dict(player_snapshot(p,'kills','xp','level'),slow=max(0,p.get('slow_until',0)-now)),players=players,room=None,simTime=round(real_now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         p['message']=None
         if p.get('character_id'):
-            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui'],p['expansion_ui']))
+            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui'],p['expansion_ui'],p['school_ui']))
         snap.update(self.inventory.snapshot(p,r,now))
         if r:
             snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=0 if r['completed'] else max(0,DURATION-(now-r['start'])),kills=r['kills'],completed=r['completed'],paused=r['paused_at'] is not None,pauseSupported=r['pause_ui'] and not r['completed'],
               mobs=[self.mob_snapshot(r,m,now) for m in r['mobs']],
               warnings=[{**z,'at':z['at']-r['start'],'start':z['start']-r['start']} for z in r['warnings']],
-              effects=[f for f in r['fx'] if f.get('gear') not in ALIEN_GEAR or (p['expansion_ui'] and p['loot_ui'])],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
+              effects=[f for f in r['fx'] if (f.get('gear') not in ALIEN_GEAR or (p['expansion_ui'] and p['loot_ui']))
+                       and (f.get('gear') not in SCHOOL_GEAR or (p['school_ui'] and p['loot_ui']))],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
               walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now)) for w in r['walls'] if w['end']>now],
               orbs=[{k:o[k] for k in ('id','x','y')} for o in r['orbs']],
               hazards=[dict(id=h['id'],x=h['x'],y=h['y'],r=h['r'],kind=h['kind'],start=h['start']-r['start'],end=h['end']-r['start']) for h in r['hazards'] if h['end']>now],
               magicZones=sustained.zones(r,now))
+            if r.get('arena'):
+                snap['room']['arena']='school'
             if self.graves_enabled(r):
                 snap['room']['graveLayout']='bone-v1'
                 if p.get('grave_layout_packets',0)<4:
@@ -878,15 +1025,23 @@ class Game:
         grave=self.choose_grave(r,p,now) if not is_boss and self.graves_enabled(r) else None
         if grave:
             x,y=grave['x'],grave['y']
+        elif r.get('arena'):
+            peers=[q for q in self.members(r) if q['hp']>0] or [p]
+            x,y=r['arena'].spawn_monster(p,peers,r['walls'],self.rng,is_boss)
         else:
-            x,y=free_near(p['x'],p['y'],self.rng,110 if is_boss else 140,180 if is_boss else 280)
+            x,y=free_near(p['x'],p['y'],self.rng,110 if is_boss else 140,180 if is_boss else 280,
+                          collider=arena_block(r))
         th=d['theme']
         variant=None
         if is_boss:
             declared=d.get('bossKind',DEFAULT_BOSS_VARIANTS.get(th))
-            if declared in UPGRADED_BOSSES and (r.get('boss_ui') or (declared=='dragon' and r.get('dragon_ui'))
+            if r.get('arena'):
+                variant=th='teacher'
+            elif declared in UPGRADED_BOSSES and (r.get('boss_ui') or (declared=='dragon' and r.get('dragon_ui'))
                     or (declared=='alien' and r.get('expansion_ui'))):
                 variant=th=declared
+        elif r.get('arena'):
+            th='ghost' if self.rng.random()<(.25 if wave<=2 else .38) else 'book'
         if not is_boss and th=='bat' and wave>=2 and self.rng.random()<.29:
             th='hand' if r.get('expansion_ui') else 'vampire'
         if not is_boss and th=='bone' and r.get('hazard_ui') and wave>=3 and self.rng.random()<.24:
@@ -895,12 +1050,17 @@ class Game:
         speed=d['s'] if is_boss else 43+self.rng.random()*19+wave*4+d['pace']
         if th=='zombie':
             speed*=.68
+        elif th=='book':
+            speed*=.85
+        elif th=='ghost':
+            speed*=1.08
         mob=dict(id=self.next_id(),x=x,y=y,theme=th,hp=hp,max=hp,s=speed,phase=self.rng.random()*9,boss=is_boss,variant=variant,next=now+1.2,cycle=0,slow=0)
         if grave:
             mob.update(grave=grave['id'],emerge_until=now+GRAVE_EMERGENCE)
         return mob
 
     def boss_line(self,r,x,y,a,maximum):
+        blocked=arena_block(r)
         u,v=math.cos(a),math.sin(a)
         for depth in range(6,int(maximum)+1,6):
             if blocked(x+u*depth,y+v*depth,4,r['walls']):
@@ -977,7 +1137,32 @@ class Game:
         due=[z['at'] for z in r['warnings'] if z['kind'] in DRAGON_WARNINGS]
         m['next']=(max(due)+1.1) if due else now+.8
 
+    def teacher_warnings(self,r,m,p,now):
+        a=math.atan2(p['y']-m['y'],p['x']-m['x'])
+        side_x,side_y=-math.sin(a),math.cos(a)
+        cycle=m['cycle']%3
+        m['cycle']+=1
+        if cycle==0:
+            specs=((-1,0,1.62),(1,0,1.62))
+        elif cycle==1:
+            specs=((-1,-.18,1.48),(1,.18,1.56))
+        else:
+            specs=((-1,-.28,1.62),(1,0,1.73),(-1,.28,1.84))
+        blocked=arena_block(r)
+        for eye,off,delay in specs:
+            x,y=m['x']+eye*side_x*7,m['y']+eye*side_y*7
+            if blocked(x,y,4,r['walls']):
+                x,y=m['x'],m['y']
+            q=a+off
+            size=self.boss_line(r,x,y,q,184 if cycle==0 else 176)
+            r['warnings'].append(dict(kind='teacherBeam',x=x,y=y,a=q,size=size,r=9,damage=17,
+                                      start=now,at=now+delay,eye=eye))
+        m['next']=max(z['at'] for z in r['warnings'] if z['kind']=='teacherBeam')+1.14
+
     def add_warnings(self,r,m,p,now):
+        if m.get('variant')=='teacher':
+            self.teacher_warnings(r,m,p,now)
+            return
         if m.get('variant')=='dragon':
             self.dragon_warnings(r,m,p,now)
             return
@@ -1064,6 +1249,7 @@ class Game:
             self.inventory.prune(now,r)
             r['fx']=[f for f in r['fx'] if f['at']+.85>now-r['start']]
             return
+        blocked,line_of_sight=arena_block(r),arena_sight(r)
         live=[p for p in peers if p['hp']>0 and real_now-p['seen']<8]
         if not live:
             if all(p['hp']<=0 for p in peers):
@@ -1091,7 +1277,8 @@ class Game:
             r['spawn']=now+max(2.15,5.6-wave*.58)
         if now>=r['med']:
             p=self.rng.choice(live)
-            x,y=free_near(p['x'],p['y'],self.rng,48,115)
+            x,y=free_near(p['x'],p['y'],self.rng,48,115,collider=blocked,
+                          visible=line_of_sight if r.get('arena') else None)
             r['drops'].append(dict(x=x,y=y,end=now+20))
             r['med']=now+16
         r['fx']=[f for f in r['fx'] if f['at']+.85>elapsed]
@@ -1110,14 +1297,14 @@ class Game:
                 continue
             for p in live:
                 x,y=p['x']-z['x'],p['y']-z['y']
-                if z['kind'] in ('strip','dragonBreath','iceShard','stormBolt'):
+                if z['kind'] in ('strip','dragonBreath','iceShard','stormBolt','teacherBeam'):
                     u,v=math.cos(z['a']),math.sin(z['a']); off=x*u+y*v
                     hit=0<=off<=z['size'] and abs(-x*v+y*u)<=z['r']
                 elif z['kind']=='dragonWind':
                     hit=z['inner']<=math.hypot(x,y)<=z['r']
                 else:
                     hit=math.hypot(x,y)<=z['r']
-                walls=r['walls'] if z['kind']=='meteor' or z['kind'] in ELEMENTAL_BOSS_WARNINGS else ()
+                walls=r['walls'] if z['kind'] in ('meteor','teacherBeam') or z['kind'] in ELEMENTAL_BOSS_WARNINGS else ()
                 if hit and p['inv']<=now and p['shield']<=now and line_of_sight(z['x'],z['y'],p['x'],p['y'],walls):
                     p.update(hp=hurt_player(p,z['damage']),inv=now+.72)
                     if z.get('slow'):
@@ -1139,20 +1326,23 @@ class Game:
             if m['boss']:
                 if any(z['kind'] not in AMBIENT_WARNINGS for z in r['warnings']):
                     continue
-                custom=ELEMENTAL_ATTACK_RANGES.get(m.get('variant'))
+                custom=(174,165,165) if m.get('variant')=='teacher' else ELEMENTAL_ATTACK_RANGES.get(m.get('variant'))
                 attack_range=custom[m['cycle']%3] if custom else (66 if m['cycle']%4==2 else 216)
                 if not r['warnings'] and now>=m['next'] and seeing and d<=attack_range:
                     self.add_warnings(r,m,p,now)
                     continue
             speed=m['s']*dt*(.5 if m['slow']>now else 1)
+            if m['theme']=='book':
+                speed*=.31+1.17*max(0,math.sin(elapsed*9.5+m['phase']))
             if d>(33 if m['boss'] else 11):
-                tx,ty=route_waypoint(m,p,r['walls'])
+                school=r.get('arena')
+                tx,ty=school.waypoint(m,p,r['walls']) if school else route_waypoint(m,p,r['walls'])
                 dx,dy=direction(tx-m['x'],ty-m['y'])
                 ox,oy=m['x'],m['y']
-                move(m,dx*speed,dy*speed,7,r['walls'])
+                move(m,dx*speed,dy*speed,7,r['walls'],blocked)
                 if math.hypot(ox-m['x'],oy-m['y'])<speed*.2:
                     sign=-1 if m['id']%2 else 1
-                    move(m,-dy*speed*sign,dx*speed*sign,7,r['walls'])
+                    move(m,-dy*speed*sign,dx*speed*sign,7,r['walls'],blocked)
             if not m['boss'] and d<22 and seeing and p['inv']<=now and p['shield']<=now:
                 m['swing']=(p['x'],p['y'],now+MOB_ANIMATION_SWING)
                 p.update(hp=hurt_player(p,6+wave),inv=now+.84)
@@ -1176,7 +1366,9 @@ class Game:
             self.cast_book(p,r,k,spec,data,now,bonus,haste)
             return
         mode=SPELLS[k][3]
-        x,y=number(data,'x',BOUNDS['l']-800,BOUNDS['r']+800,p['x']),number(data,'y',BOUNDS['u']-800,BOUNDS['d']+800,p['y'])
+        bounds=arena_bounds(r)
+        line_of_sight=arena_sight(r)
+        x,y=number(data,'x',bounds['l']-800,bounds['r']+800,p['x']),number(data,'y',bounds['u']-800,bounds['d']+800,p['y'])
         d=math.hypot(x-p['x'],y-p['y'])
         if mode=='ground' and (d>162 or not line_of_sight(p['x'],p['y'],x,y)) or mode=='line' and d<8:
             return
@@ -1214,7 +1406,7 @@ class Game:
             r['fx'].append(dict(id=self.next_id(),spell=k,x=x,y=y,ox=p['x'],oy=p['y'],at=now-r['start']))
         if k=='dash':
             dx,dy=direction(x-p['x'],y-p['y'])
-            move(p,dx*92,dy*92)
+            move(p,dx*92,dy*92,collider=arena_block(r))
             p['inv']=now+.32
         p['cd'][k]=now+SPELLS[k][2]*haste
         self.damage_mobs(p,r,targets,lambda i:(1 if i and k=='chain' else dmg)*bonus,2.6 if k in ('ice','earth','frostline','shards') else 0,now)
@@ -1254,7 +1446,9 @@ class Game:
         # the magic; the wall routes enemies and deals no damage.
         w,h=(t,l) if abs(x-p['x'])>abs(y-p['y']) else (l,t)
         rect=(x-w/2,y-h/2,w,h)
-        if len(r['walls'])>=14 or any(overlap(rect,raw,2) for raw in WORLD['solid']) or any(overlap(rect,o['rect'],10) for o in r['walls']):
+        school=r.get('arena')
+        blocked=arena_block(r)
+        if len(r['walls'])>=14 or any(overlap(rect,raw,2) for raw in (school.solid if school else WORLD['solid'])) or any(overlap(rect,o['rect'],10) for o in r['walls']):
             return False
         if any(blocked(xx,yy,4) for xx in (rect[0],rect[0]+w) for yy in (rect[1],rect[1]+h)):
             return False
@@ -1266,8 +1460,10 @@ class Game:
     def cast_book(self,p,r,k,spec,data,now,bonus,haste):
         mode=spec['mode']
         ox,oy=p['x'],p['y']
-        x=number(data,'x',BOUNDS['l']-800,BOUNDS['r']+800,ox)
-        y=number(data,'y',BOUNDS['u']-800,BOUNDS['d']+800,oy)
+        bounds=arena_bounds(r)
+        blocked,line_of_sight=arena_block(r),arena_sight(r)
+        x=number(data,'x',bounds['l']-800,bounds['r']+800,ox)
+        y=number(data,'y',bounds['u']-800,bounds['d']+800,oy)
         if spec.get('sustain') and sustained.activates(k):
             if sustained.activate(self,r,p,k,spec,x,y,now,bonus,blocked,line_of_sight):
                 p['cd'][k]=now+spec['cd']*haste
@@ -1689,5 +1885,7 @@ if __name__=='__main__':
     parser.add_argument('--origin',default=os.getenv('NIGHTMARES_ORIGIN','https://alexandrp1902.github.io'))
     a=parser.parse_args()
     g=Game(db_path=os.getenv('NIGHTMARES_DB_PATH'))
+    if SCHOOL_ARENA:
+        SCHOOL_ARENA._nav()
     threading.Thread(target=g.serve_ticks,daemon=True).start()
     make_http(a.host,a.port,a.origin,g,trust_proxy=os.getenv('NIGHTMARES_TRUST_PROXY')=='1').serve_forever()

@@ -13,12 +13,15 @@ LEGACY_CATALOG = {
 POOL_WEIGHTS = (('hand',30),('body',22),('cloak',18),('hat',16),('legs',14))
 # Item IDs stay stable: the Alien tier came after mirror in storage, but
 # progression/stat strength is between the fourth and fifth tiers.
-HAND_DAMAGE = (1.25,1.5,1.8,2.1,2.5,2.3)
-EFFECTIVE_TIERS = {1:1,2:2,3:3,4:4,5:5,6:4.5}
+HAND_DAMAGE = (1.25,1.5,1.8,2.1,2.5,2.3,2.8)
+EFFECTIVE_TIERS = {1:1,2:2,3:3,4:4,5:5,6:4.5,7:5.5}
 TIER_GEAR = {f't{tier}-{slot}':(tier,slot) for tier in EFFECTIVE_TIERS for slot in SLOTS}
 ALIEN_GEAR = frozenset(kind for kind,(tier,_) in TIER_GEAR.items() if tier==6)
-EARLY_CATALOG = {**LEGACY_CATALOG, **{kind:slot for kind,(tier,slot) in TIER_GEAR.items() if tier!=6}}
-CATALOG = {**EARLY_CATALOG, **{kind:slot for kind,(tier,slot) in TIER_GEAR.items() if tier==6}}
+SCHOOL_GEAR = frozenset(kind for kind,(tier,_) in TIER_GEAR.items() if tier==7)
+EARLY_CATALOG = {**LEGACY_CATALOG, **{kind:slot for kind,(tier,slot) in TIER_GEAR.items() if tier<=5}}
+ALIEN_CATALOG = {**EARLY_CATALOG, **{kind:slot for kind,(tier,slot) in TIER_GEAR.items() if tier==6}}
+SCHOOL_CATALOG = {**EARLY_CATALOG, **{kind:slot for kind,(tier,slot) in TIER_GEAR.items() if tier==7}}
+CATALOG = {**ALIEN_CATALOG, **SCHOOL_CATALOG}
 BAG_CAPACITY = 16
 STASH_CAPACITY = 32
 STASH_POSITION = {'x': 180, 'y': 245, 'r': 42}
@@ -38,8 +41,15 @@ def boss_item_kind(tier, rng):
         roll-=weight
     raise AssertionError('loot weights must add to 100')
 
-def gear_catalog(loot, expansion):
-    return (CATALOG if expansion else EARLY_CATALOG) if loot else LEGACY_CATALOG
+def gear_catalog(loot, expansion, school=False):
+    if not loot:
+        return LEGACY_CATALOG
+    if school:
+        return CATALOG if expansion else SCHOOL_CATALOG
+    return ALIEN_CATALOG if expansion else EARLY_CATALOG
+
+def can_use_tier(tier,p):
+    return (tier!=6 or p.get('expansion_ui')) and (tier!=7 or p.get('school_ui'))
 
 def armor_points(p):
     inv=p.get('item_inventory')
@@ -50,7 +60,7 @@ def armor_points(p):
         if slot=='hand' or not gear:
             continue
         tier,piece=TIER_GEAR.get(gear['kind'],(0,None))
-        if piece==slot and (tier!=6 or p.get('expansion_ui')):
+        if piece==slot and can_use_tier(tier,p):
             points+=EFFECTIVE_TIERS[tier]*(3 if slot=='body' else 1)
     return min(30,points)
 
@@ -122,11 +132,11 @@ class Inventory:
         p['item_inventory'] = state
         return True
 
-    def equipment(self, p, reveal_tiers=True, expansion=False):
+    def equipment(self, p, reveal_tiers=True, expansion=False, school=False):
         inv = p.get('item_inventory')
         if not inv:
             return dict.fromkeys(SLOTS)
-        catalog=gear_catalog(reveal_tiers,expansion and p.get('expansion_ui'))
+        catalog=gear_catalog(reveal_tiers,expansion and p.get('expansion_ui'),school and p.get('school_ui'))
         return {s: item['kind'] if item and item['kind'] in catalog else None for s,item in inv['equipped'].items()}
 
     def ground(self, room):
@@ -141,7 +151,7 @@ class Inventory:
         if not p.get('inventory_ui') or not p.get('item_inventory'):
             return {}
         ground = self.prune(now, room)
-        catalog=gear_catalog(p.get('loot_ui'),p.get('expansion_ui'))
+        catalog=gear_catalog(p.get('loot_ui'),p.get('expansion_ui'),p.get('school_ui'))
         return {'inventory': _view(p['item_inventory'],catalog), 'stashPosition': STASH_POSITION.copy(),
             'groundItems': [dict(id=d['id'],kind=d['kind'],x=d['x'],y=d['y'],remaining=max(0,d['end']-now)) for d in ground if d['kind'] in catalog],
             'inventoryResult':p.pop('inventory_result',None)}
@@ -166,7 +176,7 @@ class Inventory:
         equip = current['equipped'].copy()
         state = {'bag':bag,'stash':stash,'equipped':equip}
         ground = self.prune(now,room)
-        catalog=gear_catalog(p.get('loot_ui'),p.get('expansion_ui'))
+        catalog=gear_catalog(p.get('loot_ui'),p.get('expansion_ui'),p.get('school_ui'))
         if any(x and x['id']==item_id and x['kind'] not in catalog
                 for x in (*bag,*stash,*equip.values(),*ground)):
             return result('unknown_item')
@@ -246,7 +256,7 @@ HAND_APPEARANCE = {
     'moon-wand':('storm','wand'),
     't1-hand':('steel','sword'), 't2-hand':('ice','spear'),
     't3-hand':('fire','axe'), 't4-hand':('storm','spear'),
-    't5-hand':('storm','sword'), 't6-hand':('storm','wand'),
+    't5-hand':('storm','sword'), 't6-hand':('storm','wand'), 't7-hand':('ice','wand'),
 }
 # (slot, first tier, element, radius, cooldown, base damage, added damage per tier, area).
 PASSIVES = (
@@ -268,7 +278,7 @@ def _hand_strike(game, room, p, gear, now, sight, elemental):
         return
     kind=gear['kind']
     tier,_=TIER_GEAR.get(kind,(0,None))
-    if (tier and not p.get('loot_ui')) or (tier==6 and not p.get('expansion_ui')):
+    if (tier and not p.get('loot_ui')) or not can_use_tier(tier,p):
         return
     nearby=_in_reach(room,p,MELEE_RANGE,sight)
     if not nearby:
@@ -293,7 +303,7 @@ def _passive_strikes(game, room, p, equipped, now, sight):
         kind=gear['kind']
         tier,gear_slot=TIER_GEAR.get(kind,(0,None))
         strength=EFFECTIVE_TIERS.get(tier,0)
-        if strength<minimum or gear_slot!=slot or (tier==6 and not p.get('expansion_ui')):
+        if strength<minimum or gear_slot!=slot or not can_use_tier(tier,p):
             continue
         targets=_in_reach(room,p,radius,sight)
         if not targets:

@@ -6,7 +6,8 @@
     "snake-dream":  ["#f0be95","#855237","#438d79","#a3d09a"],
     "bone-dream":   ["#d7a27b","#654751","#aa685d","#e5a178"],
     "alien-dream":  ["#a46e55","#462e4d","#488e85","#91dbad"],
-    "mirror-dream": ["#e7b894","#ece3d5","#715291","#aa86c6"]
+    "mirror-dream": ["#e7b894","#ece3d5","#715291","#aa86c6"],
+    "school-dream": ["#d7a183","#4b3557","#6d7a9c","#e0bc80"]
   };
   const cache = new Map();
   function surface(w,h,brush) {
