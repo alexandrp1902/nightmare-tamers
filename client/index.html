@@ -2339,8 +2339,12 @@ function paintPlayerStatus(peers,w,h,dpr){
  ctx.save();
  ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.globalAlpha=1;ctx.font='700 12px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.lineJoin='round';
- const plate=(x,y,name,hp,local)=>{
-  const left=(x-cam.x)*w/cam.span,top=(y-64-cam.y)*h/cam.high;
+ const yScale=h/cam.high;
+ const plate=(x,y,name,hp,local,equip)=>{
+  const left=(x-cam.x)*w/cam.span;
+  // Lower the complete tag by its height, leaving clearance over tall headgear.
+  const crown=globalThis.NightmareGearArt?.compose?.(equip||{},!twilight)?55:42;
+  const top=Math.min((y-64-cam.y)*yScale+19,(y-crown-cam.y)*yScale-9);
   if(left<-72||left>w+72||top<0||top>h+24)return;
   const full=local?44:38,fill=Math.round(full*clamp((Number(hp)||0)/100,0,1));
   ctx.strokeStyle='#15182b';ctx.lineWidth=3.5;ctx.fillStyle=local?'#fff5cf':'#f3f8ff';
@@ -2349,8 +2353,8 @@ function paintPlayerStatus(peers,w,h,dpr){
   ctx.fillStyle='#e3e7ed';ctx.fillRect(left-full/2,top,full,5);
   if(fill){ctx.fillStyle=local?'#75f045':'#52e39b';ctx.fillRect(left-full/2,top,fill,5);}
  };
- for(const p of peers)plate(p.sx,p.sy,p.name||'Маг',p.hp,false);
- plate(player.x,player.y,net?.s?.me?.name||net?.savedHero?.name||'Герой',player.hp,true);
+ for(const p of peers)plate(p.sx,p.sy,p.name||'Маг',p.hp,false,p.equipment);
+ plate(player.x,player.y,net?.s?.me?.name||net?.savedHero?.name||'Герой',player.hp,true,currentGear());
  ctx.restore();
 }
 function healthHud(){
