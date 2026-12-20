@@ -1430,8 +1430,10 @@ function networkTick(dt,now=performance.now()/1000){
  n.renderTime=at;
  for(const p of n.peers.values()){
   const q=remoteAt(p.samples,at),d=dist(p.sx,p.sy,q.x,q.y);
-  p.pace+=(Math.min(1,d/Math.max(.1,dt*115))-p.pace)*Math.min(1,dt*14);
-  p.sx=q.x;p.sy=q.y;p.face=q.face||p.face;p.phase+=Math.min(d,dt*175)*.11;
+  // A late packet can advance the interpolation target abruptly. Catch up without a visible jump.
+  const walk=Math.min(1,185*Math.min(dt,.04)/Math.max(.001,d));
+  p.pace+=(Math.min(1,d*walk/Math.max(.1,dt*115))-p.pace)*Math.min(1,dt*14);
+  p.sx+=(q.x-p.sx)*walk;p.sy+=(q.y-p.sy)*walk;p.face=q.face||p.face;p.phase+=d*walk*.11;
  }
  fx=fx.filter(f=>f.end>t);bossImpacts=bossImpacts.filter(z=>z.end>t);
 }

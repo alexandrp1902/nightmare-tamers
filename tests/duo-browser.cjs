@@ -45,7 +45,7 @@ function assertMotion(data,sign){
  const maxStop=Math.max(...deltas.slice(-24).map(([x,dt])=>Math.abs(x)/Math.max(.012,dt/1000)));
  assert.ok(maxStop<52,'abrupt correction after release '+maxStop);
  const maxRemote=Math.max(...frames.map((r,i)=>i?Math.abs(r[2]-frames[i-1][2]):0));
- assert.ok(maxRemote<24,'remote jump '+maxRemote);
+ assert.ok(maxRemote<9,'remote jump '+maxRemote);
  assert.ok(Math.abs(frames.at(-1)[2]-frames[0][2])>40,'remote actor did not move');
  console.log('frames='+frames.length+' local rollback='+reversing+' max peer step='+maxRemote.toFixed(1));
 }
