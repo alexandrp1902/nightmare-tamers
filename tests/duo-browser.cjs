@@ -182,7 +182,7 @@ async function runGearUi(t){
 }
 async function runOnlineGear(t){
  const hero=await enter(t,aLook);
- await awaitFor(()=>t.ev("net?.gear?.bag.length"));
+ await awaitFor(()=>t.ev("net?.gear?.bag.length&&!document.getElementById('inventoryToggle').hidden"));
  await tapReal(t,'#inventoryToggle');
  await awaitFor(()=>t.ev('inventoryOpen'));
  await tapReal(t,'#itemCells button:first-child');
