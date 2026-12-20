@@ -321,7 +321,7 @@ main.focus-game #inventoryToggle{top:126px}
 <script src="./enemy-image-art.js" defer></script>
 <script src="./mob-frame-art.js?v=1" defer></script>
 <script src="./gear-v2-data.js?v=1" defer></script>
-<script src="./gear-image-art.js?v=1" defer></script>
+<script src="./gear-image-art.js?v=2" defer></script>
 <script src="./town-rig.js" defer></script>
 <script>
 'use strict';
@@ -2129,13 +2129,18 @@ function avatarLayers(a,bare=false){
  const scalePivot=x=>120+(x-120)*scl;
  return [[bottom(legs[0],0),scalePivot(103),189,1],[bottom(legs[1],1),scalePivot(137),189,-1],[clothes(t[0]),scalePivot(90),145,-1],[clothes(t[1]),scalePivot(150),145,1],[clothes(t[2]),120,181,0]].map(([s,x,y,osc])=>[wrap(s),x,y,osc]).concat([[(bare?'':tone(hair[0]))+clothes(rig.faces[a.face])+(bare?'':tone(hair[1])+hat),120,134,0]]);
 }
+function avatarHands(look){
+ const skin=skins[look.skin],scl=[.86,1,1.14][look.fit];
+ const left='<ellipse cx="72" cy="187" rx="8.2" ry="8.2" fill="'+skin+'" stroke="#342839" stroke-width="2"/><path d="M70 185 Q73 183 75 187" fill="none" stroke="#89524e" stroke-width="1.3" stroke-linecap="round"/>';
+ return [-1,1].map(side=>['<g transform="translate(120 0) scale('+scl+' 1) translate(-120 0)">'+(side<0?left:'<g transform="translate(240 0) scale(-1 1)">'+left+'</g>')+'</g>',120+30*side*scl,145,side]);
+}
 function decodeAvatar(look){
  const full=avatarLayers(look), bare=avatarLayers(look,true).at(-1);
- return Promise.all([...full,bare].map(([markup,x,y,osc])=>new Promise(resolve=>{
+ return Promise.all([...full,bare,...avatarHands(look)].map(([markup,x,y,osc])=>new Promise(resolve=>{
   const img=new Image();img.onload=()=>resolve({img,x,y,osc});img.onerror=()=>resolve(null);
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="250" viewBox="0 0 240 250">'+markup+'</svg>');
  }))).then(decoded=>{
-  const out=decoded.slice(0,6);out.bare=decoded[6];
+  const out=decoded.slice(0,6);out.bare=decoded[6];out.hands=decoded.slice(7,9);out.skin=skins[look.skin];
   return out.every(Boolean)?out:null
  })
 }
@@ -2211,16 +2216,25 @@ $('launchQuick').onclick=()=>launchPractice(false);$('launchBossPreview').onclic
 function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
  const art=globalThis.NightmareGearArt;
  const draw=(id,stage,extra)=>!!(id&&art?.draw?.(ctx,{id,stage,city,pace:a,swing,...extra}));
+ const angle=(part,i)=>a*part.osc+(i===3&&swing?Math.sin(swing*Math.PI)*(.45-1.1*swing):0)-(i===3?throwing*1.06:0);
  const base=(part,i)=>{
-  ctx.save();ctx.translate(part.x,part.y);
-  ctx.rotate(a*part.osc+(i===3&&swing?Math.sin(swing*Math.PI)*(.45-1.1*swing):0)-(i===3?throwing*1.06:0));ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();
+  ctx.save();ctx.translate(part.x,part.y);ctx.rotate(angle(part,i));ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();
  };
+ const arm=parts[3],ang=angle(arm,3),dx=(arm.x-120)*.6,dy=42;
+ const grip={x:arm.x+dx*Math.cos(ang)-dy*Math.sin(ang),y:arm.y+dx*Math.sin(ang)+dy*Math.cos(ang),angle:ang};
+ const sleeves=!!(equip?.body&&parts.hands?.every(Boolean)&&art?.ready?.(equip.body,{city,stage:"sleeve"})&&art.ready(equip.body,{city,stage:"body"}));
  if(!equip){parts.forEach(base);return}
  if(equip.cloak&&!draw(equip.cloak,'back'))paintGearParts({cloak:equip.cloak},'back',a,swing);
  for(let i=0;i<5;i++){
   const p=parts[i];
   if(i===4&&draw(equip.body,'body'))continue;
   if(i<2&&draw(equip.legs,'legs',{side:i===0?-1:1,pivot:p.x}))continue;
+  if((i===2||i===3)&&sleeves){
+   const side=i===2?-1:1;
+   draw(equip.body,'sleeve',{side,pivot:{x:p.x,y:p.y,angle:angle(p,i)},skin:parts.skin});
+   if(i===2||!equip.hand)base(parts.hands[i-2],i);
+   continue;
+  }
   base(p,i);
  }
  const hat=equip.hat,hood=!hat&&gearV2Item(equip.cloak)?.hood?equip.cloak:null;
@@ -2230,7 +2244,8 @@ function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
  }else if(hood&&parts.bare&&art?.ready?.(hood,{city,stage:'hood'})){
    base(parts.bare,5);draw(hood,'hood');
  }else base(parts[5],5);
- if(equip.hand&&!draw(equip.hand,'hand'))paintGearParts({hand:equip.hand},'front',a,swing);
+ if(equip.hand&&!draw(equip.hand,'hand',{grip}))paintGearParts({hand:equip.hand},'front',a,swing);
+ if(equip.hand&&parts.hands?.[1])base(parts.hands[1],3);
 }
 function drawHeroRig(x,y,face,parts=liveSprites,phase=stepPhase,pace=moved?1:0,equip=null,swing=0,throwing=0){
  oval(x,y+5,16,5,'#20294077');ctx.save();

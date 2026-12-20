@@ -7,7 +7,7 @@ const box={assert:a,ops,localStorage:{getItem:k=>saved[k],setItem(k,v){saved[k]=
 },addEventListener(){},requestAnimationFrame(){},performance:{now:()=>10000}};
 box.window=box;
 const page=fs.readFileSync('client/index.html','utf8');
-a.equal((page.match(/gearV2Ui:1/g)||[]).length,2);a.ok(page.includes('<script src="./gear-image-art.js?v=1" defer>'));
+a.equal((page.match(/gearV2Ui:1/g)||[]).length,2);a.ok(page.includes('<script src="./gear-image-art.js?v=2" defer>'));
 const exercise=`
 assert.equal(refreshGearCatalog().items.length,48);
 for(const d of dreamSites){
@@ -36,11 +36,22 @@ globalThis.NightmareGearArt={ready(_id,o){return !skip.has(o.stage)},resolve(_id
  draw(_ctx,o){draws.push(o);return !skip.has(o.stage)}};
 const layers=Array.from({length:6},(_,i)=>({img:{key:i},x:120,y:180,osc:0}));
 layers.bare={img:{key:'face'},x:120,y:134,osc:0};
+layers[2]={img:{key:2},x:90,y:145,osc:-1};layers[3]={img:{key:3},x:150,y:145,osc:1};
+layers.hands=[{...layers[2],img:{key:'left-hand'}},{...layers[3],img:{key:'right-hand'}}];
 const portrait={body:'g2-body-light',hat:'g2-hat-dark',cloak:'g2-cloak-dark',legs:'g2-legs-light',hand:'g2-wand-dark'};
 const scans=()=>ops.filter(([k])=>k==='drawImage').map(([,img])=>img.key);
 ops.length=0;paintWardrobeRig(layers,portrait,0,0,0,false);
-assert.equal(scans().join(','),'2,3','illustrated legs, torso and head replace original surfaces; arms intact');
-assert.equal(draws.map(d=>d.stage).join(','),'back,legs,legs,body,hat,hand');
+assert.equal(scans().join(','),'left-hand,right-hand','base sleeves removed; original skin tone remains in isolated hands');
+assert.equal(draws.map(d=>d.stage).join(','),'back,legs,legs,sleeve,sleeve,body,hat,hand');
+assert.deepEqual(draws.find(d=>d.stage==='hand').grip,{x:168,y:187,angle:0});
+for(const [city,pace,swing,throwing] of [[true,.24,0,0],[false,-.24,0,0],[false,.15,.56,0],[false,-.18,0,.8]]){
+ draws.length=0;paintWardrobeRig(layers,portrait,pace,swing,throwing,city);
+ const right=draws.filter(d=>d.stage==='sleeve')[1],grip=draws.find(d=>d.stage==='hand').grip;
+ assert.equal(grip.angle,right.pivot.angle,'weapon follows the same shoulder rotation');
+ assert.ok(Math.abs(Math.hypot(grip.x-150,grip.y-145)-Math.hypot(18,42))<1e-7,'constant wrist distance while running or attacking');
+ assert.ok(Math.abs(grip.x-168)+Math.abs(grip.y-187)>.05,'weapon moves with the wrist');
+}
+ops.length=draws.length=0;paintWardrobeRig(layers,{},0,0,0,true);assert.ok(scans().includes(2)&&scans().includes(3),'unequipping restores original sleeves');
 ops.length=draws.length=0;paintWardrobeRig(layers,portrait,0,0,0,true);
 assert.ok(scans().includes('face')&&!scans().includes(5),'city cap keeps bare face without original hair/hat');
 ops.length=draws.length=0;paintWardrobeRig(layers,{...portrait,hat:null},0,0,0,false);

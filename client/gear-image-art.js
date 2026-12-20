@@ -5,7 +5,7 @@ const CELL=112, elements=["steel","fire","ice","storm","light","dark"];
 const styles=["sword","axe","spear","wand"], armors=["body","cloak","hat","legs"];
 const rows={
  "gear-weapons-a":4,"gear-weapons-b":4,"gear-armor-a":4,"gear-armor-b":4,
- "gear-town":4,"gear-hoods":2
+ "gear-town":4,"gear-hoods":2,"gear-sleeves":3
 };
 const doc=root.document,base=doc?.currentScript?.src||doc?.baseURI;
 const images=new Map(),cels=new Map();
@@ -33,6 +33,11 @@ function resolve(id,{city=false,stage=null}={}){
   const element=real?.element??(old?old[0]:legacy?legacyElements[Number(legacy[1])-1]:"steel");
   const type=real?.type??old?.[1];
   const e=elements.indexOf(element);if(e<0)return null;
+  if(stage==="sleeve"){
+   if(slot!=="body")return null;
+   const variant=real?e%3:id==="pillow-armor"?0:2;
+   return city?cell("gear-sleeves",variant,0,{short:variant===2,slot}):cell("gear-sleeves",e%3,e<3?1:2,{slot});
+  }
   if(stage==="hood"){
    if(slot!=="cloak"||!real?.hood)return null;
    return city?townCell(8,{open:true,slot}):cell("gear-hoods",e%3,Math.floor(e/3),{open:true,slot});
@@ -130,10 +135,21 @@ function draw(ctx,opts){
    ctx.translate(pivot,189);ctx.rotate(pace*side);
    const half=p.w/2;
    ctx.drawImage(p.elem,p.x+(side>0?half:0),p.y,half,p.h,-14,-7,28,42);
+  }else if(stage==="sleeve"){
+   const side=opts.side<0?-1:1,h=d.short?27:46;
+   ctx.translate(opts.pivot.x,opts.pivot.y);ctx.rotate(opts.pivot.angle);ctx.scale(side,1);
+   ctx.rotate(-.37);
+   if(d.short){ctx.beginPath();ctx.moveTo(0,16);ctx.lineTo(0,44);ctx.lineCap="round";ctx.lineWidth=17;ctx.strokeStyle="#342839";ctx.stroke();ctx.lineWidth=13;ctx.strokeStyle=opts.skin||"#c99870";ctx.stroke();}
+   const w=Math.min(d.short?27:32, Math.max(18,h*p.w/p.h));
+   ctx.drawImage(p.elem,p.x,p.y,p.w,p.h,-w/2,-4,w,h);
   }else if(stage==="hand"){
-   ctx.translate(166,184);
-   ctx.rotate(.16+pace*.72+(swing?(-1.18+2.46*(1-swing))*Math.sin(swing*Math.PI*.82):0));
-   fit(ctx,p,-23,opts.city?-73:-91,78,opts.city?84:106);
+   const grip=opts.grip;
+   if(grip){
+    ctx.translate(grip.x,grip.y);ctx.rotate(grip.angle+(swing?-1.40*Math.sin(swing*Math.PI):-.05));
+    const [gx,gy]=d.name==="gear-town"?[[.24,.78],[.30,.70],[.22,.79]][d.col]:({sword:[.21,.81],axe:[.21,.78],spear:[.28,.72],wand:[.19,.83]}[d.style]||[.23,.79]);
+    const f=Math.min((opts.city?66:84)/p.w,(opts.city?77:101)/p.h),w=p.w*f,h=p.h*f;
+    ctx.drawImage(p.elem,p.x,p.y,p.w,p.h,-w*gx,-h*gy,w,h);
+   }else{ctx.translate(166,184);fit(ctx,p,-23,opts.city?-73:-91,78,opts.city?84:106);}
   }else if(stage==="icon"){
    fit(ctx,p,opts.x||0,opts.y||0,opts.w||28,opts.h||28);
   }else return false;
