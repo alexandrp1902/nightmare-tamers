@@ -3,6 +3,20 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nightmare-duo-'));
 const edge=process.env.NIGHTMARE_EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const browser=spawn(edge,['--headless=new','--disable-gpu','--remote-debugging-port=0','--no-first-run','--disable-extensions','--disable-renderer-backgrounding','--disable-background-timer-throttling','--user-data-dir='+dir,'about:blank'],{stdio:'ignore',windowsHide:true});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
+let proxy, spikeUntil=0;
+function jitterPipe(input,output,direction){
+ let next=0,i=0;
+ input.on('data',buf=>{
+   const now=Date.now();
+   const gap=direction===1?[42,89,65,37,142,76,58,32][i++%8]:[38,65,46,80,41,32][i++%6];
+   next=Math.max(now+gap,next+1,spikeUntil);
+   setTimeout(()=>{if(!output.destroyed)output.write(buf)},next-now);
+ });
+ input.on('end',()=>setTimeout(()=>output.end(),Math.max(0,next-Date.now())+2));
+ input.on('error',()=>output.destroy());
+ output.on('error',()=>input.destroy());
+}
+
 const awaitFor=async fn=>{for(let i=0;i<90;i++){const v=await fn();if(v)return v;await delay(135)}throw Error('Condition timed out');};
 let proc,web,clients=[],otherBrowser;
 async function localPage(){
@@ -11,7 +25,10 @@ async function localPage(){
  const api='http://127.0.0.1:5195';
  proc=spawn('py',['-3','server/game.py','--host','127.0.0.1','--port','5195','--origin',origin],{windowsHide:true,stdio:'ignore'});
  await awaitFor(()=>fetch(api+'/api/health').then(r=>r.ok).catch(()=>false));
- return origin+'/?server='+encodeURIComponent(api);
+ const tcp=require('node:net');
+ proxy=tcp.createServer(c=>{const upstream=tcp.connect(5195,'127.0.0.1');jitterPipe(c,upstream,0);jitterPipe(upstream,c,1);});
+ await new Promise(r=>proxy.listen(0,'127.0.0.1',r));
+ return origin+'/?server='+encodeURIComponent('http://127.0.0.1:'+proxy.address().port);
 }
 async function tab(debug,url,delayMs){
  const target=await (await fetch(debug+'/json/new?about:blank',{method:'PUT'})).json();
@@ -56,18 +73,31 @@ function assertMotion(data,sign){
  const second=fs.mkdtempSync(path.join(os.tmpdir(),'nightmare-duo-'));
  otherBrowser=spawn(edge,['--headless=new','--disable-gpu','--remote-debugging-port=0','--no-first-run','--disable-extensions','--disable-renderer-backgrounding','--disable-background-timer-throttling','--user-data-dir='+second,'about:blank'],{stdio:'ignore',windowsHide:true});
  const port2=await awaitFor(()=>{try{return fs.readFileSync(path.join(second,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
- const a=await tab(debug,url,135),b=await tab('http://127.0.0.1:'+port2,url,215);
+ const hosted=!!process.argv[2];
+ const a=await tab(debug,url,hosted?110:40),b=await tab('http://127.0.0.1:'+port2,url,hosted?175:65);
  const [idA,idB]=await Promise.all([enter(a,aLook),enter(b,bLook)]);
+ await Promise.all([a,b].map(t=>awaitFor(()=>t.ev("!!net?.live"))));
+ await Promise.all([a,b].map(t=>t.cmd('Emulation.setCPUThrottlingRate',{rate:2})));
  for(const [t,id,look] of [[a,idB,bLook],[b,idA,aLook]]){
   const p=await awaitFor(()=>t.ev("(()=>{let p=net.peers.get("+id+");return p?.rig.parts.length===6 ? p.look:null})()"));
   assert.deepEqual(p,look);
  }
- const run=(tab,id,key)=>tab.ev("new Promise(resolve=>{const out=[];const start=performance.now();key."+key+"=true;const f=now=>{if(now-start>890)delete key."+key+";out.push([now,player.x,net.peers.get("+id+")?.sx]);if(now-start<1360)requestAnimationFrame(f);else resolve(out)};requestAnimationFrame(f);})");
+ const run=(tab,id,key)=>tab.ev("new Promise(resolve=>{const out=[];const start=performance.now();key."+key+"=true;const f=now=>{if(now-start>890)delete key."+key+";out.push([now,player.x,net.peers.get("+id+")?.sx,net.cameraX]);if(now-start<1360)requestAnimationFrame(f);else resolve(out)};requestAnimationFrame(f);})");
+ if(!hosted)setTimeout(()=>{spikeUntil=Date.now()+365},430);
  const [pa,pb]=await Promise.all([run(a,idB,'KeyA'),run(b,idA,'KeyD')]);assertMotion(pa,-1);assertMotion(pb,1);
+ for(const data of [pa,pb])assert.ok(Math.max(...data.slice(1).map((r,i)=>Math.abs(r[3]-data[i][3])))<23,'camera jumped');
  await delay(1500);
  for(const [t,peer] of [[a,idB],[b,idA]]){const p=await t.ev("(()=>{const p=net.peers.get("+peer+");const end=p.samples.at(-1);return [Math.abs(p.sx-end.x),Math.abs(player.x-net.s.me.x)]})()");assert.ok(p[0]<4&&p[1]<8,'standstill convergence '+p);assert.deepEqual(t.errors,[]);assert.deepEqual(t.rates,[]);assert.ok(!t.preflights.some(url=>url.endsWith('/step')),'unexpected gameplay preflight '+t.preflights);}
+ const before=await a.ev("net.s.me.id");
+ await a.ev("net.socket.close();true");
+ await awaitFor(()=>a.ev("!net.live && net.seq>3"));
+ await delay(450);assert.equal(await a.ev("net.s.me.id"),before);
+ await a.ev("net.reopen=performance.now();true");
+ await awaitFor(()=>a.ev("!!net.live"));
+ assert.equal(await a.ev("net.s.me.id"),before);
+ console.log('PASS direct socket, jitter, blocking interval, and HTTP fallback preserve guest');
  console.log('PASS two live browsers: matching avatar parts, LTE-style latency, movement, stops, no snapshot throttles');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  for(const t of clients){await t.ev('typeof net!=="undefined"&&net&&stopOnline()').catch(()=>{});}
- await delay(400);clients.forEach(t=>t.ws.close());browser.kill();if(otherBrowser)otherBrowser.kill();if(proc)proc.kill();if(web)web.close();
+ await delay(400);clients.forEach(t=>t.ws.close());browser.kill();if(otherBrowser)otherBrowser.kill();if(proxy)proxy.close();if(proc)proc.kill();if(web)web.close();
 });

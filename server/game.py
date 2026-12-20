@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Guest-only shared simulation. Serve behind a TLS reverse proxy."""
 import argparse
+import base64
+import hashlib
 from collections import defaultdict
 import json
 import math
@@ -8,6 +10,9 @@ import os
 from pathlib import Path
 import random
 import secrets
+import select
+import socket
+import struct
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 import threading
@@ -25,6 +30,10 @@ DURATION = 300
 LEASE = 30
 STALE_INPUT = .55
 MAX_USERS = 40
+WS_SNAPSHOT_INTERVAL = .05
+WS_AUTH_DEADLINE = 2.5
+WS_BODY_LIMIT = 4096
+WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 # Option counts from the character creator's pickDefs. Only these integer
 # indexes cross the network; text, markup and arbitrary fields are discarded.
 LOOK_OPTIONS = dict(face=7,skin=6,hair=4,dye=5,hat=5,top=8,fit=3,pants=7,lower=3)
@@ -259,7 +268,7 @@ class Game:
             p['points']+=1
             needed=4+(p['level']-1)*3
 
-    def step(self,data):
+    def step(self,data,*,snapshot=True,min_interval=.065):
         now=self.now()
         token=data.get('token')
         p=self.players.get(token) if isinstance(token,str) else None
@@ -270,7 +279,7 @@ class Game:
         # input counter. Only its ordering and safe integer range matter.
         if type(seq) is not int or not p['seq']<seq<=2**31-1:
             return 400, {'error':'sequence'}
-        if now-p['seen']<.065:
+        if now-p['seen']<min_interval:
             return 429, {'error':'rate'}
         p.update(seen=now,seq=seq,input_at=now)
         mx,my=number(data,'mx',-1,1),number(data,'my',-1,1)
@@ -296,7 +305,7 @@ class Game:
                 self.finish(r,'exit')
             elif action=='cast' and p['hp']>0:
                 self.cast(p,r,data,now)
-        return 200,self.state(p)
+        return 200,self.state(p) if snapshot else {'ok':True}
 
     def enter(self,p,now):
         d=next((d for d in DREAMS if distance(d,p)<=d['r']),None)
@@ -600,10 +609,177 @@ class Game:
         if targets:
             self.damage_mobs(p,r,targets,lambda i:spec.get('damage',0)*bonus,spec.get('slow',0),now)
 
+class LiveClosed(Exception):
+    def __init__(self,code):
+        self.code=code
+
+def write_ws(conn,opcode,payload=b''):
+    size=len(payload)
+    if size<126:
+        header=bytes((0x80|opcode,size))
+    elif size<65536:
+        header=bytes((0x80|opcode,126))+struct.pack('!H',size)
+    else:
+        header=bytes((0x80|opcode,127))+struct.pack('!Q',size)
+    conn.sendall(header+payload)
+
+def take_ws(buf):
+    if len(buf)<2:
+        return None
+    tag,size=buf[0],buf[1]&127
+    final,op=bool(tag&128),tag&15
+    if tag&0x70 or op not in (0,1,8,9,10) or not (buf[1]&128):
+        raise LiveClosed(1002)
+    pos=2
+    if size==127:
+        # Requests are tiny by design; no need to buffer an advertised body.
+        raise LiveClosed(1009)
+    if size==126:
+        if len(buf)<4:
+            return None
+        size=struct.unpack_from('!H',buf,2)[0]
+        pos=4
+        if size<126:
+            raise LiveClosed(1002)
+    if size>WS_BODY_LIMIT:
+        raise LiveClosed(1009)
+    if op>=8 and (not final or size>125):
+        raise LiveClosed(1002)
+    end=pos+4+size
+    if len(buf)<end:
+        return None
+    mask=buf[pos:pos+4]
+    plain=bytes(b^mask[i%4] for i,b in enumerate(buf[pos+4:end]))
+    del buf[:end]
+    return final,op,plain
+
+def play_live(conn,g,active):
+    conn.settimeout(.8)
+    conn.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
+    buf=bytearray()
+    fragments=None
+    token=None
+    now=time.monotonic()
+    auth_by=now+WS_AUTH_DEADLINE
+    window=now
+    frames=0
+    send_at=now
+    try:
+        while True:
+            now=time.monotonic()
+            if token is None:
+                if now>=auth_by:
+                    raise LiveClosed(1008)
+                wait=auth_by-now
+            else:
+                if now>=send_at:
+                    with g.cond:
+                        p=g.players.get(token)
+                        snap=g.state(p) if p else {'error':'expired'}
+                    write_ws(conn,1,json.dumps(snap,separators=(',',':'),allow_nan=False).encode())
+                    if not p:
+                        raise LiveClosed(1008)
+                    send_at=now+WS_SNAPSHOT_INTERVAL
+                wait=max(0,send_at-time.monotonic())
+            if not select.select([conn],[],[],wait)[0]:
+                continue
+            more=conn.recv(8192)
+            if not more:
+                return
+            buf.extend(more)
+            while True:
+                frame=take_ws(buf)
+                if frame is None:
+                    break
+                final,op,raw=frame
+                now=time.monotonic()
+                if now-window>=1:
+                    window=now;frames=0
+                frames+=1
+                if frames>65:
+                    raise LiveClosed(1008)
+                if op==8:
+                    if len(raw)==1:
+                        raise LiveClosed(1002)
+                    if len(raw)>=2:
+                        code=struct.unpack_from('!H',raw)[0]
+                        if code not in (1000,1001,1002,1003,1007,1008,1009,1010,1011,1012,1013,1014) and not 3000<=code<=4999:
+                            raise LiveClosed(1002)
+                        try:
+                            raw[2:].decode('utf-8')
+                        except UnicodeError:
+                            raise LiveClosed(1007)
+                    write_ws(conn,8,raw)
+                    return
+                if op==9:
+                    write_ws(conn,10,raw)
+                    continue
+                if op==10:
+                    continue
+                if op==1:
+                    if fragments is not None:
+                        raise LiveClosed(1002)
+                    if not final:
+                        fragments=bytearray(raw)
+                        continue
+                else:
+                    if fragments is None:
+                        raise LiveClosed(1002)
+                    if len(fragments)+len(raw)>WS_BODY_LIMIT:
+                        raise LiveClosed(1009)
+                    fragments.extend(raw)
+                    if not final:
+                        continue
+                    raw=fragments;fragments=None
+                try:
+                    data=json.loads(raw.decode('utf-8'))
+                    if not isinstance(data,dict):
+                        raise ValueError()
+                except (ValueError,RecursionError):
+                    raise LiveClosed(1007)
+                if token is None:
+                    key=data.get('token')
+                    if not isinstance(key,str) or not 16<=len(key)<=96:
+                        raise LiveClosed(1008)
+                    with g.cond:
+                        denied='expired' if key not in g.players else 'busy' if key in active else None
+                        if not denied:
+                            active.add(key)
+                            token=key
+                    if denied:
+                        write_ws(conn,1,json.dumps({'error':denied},separators=(',',':')).encode())
+                        raise LiveClosed(1008)
+                    send_at=0
+                    continue
+                data['token']=token
+                with g.cond:
+                    status,result=g.step(data,snapshot=False,min_interval=.030)
+                if status==401:
+                    write_ws(conn,1,b'{"error":"expired"}')
+                    raise LiveClosed(1008)
+                if status==200 and data.get('action')=='disconnect':
+                    raise LiveClosed(1000)
+                # Out-of-order packets and bursts never overwrite accepted
+                # input; the next periodic snapshot includes the actual ack.
+    except LiveClosed as exc:
+        try:
+            write_ws(conn,8,struct.pack('!H',exc.code))
+        except OSError:
+            pass
+    except OSError:
+        pass
+    finally:
+        if token is not None:
+            with g.cond:
+                active.discard(token)
+
 class HttpServer(ThreadingMixIn,HTTPServer):
     daemon_threads=True
     def __init__(self,*args):
         self.limiter=threading.BoundedSemaphore(32)
+        self.live_limiter=threading.BoundedSemaphore(MAX_USERS+4)
+        self.live_tokens=set()
+        self.slot=threading.local()
         super().__init__(*args)
     def process_request(self,req,addr):
         if not self.limiter.acquire(blocking=False):
@@ -614,11 +790,21 @@ class HttpServer(ThreadingMixIn,HTTPServer):
         except BaseException:
             self.limiter.release()
             raise
+    def handoff_live_slot(self):
+        if not self.live_limiter.acquire(blocking=False):
+            return False
+        self.slot.live=True
+        self.limiter.release()
+        return True
     def process_request_thread(self,req,addr):
+        self.slot.live=False
         try:
             super().process_request_thread(req,addr)
         finally:
-            self.limiter.release()
+            if self.slot.live:
+                self.live_limiter.release()
+            else:
+                self.limiter.release()
 
 def make_http(host,port,origin,g):
     class Handler(BaseHTTPRequestHandler):
@@ -649,7 +835,39 @@ def make_http(host,port,origin,g):
                 self.wfile.write(data)
             except OSError:
                 pass
+        def open_live(self):
+            if self.headers.get('Origin')!=origin:
+                return self.respond(403,{'error':'origin'})
+            key=self.headers.get('Sec-WebSocket-Key','')
+            connection={part.strip().lower() for part in self.headers.get('Connection','').split(',')}
+            if (self.request_version!='HTTP/1.1' or self.headers.get('Upgrade','').lower()!='websocket'
+                    or 'upgrade' not in connection or self.headers.get('Sec-WebSocket-Version')!='13'
+                    or self.headers.get('Transfer-Encoding') or self.headers.get('Content-Length','0')!='0'):
+                return self.respond(400,{'error':'websocket'})
+            try:
+                if len(key)!=24 or len(base64.b64decode(key,validate=True))!=16:
+                    raise ValueError()
+            except ValueError:
+                return self.respond(400,{'error':'websocket'})
+            if not self.server.handoff_live_slot():
+                return self.respond(503,{'error':'full'})
+            # SHA-1 here is the RFC 6455 handshake's fixed public transform,
+            # not an authentication mechanism. Session tokens authenticate.
+            accept=base64.b64encode(hashlib.sha1((key+WS_GUID).encode('ascii')).digest()).decode('ascii')
+            self.protocol_version='HTTP/1.1'
+            self.close_connection=True
+            try:
+                self.send_response(101)
+                self.send_header('Upgrade','websocket')
+                self.send_header('Connection','Upgrade')
+                self.send_header('Sec-WebSocket-Accept',accept)
+                self.end_headers()
+                play_live(self.connection,g,self.server.live_tokens)
+            except OSError:
+                pass
         def do_GET(self):
+            if self.path=='/api/live':
+                return self.open_live()
             if self.path!='/api/health':
                 return self.respond(404,{'error':'not_found'})
             with g.cond:
