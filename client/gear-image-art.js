@@ -144,7 +144,7 @@ function resolveLegacy(id,{city=false,stage=null}={}){
 }
 function compose(equip={},city=false){
  const hat=resolve(equip.hat,{city,stage:"hat"});
- if(hat)return {id:equip.hat,stage:"hat",face:!hat.closed||hat.shape==='bucket',...((!city&&!!crownKind[equip.hat])||(city&&equip.hat==="t7-hat")?{hair:true}:{})};
+ if(hat)return {id:equip.hat,stage:"hat",face:!hat.closed||hat.shape==='bucket',...(hat.shape==='bucket'?{hideEars:true}:{}),...((!city&&!!crownKind[equip.hat])||(city&&equip.hat==="t7-hat")?{hair:true}:{})};
  const body=resolve(equip.body,{city,stage:"body"});
  if(body?.shape==="robe")return {id:equip.body,stage:"bodyHood",face:true};
  if(body?.shape==="mantle")return null;
@@ -432,7 +432,7 @@ function placeHat(g,p,d,opts){
  // Enlarge relative to the head; anchoring open hats at the brim keeps both eyes clear.
  const goggles=opts.city&&opts.id==='t7-hat', rigid=d.closed||(opts.city&&opts.id==='t6-hat');
  const hood=d.open&&!d.closed, crown=!opts.city&&!!crownKind[opts.id];
- const sx=goggles?1:rigid?1.12:hood?1.035:crown?1.065:1.085;
+ const sx=goggles?1:d.shape==='bucket'?(opts.id==='g2-hat-steel'?1.21:1.18):rigid?1.12:hood?1.035:crown?1.065:1.085;
  const sy=goggles||crown||hood?1:rigid?1.065:1.06, pivotY=rigid?87:69;
  g.translate(120,pivotY);g.scale(sx,sy);g.translate(-120,-pivotY);
  const frontPiece=frontPieces[opts.city?"city":"dream"][opts.id];

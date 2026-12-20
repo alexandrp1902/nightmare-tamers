@@ -323,7 +323,7 @@ main.focus-game #inventoryToggle{top:126px}
 <script src="./mob-frame-art.js?v=1" defer></script>
 <script src="./gear-v2-data.js?v=1" defer></script>
 <script src="./ward-unique-map.js?v=6" defer></script>
-<script src="./gear-image-art.js?v=9" defer></script>
+<script src="./gear-image-art.js?v=10" defer></script>
 <script src="./town-rig.js" defer></script>
 <script>
 'use strict';
@@ -2305,7 +2305,12 @@ function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
  }
  const head=art?.compose?.(equip,city);
  if(head&&art.ready(head.id,{city,stage:head.stage})){
-  if(head.face){if(head.low){ctx.save();ctx.beginPath();ctx.rect(79,80,82,69);ctx.clip();}base(head.hair?(parts.unhatted||parts.bare||parts[5]):(parts.bare||parts[5]),5);if(head.low)ctx.restore();}
+  if(head.face){
+   if(head.hideEars){ctx.save();ctx.beginPath();ctx.rect(67,30,107,117);ctx.clip();}
+   else if(head.low){ctx.save();ctx.beginPath();ctx.rect(79,80,82,69);ctx.clip();}
+   base(head.hair?(parts.unhatted||parts.bare||parts[5]):(parts.bare||parts[5]),5);
+   if(head.hideEars||head.low)ctx.restore();
+  }
   draw(head.id,head.stage);
  }else base(parts[5],5);
  if(equip.hand&&!draw(equip.hand,'hand',{grip}))paintGearParts({hand:equip.hand},'front',a,swing);
