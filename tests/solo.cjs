@@ -139,6 +139,33 @@ for(let i=0;i<dreamSites.length;i++){
 }
 assert.ok(ctxCalls.includes('stroke'));assert.equal(nextDream(),null);
 $('quickDream').value='4';$('launchQuick').onclick();assert.equal(total,45);assert.equal(nearDream().id,dreamSites[4].id);assert.equal(startNightmare(),true);t=44.99;tick(.02);assert.equal(boss.theme,'mirror');assert.equal(dreamWins.size,0);leaveNightmare();
+
+// Fourth dream: distinguish genuine danger from decoration, with clean reset.
+{
+ const d=dreamSites[3], oldRandom=Math.random;
+ $('quickDream').value='3';$('launchQuick').onclick();
+ assert.equal(startNightmare(),true);player.x=180;player.y=245;
+ Math.random=()=>.12;
+ wave=2;assert.equal(dreamMob(205,245).theme,'bone');
+ wave=3;const z=dreamMob(205,245);assert.equal(z.theme,'zombie');assert.equal(z.max,4);paintDreamEnemy(z);
+ Math.random=oldRandom;
+ t=22;soloHazards();assert.equal(bossWarnings.length,0);
+ t=27;wave=4;soloHazards();let hazard=bossWarnings[0];assert.equal(hazard.kind,'meteor');
+ assert.ok(Math.abs(hazard.at-t-1.6)<.001);paintBossAttacks();
+ const hp=player.hp;player.x=235;t=hazard.at+.01;soloHazards();assert.equal(player.hp,hp);
+ assert.equal(bossImpacts.some(w=>w.kind==='meteor'),true);
+ t=hazardAt;player.x=180;soloHazards();hazard=bossWarnings[0];assert.equal(hazard.kind,'puddle');paintBossAttacks();
+ t=hazard.at+.01;soloHazards();assert.equal(groundHazards.length,1);assert.equal(player.hp,hp);
+ updateCamera(375,615,false);paintGroundHazards();t+=.8;soloHazards();assert.equal(player.hp,hp-6);
+ t+=.5;soloHazards();assert.equal(player.hp,hp-6);
+ player.x=235;t+=.6;soloHazards();assert.equal(player.hp,hp-6);
+ startBoss();assert.equal(bossWarnings.length,0);assert.equal(groundHazards.length,0);
+ leaveNightmare();assert.equal(hazardAt,0);assert.equal(hazardTurn,0);
+ $('quickDream').value='3';$('launchQuick').onclick();assert.equal(startNightmare(),true);
+ player.x=180;player.y=245;wave=4;t=27;soloHazards();t=bossWarnings[0].at+.01;
+ soloHazards();assert.equal(player.hp,82,'standing in meteor hit removes 18 HP');
+ leaveNightmare();
+}
 const old=t; await toggleScreen();assert.equal(focusGame,true);assert.equal($('screenHelp').hidden,false);closeScreenHelp();await toggleScreen();assert.equal(focusGame,false);assert.equal(t,old);
 document.fullscreenEnabled=true;gameRoot.requestFullscreen=async()=>{document.fullscreenElement=gameRoot};document.exitFullscreen=async()=>{document.fullscreenElement=null};await toggleScreen();assert.equal(document.fullscreenElement,gameRoot);await toggleScreen();assert.equal(document.fullscreenElement,null);assert.equal(t,old)})();
 `,box);

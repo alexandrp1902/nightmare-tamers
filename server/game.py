@@ -31,6 +31,7 @@ BOOK_PATH = Path(__file__).with_name('spellbook.json')
 BOOK = json.loads(BOOK_PATH.read_text(encoding='utf-8')) if BOOK_PATH.exists() else {}
 
 DURATION = 300
+AMBIENT_WARNINGS = ('meteor','puddle')
 LEASE = 30
 STALE_INPUT = .55
 MAX_USERS = 40
@@ -538,7 +539,8 @@ class Game:
         elif not deck:
             deck=['shadow','mist','veil','ice'] if shade else ['ray','wave','shield','ice']
         p=dict(id=self.next_id(),x=SPAWN[0],y=SPAWN[1],hp=100,face=1,color=self.rng.randrange(6),mx=0,my=0,seen=now,input_at=now,seq=0,room=None,origin=SPAWN,deck=deck,cd={},inv=0,shield=0,message=None,kills=0,side='dark' if shade else 'light',progression=progression,xp=0,level=1,points=0,ranks={starter:{'power':1,'haste':0}} if progression else {})
-        p.update(vx=0,vy=0,look=sanitize_look(data.get('look')))
+        p.update(vx=0,vy=0,look=sanitize_look(data.get('look')),
+                 hazard_ui=type(data.get('hazardUi')) is int and data['hazardUi']==1)
         if character is not None:
             p.update(character_id=character['id'],owner_hash=owner,character_name=character['name'],session_hash=self.profiles.key_hash(data['profileKey']),
                      side=character['school'],look=character['look'],progression=True,xp=character['xp'],
@@ -666,7 +668,8 @@ class Game:
         if len(self.rooms)>=MAX_USERS:
             return
         rid=self.next_id()
-        r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0,walls=[],orbs=[])
+        r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0,walls=[],orbs=[],hazards=[],hazard_index=0,hazard_at=0,
+               hazard_ui=all(q['hazard_ui'] for q in peers))
         self.rooms[rid]=r
         for q in peers:
             q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,message='entered',kills=0)
@@ -691,7 +694,8 @@ class Game:
               warnings=[{**z,'at':z['at']-r['start'],'start':z['start']-r['start']} for z in r['warnings']],
               effects=[f for f in r['fx']],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
               walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now)) for w in r['walls'] if w['end']>now],
-              orbs=[{k:o[k] for k in ('id','x','y')} for o in r['orbs']])
+              orbs=[{k:o[k] for k in ('id','x','y')} for o in r['orbs']],
+              hazards=[dict(id=h['id'],x=h['x'],y=h['y'],r=h['r'],kind=h['kind'],start=h['start']-r['start'],end=h['end']-r['start']) for h in r['hazards'] if h['end']>now])
         return snap
 
     def make_mob(self,r,p,is_boss,wave,now):
@@ -700,8 +704,13 @@ class Game:
         th=d['theme']
         if not is_boss and th=='bat' and wave>=2 and self.rng.random()<.29:
             th='vampire'
-        hp=d['hp'] if is_boss else (3 if wave>=4 else 2)+(th in ('bone','vampire'))
-        return dict(id=self.next_id(),x=x,y=y,theme=th,hp=hp,max=hp,s=d['s'] if is_boss else 43+self.rng.random()*19+wave*4+d['pace'],phase=self.rng.random()*9,boss=is_boss,next=now+1.2,cycle=0,slow=0)
+        if not is_boss and th=='bone' and r.get('hazard_ui') and wave>=3 and self.rng.random()<.24:
+            th='zombie'
+        hp=d['hp'] if is_boss else (3 if wave>=4 else 2)+(th in ('bone','vampire','zombie'))+(th=='zombie')
+        speed=d['s'] if is_boss else 43+self.rng.random()*19+wave*4+d['pace']
+        if th=='zombie':
+            speed*=.68
+        return dict(id=self.next_id(),x=x,y=y,theme=th,hp=hp,max=hp,s=speed,phase=self.rng.random()*9,boss=is_boss,next=now+1.2,cycle=0,slow=0)
 
     def add_warnings(self,r,m,p,now):
         a=math.atan2(p['y']-m['y'],p['x']-m['x'])
@@ -726,7 +735,47 @@ class Game:
                 x,y=m['x']+math.cos(q)*96,m['y']+math.sin(q)*96
                 if not blocked(x,y,4) and line_of_sight(m['x'],m['y'],x,y):
                     circle(x,y,27,1.63+(j%3)*.08,'web' if th=='spider' else th)
-        m['next']=max(z['at'] for z in r['warnings'])+1.1
+        m['next']=max(z['at'] for z in r['warnings'] if z['kind'] not in AMBIENT_WARNINGS)+1.1
+
+    def telegraph_ambient(self,r,live,now):
+        kind=AMBIENT_WARNINGS[r['hazard_index']%2]
+        radius=41 if kind=='meteor' else 38
+        walls=r['walls']
+        # One warning at once, in an open patch where a player can steer out
+        # of the ring. Skip it while everyone is inside narrow rooms.
+        targets=live[:]
+        self.rng.shuffle(targets)
+        for p in targets[:MAX_SCALING_PLAYERS]:
+            offset=self.rng.random()*2*math.pi
+            options=[(p['x'],p['y'])]
+            for i in range(8):
+                a=offset+i*math.pi/4
+                options.append((p['x']+math.cos(a)*21,p['y']+math.sin(a)*21))
+            for x,y in options:
+                if blocked(x,y,10,walls) or not line_of_sight(p['x'],p['y'],x,y,walls):
+                    continue
+                for i in range(12):
+                    a=i*math.pi/6
+                    xx,yy=x+math.cos(a)*(radius+9),y+math.sin(a)*(radius+9)
+                    if blocked(xx,yy,9,walls) or not line_of_sight(x,y,xx,yy,walls,6):
+                        break
+                else:
+                    # Every sector can exit the telegraph without crossing a
+                    # static obstacle or temporary wall.
+                    r['warnings'].append(dict(x=x,y=y,r=radius,at=now+1.6,start=now,kind=kind,damage=18 if kind=='meteor' else 0))
+                    r['hazard_index']+=1
+                    r['hazard_at']=now+self.rng.uniform(8.5,11.5)
+                    return
+        r['hazard_at']=now+2.6
+
+    def ambient_fields(self,r,live,now):
+        r['hazards']=[h for h in r['hazards'] if h['end']>now]
+        for h in r['hazards']:
+            for p in live:
+                if (p['hp']>0 and h['ready'].get(p['id'],0)<=now and p['inv']<=now and p['shield']<=now
+                        and distance(p,h)<=h['r'] and line_of_sight(h['x'],h['y'],p['x'],p['y'],r['walls'])):
+                    p.update(hp=max(0,p['hp']-6),inv=now+.40)
+                    h['ready'][p['id']]=now+1.
 
     def combat(self,r,now,dt):
         peers=self.members(r)
@@ -752,12 +801,15 @@ class Game:
             # An additive fifth of base HP per extra player, rounded to
             # whole HP; snapshot the multiplier once when the boss spawns.
             m['hp']=m['max']=(m['max']*(4+party_size)+2)//5
-            r.update(boss=True,mobs=[m])
+            r.update(boss=True,mobs=[m],hazards=[],warnings=[z for z in r['warnings'] if z['kind'] not in AMBIENT_WARNINGS])
         elif not r['boss'] and now>=r['spawn']:
             cap=18+party_size*6
             for i in range(min(wave+1+party_size,max(0,cap-len(r['mobs'])))):
                 r['mobs'].append(self.make_mob(r,live[i%len(live)],False,wave,now))
             r['spawn']=now+max(2.15,5.6-wave*.58)
+        if (r['dream']['theme']=='bone' and r['hazard_ui'] and wave>=4 and not r['boss'] and now>=r['hazard_at']
+                and not r['hazards'] and not any(z['kind'] in AMBIENT_WARNINGS for z in r['warnings'])):
+            self.telegraph_ambient(r,live,now)
         if now>=r['med']:
             p=self.rng.choice(live)
             x,y=free_near(p['x'],p['y'],self.rng,48,115)
@@ -772,6 +824,11 @@ class Game:
         for z in r['warnings'][:]:
             if now<z['at']:
                 continue
+            if z['kind']=='puddle':
+                r['hazards'].append(dict(id=self.next_id(),x=z['x'],y=z['y'],r=z['r'],kind='puddle',
+                                         start=z['at'],end=z['at']+4.,ready={}))
+                r['warnings'].remove(z)
+                continue
             for p in live:
                 x,y=p['x']-z['x'],p['y']-z['y']
                 if z['kind']=='strip':
@@ -779,15 +836,17 @@ class Game:
                     hit=0<=off<=z['size'] and abs(-x*v+y*u)<=z['r']
                 else:
                     hit=math.hypot(x,y)<=z['r']
-                if hit and p['inv']<=now and p['shield']<=now and line_of_sight(z['x'],z['y'],p['x'],p['y']):
+                walls=r['walls'] if z['kind']=='meteor' else ()
+                if hit and p['inv']<=now and p['shield']<=now and line_of_sight(z['x'],z['y'],p['x'],p['y'],walls):
                     p.update(hp=max(0,p['hp']-z['damage']),inv=now+.72)
             r['warnings'].remove(z)
+        self.ambient_fields(r,live,now)
         for m in r['mobs']:
             p=min(live,key=lambda p:distance(p,m))
             d=distance(p,m)
             seeing=line_of_sight(m['x'],m['y'],p['x'],p['y'],r['walls'])
             if m['boss']:
-                if r['warnings']:
+                if any(z['kind'] not in AMBIENT_WARNINGS for z in r['warnings']):
                     continue
                 if now>=m['next'] and seeing and d<=(66 if m['cycle']%4==2 else 216):
                     self.add_warnings(r,m,p,now)
