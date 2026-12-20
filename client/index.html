@@ -239,6 +239,12 @@ main.focus-game #inventoryToggle{top:126px}
 #itemDetails{border-top:1px solid #62638a;padding:7px 0 2px;margin-top:9px}
 .gear-actions{display:flex;flex-wrap:wrap;gap:5px}
 .gear-actions .mini{min-height:41px}
+#sharedPause{position:absolute;inset:0;z-index:10;display:grid;place-items:center;padding:max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#101630bd;backdrop-filter:blur(3px);overflow:auto;touch-action:pan-y}
+#sharedPause .card{text-align:center}
+#sharedPause h2{margin:5px 0 7px;font-size:clamp(24px,6vw,35px)}
+#sharedPause p{font-size:14px;color:#ded7f6;margin:6px 0 14px}
+#sharedPause .action{margin-top:6px}
+#sharedPause .action:disabled{opacity:.55}
 </style>
 <main><header><div><b id="hp">♥ 100 / 100</b><meter id="life" min="0" max="100" value="100"></meter></div><div id="clock">05:00</div><div><b id="round">Волна 1</b><small id="score">Паучков: 0</small></div><button id="pause" aria-label="Пауза">Ⅱ</button><button id="screen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">⛶</button></header><div id="field"><span id="onlineTag" hidden>Сеть</span><div id="bossBar" hidden><b id="bossName">Паук-кошмар</b><progress id="bossHp" max="36" value="36" aria-label="Здоровье паука-кошмара"></progress></div><button id="veil" hidden>☾ Войти в Сумрак</button><button id="skillsToggle" class="mini" hidden>✦ Навыки</button><button id="inventoryToggle" class="mini" hidden>▣ Рюкзак</button><button id="nearItem" class="mini" hidden></button><canvas id="map" aria-label="Игровое поле"></canvas><div id="cue"><span>Укротители кошмаров</span></div></div>
 <footer><div id="stick" aria-label="Джойстик"><span>✦</span><div id="knob"></div></div><div class="controls"></div></footer>
@@ -293,6 +299,12 @@ main.focus-game #inventoryToggle{top:126px}
  <div id="equipmentCells"></div>
  <div id="bagTabs"></div><div id="itemCells"></div><div id="itemDetails" aria-live="polite"></div>
 </section></div>
+<section id="sharedPause" role="dialog" aria-modal="true" aria-labelledby="sharedPauseTitle" hidden><div class="card">
+ <div class="kicker">ОБЩИЙ КОШМАР</div><h2 id="sharedPauseTitle">Кошмар на паузе</h2>
+ <p>Время остановлено только для вашей команды. Продолжить может любой участник.</p>
+ <button type="button" id="resumeDream" class="action">Продолжить бой</button>
+ <button type="button" id="leavePausedDream" class="action secondary">Выйти только мне</button>
+</div></section>
 <section id="screenHelp" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden><div class="card"><button id="closeHelp" aria-label="Закрыть подсказку">×</button><h2 id="helpTitle">Как убрать панели браузера</h2><p>Этот браузер не позволяет скрыть свои панели кнопкой игры.</p><p><strong>На iPhone:</strong> открой игру в Safari → «Поделиться» → «На экран „Домой“». Оставь включённым «Открыть как веб-приложение», если этот переключатель есть. После этого запускай игру с иконки.</p><button class="action" id="continueScreen">Продолжить здесь</button></div></section>
 </main>
 <script>
@@ -498,10 +510,11 @@ c.addEventListener('pointerdown',e=>{if(mode!=='play'||treeOpen||inventoryOpen||
 c.addEventListener('pointermove',e=>{if(mode==='play'&&(finger===e.pointerId||e.pointerType==='mouse'))aim=point(e)});
 c.addEventListener('pointerup',e=>{if(finger!==e.pointerId)return;finger=null;const q=point(e);if(mode!=='play'||treeOpen||inventoryOpen)return;if(tapGroundItem(q)||(!twilight&&tapStash(q)))return;if(!twilight&&tapDream(q))return;const ally=net&&twilight&&[...net.peers.values()].filter(p=>p.hp>0&&dist(p.sx,p.sy,q.x,q.y)<21).sort((a,b)=>dist(a.sx,a.sy,q.x,q.y)-dist(b.sx,b.sy,q.x,q.y))[0];if(ally){allyTarget=ally.id;if(!cast||sp[cast][3]==='line'){hint('Союзник выбран',1.4);return}}if(cast){if((cd[cast]||0)>t){hint('Заклинание ещё отдыхает',.55);return}fire(cast,q);return}const m=mobs.filter(m=>dist(m.x,m.y,q.x,q.y)<(m.boss?43:28)).sort((a,b)=>dist(a.x,a.y,q.x,q.y)-dist(b.x,b.y,q.x,q.y))[0];target=m?.id??null;if(m)hint(m.boss?dreamInfo().boss+' · цель':dreamInfo().mob+' · цель',1.5)});
 for(const ev of ['pointercancel','lostpointercapture'])c.addEventListener(ev,e=>{if(finger===e.pointerId){finger=null;aim=null}});
-addEventListener('keydown',e=>{if(inventoryOpen){if(e.code==='Escape'||e.code==='KeyI')closeInventory();return}if(mode==='play'&&e.code==='KeyI'&&!e.repeat){e.preventDefault();openInventory();return}if(treeOpen){if(e.code==='Escape')closeTree();return}if(!$('screenHelp').hidden){if(e.code==='Escape')closeScreenHelp();return}if(mode!=='play')return;let k=e.code;if(/^(Arrow|Key[WASD]|Digit[1-4])/.test(k))e.preventDefault();key[k]=true;if(!e.repeat&&/^Digit[1-4]$/.test(k))press(slots[+k.at(-1)-1]);if(!e.repeat&&k==='Escape'){if(cast)cast='';else pause()}});
+addEventListener('keydown',e=>{if(roomPaused()){if(e.code==='Escape'&&!e.repeat){e.preventDefault();requestDreamPause('resume')}return}if(inventoryOpen){if(e.code==='Escape'||e.code==='KeyI')closeInventory();return}if(mode==='play'&&e.code==='KeyI'&&!e.repeat){e.preventDefault();openInventory();return}if(treeOpen){if(e.code==='Escape')closeTree();return}if(!$('screenHelp').hidden){if(e.code==='Escape')closeScreenHelp();return}if(mode!=='play')return;let k=e.code;if(/^(Arrow|Key[WASD]|Digit[1-4])/.test(k))e.preventDefault();key[k]=true;if(!e.repeat&&/^Digit[1-4]$/.test(k))press(slots[+k.at(-1)-1]);if(!e.repeat&&k==='Escape'){if(cast)cast='';else pause()}});
 const orientation=typeof matchMedia==='function'?matchMedia('(orientation: landscape)'):null;
 orientation?.addEventListener?.('change',()=>{resetInput();finger=null;aim=null});
-addEventListener('keyup',e=>{delete key[e.code]});addEventListener('blur',()=>{if(mode==='play')pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')pause()});
+addEventListener('keyup',e=>{delete key[e.code]});function stopInvisibleInput(){if(net){stopContacts();return}if(mode==='play')pause()}
+addEventListener('blur',stopInvisibleInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopInvisibleInput()});
 function hint(s,len=2){tip=s;tipUntil=t+len}
 function bindSlots(){buttons.replaceChildren();for(const k of slots){const b=document.createElement('button');if(!k){b.disabled=true;b.className='spell empty';b.textContent='· Пусто';buttons.append(b);continue}b.type='button';b.className='spell';b.dataset.spell=k;b.setAttribute('aria-label',sp[k][1]);b.innerHTML='<i aria-hidden="true">'+sp[k][0]+'</i><span>'+sp[k][1]+'</span><strong hidden></strong>';// iOS may not dispatch click for a non-primary touch during stick capture.
 let directPointer=false;
@@ -517,7 +530,31 @@ if(k==='shield'||k==='veil'){shield=t+3.5+bonus(k)*1.4;aura(player.x,player.y,sp
 if(k==='spark'){const m=closestTarget();if(!m){hint('Нет цели поблизости');return}if(dist(m.x,m.y,player.x,player.y)>180||!sight(player.x,player.y,m.x,m.y)){hint('Цель далеко или за укрытием');return}arcTrail(player.x,player.y-8,m.x,m.y,'#ffec9d');hit(m,3+bonus(k))}
 cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone)}
 function begin(seconds){walls=[];fields.clear();allyTarget=null;dreamWins.clear();quickDreamIndex=0;clearBoss();activeDream=null;stepPhase=0;moved=false;twilight=0;total=seconds;t=0;clock=seconds;last=0;cast='';aim=null;finger=null;target=null;kills=0;wave=1;spawnAt=3;pending=null;tip='';tipUntil=0;shield=0;inv=0;nearMed=18;cd={};mobs=[];marks=[];drops=[];fx=[];orbs=[];player.x=180;player.y=245;player.hp=100;mage=$('mage').value==='dark'?'dark':'light';slots=progression?[...learnedSlots]:[...sets[mage]];bindSlots();mode='play';resetInput();$('modal').hidden=true;$('pause').disabled=false;hint('Найди дом Лёвы под знаком ☾. Встань в большой круг на улице.',4)}
-function pause(){if(mode!=='play'||treeOpen||inventoryOpen)return;mode='paused';resetInput();finger=null;aim=null;panel()}
+function roomPaused(){return !!net?.s?.room?.paused}
+function requestDreamPause(action){
+ if(!net?.s?.room?.pauseSupported||net.s.room.completed)return false;
+ if(net.pausePending||!networkAction(action))return false;
+ net.pausePending=performance.now()+2200;stopContacts();sharedPauseControls();return true
+}
+function sharedPauseControls(){
+ const room=net?.s?.room, paused=!!room?.paused, overlay=$('sharedPause'),changed=overlay.hidden===paused;
+ if(net?.pausePending&&performance.now()>net.pausePending)net.pausePending=0;
+ const pending=!!net?.pausePending;
+ overlay.hidden=!paused;
+ gameRoot.classList.toggle('room-paused',paused);
+ $('resumeDream').disabled=pending;
+ $('leavePausedDream').disabled=false;
+ if(paused&&changed)$('resumeDream').focus?.({preventScroll:true});
+}
+function pause(){
+ if(mode!=='play'||treeOpen||inventoryOpen)return;
+ const room=net?.s?.room;
+ if(room&&!room.completed&&room.pauseSupported){requestDreamPause(room.paused?'resume':'pause');return}
+ if(room&&!room.completed&&!room.pauseSupported){hint('Общая пауза появится после обновления игры у всех и нового входа в сон.',4);return}
+ mode='paused';stopContacts();panel()
+}
+$('resumeDream').onclick=()=>requestDreamPause('resume');
+$('leavePausedDream').onclick=()=>{if(roomPaused()){net.pausePending=0;leaveNightmare()}};
 function finish(win){if(treeOpen)closeTree();closeInventory();if(win&&total===300&&activeDream)dreamWins.add(activeDream.id);clearBoss();if(activeDream){player.x=activeDream.origin.x;player.y=activeDream.origin.y;twilight=0}if(win)twilight=0;mode=win?'win':'lose';resetInput();finger=null;cast='';aim=null;if(win){mobs=[];marks=[];fx=[];orbs=[]}panel()}
 function panel(){if(mode==='menu'){displayFront('home');return}const paused=mode==='paused',menu=mode==='menu',win=mode==='win';$('pause').disabled=mode!=='play';$('modal').hidden=false;$('title').innerHTML=menu?'Пять минут<br>до рассвета':paused?'Пауза':win?'Сон спасён!':'Ты проснулся';$('intro').textContent=menu?'Найди дом Лёвы у перекрёстка. Встань в светящийся круг на улице и войди в сон.':paused?(net?'В общем городе и кошмаре время не останавливается.':'Время остановлено.'):win?dreamInfo().boss+' побеждён! '+(total===300?(nextDream()?'Открыт кошмар «'+nextDream().trial+'».':'Все пять кошмаров рассеялись.'):'Испытание пройдено.'):'Продержался: '+fmt(t)+'. Отогнано: '+kills+'.';$('how').hidden=!menu;$('desktop').hidden=!menu;$('start').textContent=paused?'Продолжить':activeDream?'Вернуться к дому':progression?'Вернуться в город':'В конструктор';$('quick').textContent=paused?(net?.savedHero?'Сменить героя':net?'Отключиться от сети':'В главное меню'):activeDream?'В конструктор':'Быстрый тест · 45 секунд'}
 $('start').onclick=()=>{if(mode==='paused'){mode='play';last=0;$('modal').hidden=true;$('pause').disabled=false}else if(activeDream)leaveNightmare(mode==='win');else if(progression)returnCareer();else openCreator()};$('quick').onclick=()=>{if(mode==='paused'){if(net){stopOnline();return;}mode='menu';panel()}else if(activeDream){activeDream=null;openCreator()}else launchCreator(45)};$('pause').onclick=pause;
@@ -1294,8 +1331,8 @@ paintGroundHazards();paintBossAttacks();paintGearGround();dreamGuide();const ins
 for(const f of fx){const p=Math.max(0,(f.end-t)/(f.kind==='ray'?.32:.45));ctx.globalAlpha=Math.min(1,p*1.6);if(f.kind==='ray'){line(f.x,f.y,f.ex,f.ey,f.color||'#fff0a8',10);line(f.x,f.y,f.ex,f.ey,'#fffceb',4)}if(f.kind==='wave')ring(f.x,f.y,15+(1-p)*80,f.color,5);if(f.kind==='pop')for(let i=0;i<6;i++){const a=i*Math.PI/3;oval(f.x+Math.cos(a)*(1-p)*25,f.y+Math.sin(a)*(1-p)*25,3,3,i%2?'#fff0b8':'#dda9f9')}ctx.globalAlpha=1}
  drawWalls();paintEssence();drawMagic();
 }
-function hud(){gearHud();const online=$('onlineTag');online.hidden=!net;if(net){online.textContent=(twilight?'Команда: ':'В городе: ')+(net.peers.size+1);}
- $('skillsToggle').hidden=!skillMenuAllowed();if(progression)$('skillsToggle').textContent='✦ Навыки'+(skillPoints?' · '+skillPoints:'');const v=$('veil'),vs=rewardPhase()?'Вернуться в город':twilight?'Выйти из кошмара':'Войти в сон';v.hidden=mode!=='play'||(!twilight&&!nearDream());if(v.dataset.action!==vs){v.dataset.action=vs;v.innerHTML='<i aria-hidden="true">'+(twilight?'☀':'☾')+'</i> '+vs;v.setAttribute('aria-label',vs);} $('bossBar').hidden=!(boss&&mode==='play');if(boss){$('bossName').textContent=dreamInfo().boss;$('bossHp').setAttribute('aria-label','Здоровье: '+dreamInfo().boss);$('bossHp').max=boss.max;$('bossHp').value=Math.max(0,boss.hp)}$('clock').textContent=rewardPhase()?'Победа':boss?'Босс':fmt(clock|| (mode==='menu'?300:0));$('hp').textContent='♥ '+Math.ceil(player.hp)+' / 100';$('life').value=player.hp;$('round').textContent=rewardPhase()?'Кошмар побеждён':boss?'Финал сна':target?'Цель: '+(mobs.find(m=>m.id===target)?.theme==='zombie'?'Зомби':dreamInfo().mob):twilight?'Волна '+wave:(buildingAt(player.x,player.y)?.name??'Город');$('score').textContent=progression?'Ур. '+level+' · опыт '+xp+'/'+xpNeed():'Отогнано: '+kills;const s=$('cue').firstElementChild;const inside=buildingAt(player.x,player.y); const msg=mode==='play'?(tipUntil>t?tip:cast&&sp[cast][3]==='ground'?'Коснись точки':cast?'Коснись в нужном направлении':nearDream()?'Нажми «Войти в сон» или коснись круга':inside?inside.name:!twilight&&total===300&&nextDream()?'☾ '+nextDream().child+' · '+nextDream().where:''):'';s.textContent=msg;s.hidden=!msg;for(const b of buttons.children){const k=b.dataset.spell;if(!k)continue;const n=Math.max(0,Math.ceil((cd[k]||0)-t));b.classList.toggle('cool',!!n);b.classList.toggle('selected',cast===k);b.setAttribute('aria-pressed',String(cast===k));b.lastElementChild.hidden=!n;b.lastElementChild.textContent=(n<=2?Math.max(0,(cd[k]||0)-t).toFixed(1).replace('.',','):n)+'с'}}
+function hud(){sharedPauseControls();gearHud();const online=$('onlineTag');online.hidden=!net;if(net){online.textContent=(twilight?'Команда: ':'В городе: ')+(net.peers.size+1);}
+ $('skillsToggle').hidden=!skillMenuAllowed();if(progression)$('skillsToggle').textContent='✦ Навыки'+(skillPoints?' · '+skillPoints:'');const v=$('veil'),vs=rewardPhase()?'Вернуться в город':twilight?'Выйти из кошмара':'Войти в сон';v.hidden=mode!=='play'||(!twilight&&!nearDream());if(v.dataset.action!==vs){v.dataset.action=vs;v.innerHTML='<i aria-hidden="true">'+(twilight?'☀':'☾')+'</i> '+vs;v.setAttribute('aria-label',vs);} $('bossBar').hidden=!(boss&&mode==='play');if(boss){$('bossName').textContent=dreamInfo().boss;$('bossHp').setAttribute('aria-label','Здоровье: '+dreamInfo().boss);$('bossHp').max=boss.max;$('bossHp').value=Math.max(0,boss.hp)}$('clock').textContent=rewardPhase()?'Победа':boss?'Босс':fmt(clock|| (mode==='menu'?300:0));$('hp').textContent='♥ '+Math.ceil(player.hp)+' / 100';$('life').value=player.hp;$('round').textContent=roomPaused()?'Пауза команды':rewardPhase()?'Кошмар побеждён':boss?'Финал сна':target?'Цель: '+(mobs.find(m=>m.id===target)?.theme==='zombie'?'Зомби':dreamInfo().mob):twilight?'Волна '+wave:(buildingAt(player.x,player.y)?.name??'Город');$('score').textContent=progression?'Ур. '+level+' · опыт '+xp+'/'+xpNeed():'Отогнано: '+kills;const s=$('cue').firstElementChild;const inside=buildingAt(player.x,player.y); const msg=mode==='play'?(tipUntil>t?tip:cast&&sp[cast][3]==='ground'?'Коснись точки':cast?'Коснись в нужном направлении':nearDream()?'Нажми «Войти в сон» или коснись круга':inside?inside.name:!twilight&&total===300&&nextDream()?'☾ '+nextDream().child+' · '+nextDream().where:''):'';s.textContent=msg;s.hidden=!msg;for(const b of buttons.children){const k=b.dataset.spell;if(!k)continue;const n=Math.max(0,Math.ceil((cd[k]||0)-t));b.classList.toggle('cool',!!n);b.classList.toggle('selected',cast===k);b.setAttribute('aria-pressed',String(cast===k));b.lastElementChild.hidden=!n;b.lastElementChild.textContent=(n<=2?Math.max(0,(cd[k]||0)-t).toFixed(1).replace('.',','):n)+'с'}}
 let hudAt=-Infinity;
 function frame(now){
  const real=last?(now-last):16.7,dt=last?Math.min(real/1000,.1):0;last=now;
@@ -1385,6 +1422,7 @@ function quickChoices(){
 }
 function maker(){updateCreator(true);syncProfileSchools();quickChoices()}
 function displayFront(view){
+ $('sharedPause').hidden=true;gameRoot.classList.remove?.('room-paused');
  $('home').hidden=view!=='home';$('roster').hidden=view!=='roster';$('creator').hidden=view!=='creator';$('modal').hidden=true;$('pause').disabled=true;
 }
 function openCreator(forProfile=false){
@@ -1430,7 +1468,7 @@ function xpStep(){if(!progression)return;essence=essence.filter(o=>{
  xp++;let ding=false;while(xp>=xpNeed()){xp-=xpNeed();level++;skillPoints++;ding=true}
  sparkBurst(o.x,o.y,'#9bebfa',8,18);hint(ding?'Уровень '+level+'! Очко навыка. Обучи мага в городе.':'+1 опыт',1.65);return false
 })}
-function skillMenuAllowed(){return progression&&mode==='play'&&player.hp>0}
+function skillMenuAllowed(){return progression&&mode==='play'&&player.hp>0&&!roomPaused()}
 function purchase(k,field='power'){
  const a=allocation(k);
  if(!skillMenuAllowed()||!treeOpen||skillPoints<1||!canStudy(k)||a.power+a.haste>=5||!['power','haste'].includes(field)||!a.power&&field==='haste'||!catalog[k].requires.every(p=>allocation(p).power))return false;
@@ -1766,7 +1804,7 @@ async function onlineJoin(hero=null,resume=false){
  report('Подключаемся к городу…');
  const api=apiRoot(), side=hero?.school||mageSide(), look=characterLook(hero?.look||creation);
  try{
-  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1,inventoryUi:1,rewardUi:1}:{school:side,look,progression:true,hazardUi:1,inventoryUi:1,rewardUi:1,slots:sets[side].filter(k=>!catalog[k].mode)};
+  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1}:{school:side,look,progression:true,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,slots:sets[side].filter(k=>!catalog[k].mode)};
   const s=await apiPost(api,'join',body);
   if(mode!==expected){
    await apiPost(api,'step',{token:s.token,seq:1,mx:0,my:0,action:'disconnect'},true).catch(()=>{});
@@ -1782,7 +1820,7 @@ async function onlineJoin(hero=null,resume=false){
  finally{joining=false;renderRoster();}
 }
 function networkInput(){
- if(mode!=='play'||treeOpen||inventoryOpen||document.hidden||!$('screenHelp').hidden)return [0,0];
+ if(mode!=='play'||treeOpen||inventoryOpen||roomPaused()||document.hidden||!$('screenHelp').hidden)return [0,0];
  return [stick.x+Number(!!(key.KeyD||key.ArrowRight))-Number(!!(key.KeyA||key.ArrowLeft)),stick.y+Number(!!(key.KeyS||key.ArrowDown))-Number(!!(key.KeyW||key.ArrowUp))];
 }
 
@@ -1794,7 +1832,7 @@ function openLive(n){
  const spare=()=>{
   if(net!==n||n.socket!==socket)return;
   n.socket=null;n.live=false;n.reopen=performance.now()+10000;
-  if(n.actionSent){n.training=false;n.gearPending=false;n.actionSent=null;if(treeOpen)renderTree();if(inventoryOpen)renderInventory()}
+  if(n.actionSent){n.training=false;n.gearPending=false;n.pausePending=0;n.actionSent=null;if(treeOpen)renderTree();if(inventoryOpen)renderInventory()}
   schedulePoll(n,85);
  };
  socket.onopen=()=>{
@@ -1817,6 +1855,7 @@ function openLive(n){
    const a=n.actionSent.action;n.actionSent=null;
    if(a==='upgrade'||a==='loadout'){n.training=false;refreshed=true;}
    if(a==='inventory')n.gearPending=false;
+   if(a==='pause'||a==='resume')n.pausePending=0;
   }
   n.seen=now;n.failures=0;applySnapshot(s,now,n.latency);
   if(treeOpen&&refreshed)renderTree();
@@ -1839,7 +1878,7 @@ function liveTick(n,now){
   if(n.pending.size>24)n.pending.delete(n.pending.keys().next().value);
   socket.send(JSON.stringify({seq,mx,my,...act}));n.q=null;
   n.lastSend=now;n.sentInput=[mx,my];
-  if(act&&['upgrade','loadout','inventory'].includes(act.action))n.actionSent={seq,action:act.action};
+  if(act&&['upgrade','loadout','inventory','pause','resume'].includes(act.action))n.actionSent={seq,action:act.action};
  }
  schedulePoll(n,32);
 }
@@ -1857,7 +1896,7 @@ async function poll(){
  n.q=null;
  try{
   const s=await apiPost(n.api,'step',{token:n.token,seq:++n.seq,mx,my,...act});
-  if(net===n){n.seen=performance.now();n.lastRtt=n.seen-sent;n.failures=0;if(['upgrade','loadout'].includes(act?.action))n.training=false;if(act?.action==='inventory')n.gearPending=false;applySnapshot(s,n.seen,n.seen-sent);if(treeOpen&&['upgrade','loadout'].includes(act?.action))renderTree();}
+  if(net===n){n.seen=performance.now();n.lastRtt=n.seen-sent;n.failures=0;if(['upgrade','loadout'].includes(act?.action))n.training=false;if(act?.action==='inventory')n.gearPending=false;if(['pause','resume'].includes(act?.action))n.pausePending=0;applySnapshot(s,n.seen,n.seen-sent);if(treeOpen&&['upgrade','loadout'].includes(act?.action))renderTree();}
  }catch(e){
   if(net===n&&e.status===401){return stopOnline(false,'Соединение завершено. Подключись снова.');}
   n.failures=(n.failures||0)+1;
@@ -1884,7 +1923,7 @@ function networkAction(action,args={}){
  return true;
 }
 function applySnapshot(s,received=performance.now(),rtt=0){
- const n=net, room=s.room, old=n.room, next=room?.id??null,sec=updateNetTiming(n,s,received,rtt);
+ const n=net, room=s.room, old=n.room, next=room?.id??null,sec=updateNetTiming(n,s,received,rtt),wasPaused=!!n.s?.room?.paused,paused=!!room?.paused;
  if(old!==next){
    if(treeOpen)closeTree();closeInventory();stopContacts();resetDreamCombat();n.peers.clear();n.actors.clear();n.fxId=0;n.room=next;
   twilight=room?1:0;activeDream=room?{id:room.dream,origin:{x:s.me.x,y:s.me.y},length:300}:null;
@@ -1894,13 +1933,18 @@ function applySnapshot(s,received=performance.now(),rtt=0){
    hint(labels[s.message]||'Ты снова в городе.',4);
   }
  }
- reconcileLocal(n,s,n.ackAt,received/1000,!n.s||old!==next);
+ if(wasPaused!==paused){
+  n.pausePending=0;stopContacts();n.inputs=[];n.peers.clear();n.actors.clear();n.renderTime=null;moved=false;
+  if(paused&&mode==='paused'){mode='play';$('modal').hidden=true;$('pause').disabled=false;}
+  if(treeOpen)closeTree();closeInventory();
+ }
+ reconcileLocal(n,s,n.ackAt,received/1000,!n.s||old!==next||wasPaused!==paused);
  n.previousLocalTime=sec;
  player.hp=s.me.hp;player.score=s.me.kills;if(!player.hp){if(treeOpen)closeTree();closeInventory();}
  if(room?.completed&&!n.s?.room?.completed){
   cast='';aim=null;target=null;hint('Победа! Подбери добычу босса или вернись в город.',5);
  }
- applyInventorySnapshot(n,s);n.s=s;clock=room?room.remaining:300;
+ applyInventorySnapshot(n,s);n.s=s;clock=room?room.remaining:300;sharedPauseControls();
   if(s.ranks){const changed=skillPoints!==s.skillPoints||level!==s.me.level||xp!==s.me.xp||JSON.stringify(ranks)!==JSON.stringify(s.ranks);
    progression=true;ranks=s.ranks;skillPoints=s.skillPoints;level=s.me.level;xp=s.me.xp;
    const nextSlots=Array.from({length:4},(_,i)=>s.slots[i]??null);
@@ -1909,7 +1953,7 @@ function applySnapshot(s,received=performance.now(),rtt=0){
    if(treeOpen&&(changed||deckChanged))renderTree();
   }
  if(room){
-  t=Math.max(t,room.elapsed);walls=(room.walls||[]).map(w=>({...w,end:t+w.remaining}));essence=(room.orbs||[]).map(o=>({...o,ready:0}));wave=Math.min(5,1+Math.floor(t/60));kills=room.kills;
+  t=paused||wasPaused!==paused?room.elapsed:Math.max(t,room.elapsed);walls=(room.walls||[]).map(w=>({...w,end:t+w.remaining}));essence=(room.orbs||[]).map(o=>({...o,ready:0}));wave=Math.min(5,1+Math.floor(t/60));kills=room.kills;
   const prev=new Map(mobs.map(m=>[m.id,m]));
   mobs=room.mobs.map(m=>({...m,flash:(prev.get(m.id)?.hp??m.hp)>m.hp?t+.15:prev.get(m.id)?.flash||0}));
   const activeIds=new Set(mobs.map(m=>m.id));
@@ -2064,6 +2108,7 @@ function reconcileLocal(n,s,ackAt,received,force){
  if(Math.hypot(n.correctX,n.correctY)<1.6)n.correctX=n.correctY=0;
 }
 function networkTick(dt,now=performance.now()/1000){
+ if(roomPaused())return;
  t+=dt;
  const n=net,[mx,my]=networkInput(), nrm=Math.max(1,Math.hypot(mx,my));
  const certainty=clamp(1-(now-n.seen/1000-.44)/.4,0,1),nx=mx/nrm*certainty,ny=my/nrm*certainty;
@@ -2258,7 +2303,7 @@ function applyInventorySnapshot(n,s){
  if(inventoryOpen&&!n.gearPending){const controls=$('itemDetails').querySelectorAll?.('button');if(controls&&Array.from(controls).some(x=>x.dataset.waiting==='yes'))renderInventory();}
 }
 function openInventory(tab='bag'){
- if(mode!=='play'||!inventoryState()||player.hp<=0)return;
+ if(mode!=='play'||!inventoryState()||player.hp<=0||roomPaused())return;
  if(treeOpen)closeTree();stopContacts();inventoryOpen=true;gearTab=tab==='stash'&&atStash()?'stash':'bag';gearSelected=null;
  $('inventoryPanel').hidden=false;$('inventoryPanel').classList.toggle('during-fight',!!twilight);$('inventoryPanel').scrollTop=0;renderInventory();
 }

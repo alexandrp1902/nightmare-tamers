@@ -384,6 +384,37 @@ class Game:
                 if self.players:
                     self.cond.wait(.05)
 
+    @staticmethod
+    def room_now(room, real_now):
+        if room is None:
+            return real_now
+        paused_at=room['paused_at']
+        return (real_now if paused_at is None else paused_at)-room['paused_total']
+
+    @staticmethod
+    def room_delta(room, real_now, dt):
+        if room is None:
+            return dt
+        if room['paused_at'] is not None:
+            return 0.
+        return min(dt,max(0.,real_now-room['resumed_at']))
+
+    def change_pause(self,room,real_now,paused):
+        if not room['pause_ui'] or room['completed']:
+            return
+        if paused:
+            if room['paused_at'] is not None:
+                return
+            room['paused_at']=real_now
+        else:
+            if room['paused_at'] is None:
+                return
+            room['paused_total']+=max(0.,real_now-room['paused_at'])
+            room['paused_at']=None
+            room['resumed_at']=real_now
+        for player in self.members(room):
+            player.update(mx=0,my=0,vx=0,vy=0)
+
     def advance(self):
         now=self.now()
         for token,p in list(self.players.items()):
@@ -394,13 +425,14 @@ class Game:
         if not self.players:
             return
         for p in self.players.values():
-            if now-p['input_at']<=STALE_INPUT and p['hp']>0 and dt>0:
+            delta=self.room_delta(self.rooms.get(p['room']),now,dt)
+            if now-p['input_at']<=STALE_INPUT and p['hp']>0 and delta>0:
                 x,y=p['x'],p['y']
-                move(p,p['mx']*136*dt,p['my']*136*dt)
-                p.update(vx=round((p['x']-x)/dt,2),vy=round((p['y']-y)/dt,2))
+                move(p,p['mx']*136*delta,p['my']*136*delta)
+                p.update(vx=round((p['x']-x)/delta,2),vy=round((p['y']-y)/delta,2))
                 if abs(p['mx'])>.06:
                     p['face']=1 if p['mx']>0 else -1
-            elif now-p['input_at']>STALE_INPUT or p['hp']<=0:
+            elif now-p['input_at']>STALE_INPUT or p['hp']<=0 or delta<=0:
                 p.update(vx=0,vy=0)
         for r in list(self.rooms.values()):
             self.combat(r,now,dt)
@@ -548,6 +580,7 @@ class Game:
                      side=character['school'],look=character['look'],progression=True,xp=character['xp'],
                      level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'])
         p['reward_ui']=type(data.get('rewardUi')) is int and data['rewardUi']==1
+        p['pause_ui']=type(data.get('pauseUi')) is int and data['pauseUi']==1
         p['inventory_ui']=bool(character is not None and type(data.get('inventoryUi')) is int and data['inventoryUi']==1)
         if p['inventory_ui']:
             try:
@@ -643,7 +676,9 @@ class Game:
         if now-p['seen']<min_interval:
             return 429, {'error':'rate'}
         p.update(seen=now,seq=seq,input_at=now)
-        mx,my=number(data,'mx',-1,1),number(data,'my',-1,1)
+        room=self.rooms.get(p['room'])
+        paused=room is not None and room['paused_at'] is not None
+        mx,my=(0.,0.) if paused else (number(data,'mx',-1,1),number(data,'my',-1,1))
         d=max(1,math.hypot(mx,my))
         p.update(mx=mx/d,my=my/d)
         if mx==my==0:
@@ -655,7 +690,8 @@ class Game:
             self.disconnect(token,p)
             return 200, {'ok':True}
         if action=='inventory':
-            self.inventory.apply(p,self.rooms.get(p['room']),data,now,line_of_sight)
+            if not paused:
+                self.inventory.apply(p,room,data,self.room_now(room,now),line_of_sight)
         elif p['room'] is None and action=='enter':
             self.enter(p,now)
         elif p['room'] is None and data.get('room') is None:
@@ -667,9 +703,11 @@ class Game:
             r=self.rooms[p['room']]
             if action=='exit':
                 self.leave_dream(p,r,'exit')
-            elif p['hp']>0:
+            elif action in ('pause','resume'):
+                self.change_pause(r,now,action=='pause')
+            elif p['hp']>0 and not paused:
                 if action=='cast' and not r['completed']:
-                    self.cast(p,r,data,now)
+                    self.cast(p,r,data,self.room_now(r,now))
                 elif action=='upgrade':
                     self.train(p,data)
                 elif action=='loadout':
@@ -686,7 +724,8 @@ class Game:
             return
         rid=self.next_id()
         r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0,walls=[],orbs=[],hazards=[],hazard_index=0,hazard_at=0,
-               hazard_ui=all(q['hazard_ui'] for q in peers),reward_ui=all(q['reward_ui'] for q in peers),completed=False)
+               hazard_ui=all(q['hazard_ui'] for q in peers),reward_ui=all(q['reward_ui'] for q in peers),completed=False,
+               pause_ui=all(q['pause_ui'] for q in peers),paused_at=None,paused_total=0.,resumed_at=now)
         self.rooms[rid]=r
         for q in peers:
             q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,message='entered',kills=0)
@@ -728,16 +767,17 @@ class Game:
             p['message']='win'
 
     def state(self,p):
-        now=self.now()
+        real_now=self.now()
         r=self.rooms.get(p['room'])
+        now=self.room_now(r,real_now)
         players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q)) for q in self.players.values() if q is not p and q['room']==p['room']]
-        snap=dict(me=player_snapshot(p,'kills','xp','level'),players=players,room=None,simTime=round(now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
+        snap=dict(me=player_snapshot(p,'kills','xp','level'),players=players,room=None,simTime=round(real_now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         p['message']=None
         if p.get('character_id'):
             snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p))
         snap.update(self.inventory.snapshot(p,r,now))
         if r:
-            snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=0 if r['completed'] else max(0,DURATION-(now-r['start'])),kills=r['kills'],completed=r['completed'],
+            snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=0 if r['completed'] else max(0,DURATION-(now-r['start'])),kills=r['kills'],completed=r['completed'],paused=r['paused_at'] is not None,pauseSupported=r['pause_ui'] and not r['completed'],
               mobs=[{k:m[k] for k in ('id','x','y','theme','hp','max','boss','phase')} for m in r['mobs']],
               warnings=[{**z,'at':z['at']-r['start'],'start':z['start']-r['start']} for z in r['warnings']],
               effects=[f for f in r['fx']],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
@@ -830,11 +870,16 @@ class Game:
         if not peers:
             self.rooms.pop(r['id'],None)
             return
+        if r['paused_at'] is not None:
+            return
+        real_now=now
+        dt=self.room_delta(r,real_now,dt)
+        now=self.room_now(r,real_now)
         if r['completed']:
             self.inventory.prune(now,r)
             r['fx']=[f for f in r['fx'] if f['at']+.85>now-r['start']]
             return
-        live=[p for p in peers if p['hp']>0 and now-p['seen']<8]
+        live=[p for p in peers if p['hp']>0 and real_now-p['seen']<8]
         if not live:
             if all(p['hp']<=0 for p in peers):
                 self.finish(r,'lose')

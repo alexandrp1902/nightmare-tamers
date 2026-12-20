@@ -227,6 +227,44 @@ async function enter(t,look,extra=false){
  await t.ev("document.querySelector('[data-character-id="+JSON.stringify(first)+"]').click()");
  return await awaitFor(()=>t.ev("net && net.s?.me.id"));
 }
+
+async function uiSharedPause(a,b){
+ const [idA,idB]=await Promise.all([a,b].map(async t=>{
+  await t.ev("$('homePlay').click();onlineJoin();");
+  return await awaitFor(()=>t.ev('net?.live&&net.s?.me.id'));
+ }));
+ assert.notEqual(idA,idB);
+ await Promise.all([a,b].map(async t=>{
+  await t.ev("key.KeyA=true");
+  await awaitFor(()=>t.ev("net?.s?.me.x<17"));
+  await t.ev("delete key.KeyA;true");
+  await awaitFor(()=>t.ev("!!nearDream()&&!$('veil').hidden"));
+ }));
+ await tapReal(a,'#veil');
+ const room=await awaitFor(()=>a.ev('net?.s?.room?.id'));
+ await awaitFor(()=>b.ev('net?.s?.room?.id==='+room+'&&!!net.s.room.pauseSupported'));
+ // B is not the person who created the dream.
+ await tapReal(b,'#pause');
+ await Promise.all([a,b].map(t=>awaitFor(()=>t.ev("roomPaused()&&!$('sharedPause').hidden"))));
+ const frozen=await Promise.all([a,b].map(t=>t.ev('[t,clock,player.x,player.y]')));
+ await a.ev("window.dispatchEvent(new Event('blur'));key.KeyW=true");
+ await delay(850);
+ assert.deepEqual(await Promise.all([a,b].map(t=>t.ev('[t,clock,player.x,player.y]'))),frozen);
+ const shot=await b.cmd('Page.captureScreenshot',{format:'png'});
+ fs.writeFileSync(path.join(os.tmpdir(),'nightmare-shared-pause.png'),Buffer.from(shot.data,'base64'));
+ await tapReal(a,'#resumeDream');
+ await Promise.all([a,b].map(t=>awaitFor(()=>t.ev("net?.s?.room&&!roomPaused()&&$('sharedPause').hidden"))));
+ await awaitFor(()=>b.ev('clock<'+String(frozen[1][1]-.2)));
+ await tapReal(b,'#pause');
+ await Promise.all([a,b].map(t=>awaitFor(()=>t.ev("roomPaused()&&!$('sharedPause').hidden"))));
+ await tapReal(b,'#leavePausedDream');
+ await awaitFor(()=>b.ev("net?.s?.room===null&&$('sharedPause').hidden"));
+ assert.equal(await a.ev('roomPaused()&&net.s.room.id==='+room),true);
+ await tapReal(a,'#resumeDream');
+ await awaitFor(()=>a.ev('net?.s?.room&&!roomPaused()'));
+ assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
+ console.log('PASS two touch clients: non-host pauses, all room clocks/input freeze, teammate resumes, personal exit while paused');
+}
 function assertMotion(data,sign){
  const frames=data.slice(1,-2);assert.ok(frames.length>35);
  const deltas=frames.map((r,i)=>i?[(r[1]-frames[i-1][1])*sign,r[0]-frames[i-1][0]]:[0,1]);
@@ -257,6 +295,7 @@ function assertMotion(data,sign){
  const port2=await awaitFor(()=>{try{return fs.readFileSync(path.join(second,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
  const hosted=!!process.argv[2];
  const a=await tab(debug,url,hosted?110:40),b=await tab('http://127.0.0.1:'+port2,url,hosted?175:65);
+ if(process.env.NIGHTMARE_TEST_PAUSE==='1'){await uiSharedPause(a,b);return;}
  const [idA,idB]=await Promise.all([enter(a,aLook,true),enter(b,bLook)]);
  await Promise.all([a,b].map(t=>awaitFor(()=>t.ev("!!net?.live"))));
  await Promise.all([a,b].map(t=>t.cmd('Emulation.setCPUThrottlingRate',{rate:2})));
