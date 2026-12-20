@@ -9,7 +9,7 @@ from game import Game, DREAMS
 from inventory import BAG_CAPACITY, DROP_LIFETIME, MELEE_INTERVAL, STASH_POSITION, _item
 
 class DropRng(random.Random):
-    # Exercise server-generated loot deterministically without changing production chance.
+    # Stabilize simulated actors and reward draws.
     def random(self):
         return .12
 
@@ -114,7 +114,7 @@ def main(path):
         g.combat(r,t[0]+MELEE_INTERVAL,0)
         assert foe['hp']==1
         g.combat(r,t[0]+MELEE_INTERVAL*2,0)
-        assert not r['mobs'] and len(g.inventory.ground(r))==2
+        assert not r['mobs'] and len(g.inventory.ground(r))==1 and r['orbs']
         after_b=g.state(pb)['inventory']
         after_a=g.state(pa)['inventory']
         g.profiles.conn.close()
@@ -126,7 +126,7 @@ def main(path):
         assert not anew['groundItems'] and not bnew['groundItems']
         assert bnew['me']['equipment']['hand']=='twig-sword'
         g.profiles.conn.close()
-    print('PASS: persistent inventory, separate heroes, stash, equipment, drop/pickup, expiry, disabled legacy, room isolation, auto-hit, loot')
+    print('PASS: persistent inventory, separate heroes, stash, equipment, drop/pickup, expiry, disabled legacy, room isolation, auto-hit, no gear from regular mobs')
 if __name__=='__main__':
     with TemporaryDirectory() as d:
         main(str(Path(d)/'inventory.sqlite'))

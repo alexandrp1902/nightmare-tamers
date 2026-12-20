@@ -128,6 +128,8 @@ try:
     b.cast(seq=1,action='exit',room=rid)
     returned=b.until(lambda s:s['room'] is None)
     assert returned['ackSeq']==1 and returned['message']=='exit'
+    time.sleep(.075)
+    assert api('step',token=ta,seq=4,mx=0)['room']['id']==rid
     closure=struct.pack('!H',1000)
     b.emit(8,closure)
     for _ in range(8):

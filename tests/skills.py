@@ -125,7 +125,8 @@ try:
     assert leveled['skillPoints']==update['skillPoints']+1
     assert action(tl,'exit')['room'] is None
     assert action(tl,'upgrade',room=rid,spell='ray',upgrade='power')['ranks']['ray']['power']==2
-    assert action(td,'ping')['room'] is None
+    assert action(td,'ping')['room']['id']==rid
+    assert action(td,'exit')['room'] is None
     assert action(tl,'loadout',slots=['renewal','sanctuary','dawn','blink'])['slots'][0]=='renewal'
     assert action(tl,'enter')['room']
     with g.cond:

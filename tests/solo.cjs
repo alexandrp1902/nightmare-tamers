@@ -18,7 +18,7 @@ press('wave');assert.ok(fx.some(x=>x.kind==='wave'));
 $('veil').onclick();assert.equal(twilight,0);assert.equal(player.x,firstDream.x+5);assert.equal(player.y,firstDream.y);assert.equal(activeDream,null);assert.equal(mobs.length,0);assert.equal(clock,300);assert.equal(cd.shield,undefined);
 sets.light[2]='spark';begin(45);testEnter();press('spark');assert.equal(cd.spark,undefined);
 mobs.push({id:999,x:player.x+40,y:player.y,hp:2});target=999;press('spark');assert.equal(kills,1);
-t=44.99;tick(.02);assert.equal(mode,'play');assert.ok(boss&&boss.hp===24);hit(boss,boss.hp);tick(.02);assert.equal(mode,'win');assert.equal(twilight,0);assert.equal(player.x,firstDream.x+5);$('start').onclick();assert.equal(mode,'play');assert.equal(activeDream,null);assert.equal(player.x,firstDream.x+5);assert.equal(clock,45);
+t=44.99;tick(.02);assert.equal(mode,'play');assert.ok(boss&&boss.hp===24);hit(boss,boss.hp);tick(.02);assert.equal(mode,'play');assert.equal(twilight,1);assert.ok(soloWon);assert.equal(groundGear().length,1);tick(.02);assert.equal(groundGear().length,1);$('veil').onclick();assert.equal(twilight,0);assert.equal(player.x,firstDream.x+5);assert.equal(mode,'play');assert.equal(activeDream,null);assert.equal(player.x,firstDream.x+5);assert.equal(clock,45);
 begin(300);testEnter();t=299.97;tick(.01);assert.equal(boss,null);tick(.04);assert.equal(mode,'play');assert.equal(clock,0);assert.equal(boss.hp,36);assert.equal(mobs.length,1);assert.equal(mobs[0],boss);
 const bossRun=boss;for(let i=0;i<10;i++)tick(.05);assert.equal(mobs[0],bossRun);
 boss.x=180;boss.y=245;player.x=220;player.y=245;boss.next=t+100;
@@ -136,7 +136,7 @@ for(let i=0;i<dreamSites.length;i++){
  }
  t=299.99;tick(.02);assert.equal(mode,'play');assert.equal(boss.theme,d.theme);assert.equal(boss.hp,d.hp);paintDreamEnemy(boss);
  const b=boss;b.x=180;b.y=245;player.x=220;player.y=245;for(const a of ['strip','web','paw','spray']){bossWarnings=[];armBoss(b,a);assert.ok(bossWarnings.length);assert.ok(bossWarnings.every(z=>z.at-t>=1&&z.at-t<=2));paintBossAttacks();}
- hit(b,d.hp);tick(.02);assert.equal(mode,'win');assert.ok(dreamWins.has(d.id));$('start').onclick();assert.equal(mode,'play');assert.equal(player.x,d.x);
+ hit(b,d.hp);tick(.02);assert.ok(soloWon&&twilight);assert.ok(dreamWins.has(d.id));assert.equal(groundGear().length,1);const loot=groundGear()[0];player.x=loot.x;player.y=loot.y;assert.ok(itemAction('pickup',loot.id));assert.equal(groundGear().length,0);$('veil').onclick();assert.equal(mode,'play');assert.equal(player.x,d.x);
 }
 assert.ok(ctxCalls.includes('stroke'));assert.equal(nextDream(),null);
 $('quickDream').value='4';$('launchQuick').onclick();assert.equal(total,45);assert.equal(nearDream().id,dreamSites[4].id);assert.equal(startNightmare(),true);t=44.99;tick(.02);assert.equal(boss.theme,'mirror');assert.equal(dreamWins.size,0);leaveNightmare();

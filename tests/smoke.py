@@ -58,9 +58,10 @@ try:
     two=step(c,action='enter')['room']
     assert one['id']!=two['id'] and one['dream']==two['dream']
     assert step(b,action='exit')['room'] is None
-    assert step(a)['room'] is None
+    assert step(a)['room']['id']==one['id']
     assert step(c)['room']['id']==two['id']
-    print('PASS: public API, shared hub, A/B together, late C separate, exit affects A/B alone')
+    assert step(a,action='exit')['room'] is None
+    print('PASS: public API, shared hub, A/B together, late C separate, exit affects only the requester')
 finally:
     for u in users:
         try:

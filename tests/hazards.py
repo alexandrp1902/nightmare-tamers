@@ -149,7 +149,8 @@ try:
     tick(start+resumed[0]['at']+.02)
     assert step(a)['room']['hazards'][0]['kind']=='puddle'
     assert step(a,action='exit',room=r['id'])['room'] is None
-    assert step(b)['room'] is None
+    assert step(b)['room']['id']==r['id']
+    assert step(b,action='exit',room=r['id'])['room'] is None
 
     old=api('join')['token']
     mixed=enter(d,(a,b,old))
@@ -157,7 +158,8 @@ try:
     tick(mixed['start']+190)
     assert not step(a)['room']['warnings']
     assert all(g.make_mob(mixed,p,False,5,clock[0])['theme']=='bone' for _ in range(50))
-    step(a,action='exit',room=mixed['id'])
+    for t in (a,b,old):
+        assert step(t,action='exit',room=mixed['id'])['room'] is None
 
     other=enter(DREAMS[0],(a,b))
     tick(other['start']+190)

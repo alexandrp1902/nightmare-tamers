@@ -166,6 +166,10 @@ async function runGearUi(t){
  await tapReal(t,'#veil');await awaitFor(()=>t.ev('!!twilight'));
  const dream=await t.cmd('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(os.tmpdir(),'nightmare-gear-dream.png'),Buffer.from(dream.data,'base64'));
  assert.equal(await t.ev("localGear.equipped.hand.kind==='twig-sword' && gearName(localGear.equipped.hand)==='Лунный меч'"),true);
+ assert.ok(await t.ev("startBoss();boss.hp=0;tickBoss(0);rewardPhase()&&twilight&&groundGear().length===1"));
+ await awaitFor(()=>t.ev("!$('veil').hidden&&$('veil').textContent.includes('Вернуться')"));
+ await tapReal(t,'#veil');
+ assert.ok(await t.ev("!twilight&&!rewardPhase()&&groundGear().length===0"));
  await t.ev("begin(300);player.x=firstDream.x;player.y=firstDream.y;resetProgress('light');startNightmare();skillPoints=1;openTree()");
  const a=await t.ev('t');
  await delay(450);

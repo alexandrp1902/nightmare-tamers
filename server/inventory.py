@@ -183,14 +183,10 @@ class Inventory:
             ground.append(dict(to_drop,x=p['x'],y=p['y'],end=now+DROP_LIFETIME))
         return result()
 
-    def loot(self, p, room, mob, now, rng):
-        if not p.get('inventory_ui') or not p.get('item_inventory') or mob['boss']:
-            return
-        if rng.random()>=.25:
-            return
-        ground = self.prune(now,room)
-        if len(ground)<MAX_DROPS:
-            ground.append(dict(_item(rng.choice(tuple(CATALOG))),x=mob['x'],y=mob['y'],end=now+DROP_LIFETIME))
+    def boss_reward(self, room, x, y, now, rng):
+        # The room's completion guard ensures exactly one call. Retain one
+        # extra bounded slot even when players have filled the ground with gear.
+        self.prune(now,room).append(dict(_item(rng.choice(tuple(CATALOG))),x=x,y=y,end=now+DROP_LIFETIME))
 
 def melee(game, room, live, now, sight):
     for p in live:

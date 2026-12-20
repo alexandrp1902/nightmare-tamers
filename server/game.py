@@ -547,6 +547,7 @@ class Game:
             p.update(character_id=character['id'],owner_hash=owner,character_name=character['name'],session_hash=self.profiles.key_hash(data['profileKey']),
                      side=character['school'],look=character['look'],progression=True,xp=character['xp'],
                      level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'])
+        p['reward_ui']=type(data.get('rewardUi')) is int and data['rewardUi']==1
         p['inventory_ui']=bool(character is not None and type(data.get('inventoryUi')) is int and data['inventoryUi']==1)
         if p['inventory_ui']:
             try:
@@ -665,9 +666,9 @@ class Game:
         elif p['room'] is not None and type(data.get('room')) is int and data['room']==p['room']:
             r=self.rooms[p['room']]
             if action=='exit':
-                self.finish(r,'exit')
+                self.leave_dream(p,r,'exit')
             elif p['hp']>0:
-                if action=='cast':
+                if action=='cast' and not r['completed']:
                     self.cast(p,r,data,now)
                 elif action=='upgrade':
                     self.train(p,data)
@@ -685,16 +686,46 @@ class Game:
             return
         rid=self.next_id()
         r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0,walls=[],orbs=[],hazards=[],hazard_index=0,hazard_at=0,
-               hazard_ui=all(q['hazard_ui'] for q in peers))
+               hazard_ui=all(q['hazard_ui'] for q in peers),reward_ui=all(q['reward_ui'] for q in peers),completed=False)
         self.rooms[rid]=r
         for q in peers:
             q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,message='entered',kills=0)
 
+    def leave_dream(self,p,r,reason):
+        x,y=p['origin']
+        p.update(x=x,y=y,room=None,hp=100,mx=0,my=0,vx=0,vy=0,cd={},shield=0,inv=0,message=reason)
+        if not self.members(r):
+            self.rooms.pop(r['id'],None)
+
     def finish(self,r,reason):
         for p in self.members(r):
-            x,y=p['origin']
-            p.update(x=x,y=y,room=None,hp=100,mx=0,my=0,vx=0,vy=0,cd={},shield=0,inv=0,message=reason)
+            self.leave_dream(p,r,reason)
         self.rooms.pop(r['id'],None)
+
+    def defeat_boss(self,r,m,now):
+        if r['completed']:
+            return
+        r['completed']=True
+        peers=self.members(r)
+        for peer in peers:
+            if peer['progression']:
+                self.award_xp(peer,6)
+        if not r['reward_ui']:
+            self.finish(r,'win')
+            return
+        r.update(mobs=[],warnings=[],hazards=[],walls=[],drops=[],orbs=[])
+        if any(p.get('item_inventory') for p in peers):
+            # Keep the actual drop on the boss if a living player can approach
+            # it. Temporary walls are gone so the party can walk to the prize.
+            x,y=m['x'],m['y']
+            live=[p for p in peers if p['hp']>0]
+            if live and (blocked(x,y,6) or not any(line_of_sight(p['x'],p['y'],x,y) for p in live)):
+                near=min(live,key=lambda p:distance(m,p))
+                x,y=near['x'],near['y']
+            self.inventory.boss_reward(r,x,y,now,self.rng)
+        for p in peers:
+            p['hp']=max(1,p['hp'])
+            p['message']='win'
 
     def state(self,p):
         now=self.now()
@@ -706,7 +737,7 @@ class Game:
             snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p))
         snap.update(self.inventory.snapshot(p,r,now))
         if r:
-            snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=max(0,DURATION-(now-r['start'])),kills=r['kills'],
+            snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=0 if r['completed'] else max(0,DURATION-(now-r['start'])),kills=r['kills'],completed=r['completed'],
               mobs=[{k:m[k] for k in ('id','x','y','theme','hp','max','boss','phase')} for m in r['mobs']],
               warnings=[{**z,'at':z['at']-r['start'],'start':z['start']-r['start']} for z in r['warnings']],
               effects=[f for f in r['fx']],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
@@ -799,6 +830,10 @@ class Game:
         if not peers:
             self.rooms.pop(r['id'],None)
             return
+        if r['completed']:
+            self.inventory.prune(now,r)
+            r['fx']=[f for f in r['fx'] if f['at']+.85>now-r['start']]
+            return
         live=[p for p in peers if p['hp']>0 and now-p['seen']<8]
         if not live:
             if all(p['hp']<=0 for p in peers):
@@ -856,7 +891,7 @@ class Game:
             r['warnings'].remove(z)
         self.ambient_fields(r,live,now)
         melee(self,r,live,now,line_of_sight)
-        if r['id'] not in self.rooms:
+        if r['completed'] or r['id'] not in self.rooms:
             return
         for m in r['mobs']:
             p=min(live,key=lambda p:distance(p,m))
@@ -943,6 +978,8 @@ class Game:
         self.damage_mobs(p,r,targets,lambda i:(1 if i and k=='chain' else dmg)*bonus,2.6 if k in ('ice','earth','frostline','shards') else 0,now)
 
     def damage_mobs(self,p,r,targets,amount,slow,now,*,life_fraction=0,life_cap=0):
+        if r['completed'] or r['id'] not in self.rooms:
+            return 0
         budget=life_cap
         recovered=0
         for i,m in enumerate(targets):
@@ -959,12 +996,8 @@ class Game:
             if m['hp']<=0:
                 r['kills']+=1;p['kills']+=1
                 if m['boss']:
-                    for peer in self.members(r):
-                        if peer['progression']:
-                            self.award_xp(peer,6)
-                    self.finish(r,'win')
+                    self.defeat_boss(r,m,now)
                     return recovered
-                self.inventory.loot(p,r,m,now,self.rng)
                 if len(r['orbs'])<100 and any(q['progression'] for q in self.members(r)):
                     r['orbs'].append(dict(id=self.next_id(),x=m['x'],y=m['y'],end=now+35))
         r['mobs']=[m for m in r['mobs'] if m['hp']>0]
