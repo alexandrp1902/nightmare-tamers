@@ -278,7 +278,53 @@ function lining(g,city){
  g.quadraticCurveTo(191,103,183,82);g.bezierCurveTo(176,51,152,41,121,40);
  g.closePath();g.fillStyle=grad;g.fill();g.strokeStyle=city?'#773830':'#54283a';g.lineWidth=2;g.stroke();
 }
+
+const fittedMageHats=new Set(['star-hat','t2-hat']);
+function fittedMageHat(g,id){
+ const stars=id==='star-hat', outline=stars?'#221f39':'#1e304d', gold=stars?'#f3c477':'#d7e6ff';
+ const gradient=(x,y,x2,y2,stops)=>{const p=g.createLinearGradient(x,y,x2,y2);stops.forEach(([i,c])=>p.addColorStop(i,c));return p};
+ const paint=(path,fill,stroke=outline,w=2.5)=>{
+  g.beginPath();for(const [k,...v] of path)g[k](...v);
+  if(fill){g.closePath();g.fillStyle=fill;g.fill()}
+  if(stroke){g.strokeStyle=stroke;g.lineWidth=w;g.stroke()}
+ };
+ const M=(...a)=>['moveTo',...a],C=(...a)=>['bezierCurveTo',...a],Q=(...a)=>['quadraticCurveTo',...a],L=(...a)=>['lineTo',...a];
+ const cloth=gradient(72,52,165,-45,stars?[[0,'#392d62'],[.38,'#4a3c76'],[.73,'#283356'],[1,'#5f518a']]:[[0,'#274673'],[.32,'#406dab'],[.71,'#5d8ac6'],[1,'#263a61']]);
+ g.lineJoin='round';g.lineCap='round';
+ if(stars){
+  paint([M(67,58),C(81,32,84,8,107,-20),C(119,-36,139,-57,161,-54),Q(175,-52,174,-35),Q(164,-42,151,-29),C(135,-14,142,-4,153,18),Q(166,36,173,59),Q(118,75,67,58)],cloth);
+  paint([M(104,32),C(108,11,127,-12,144,-26),M(150,35),Q(132,17,133,7)],null,'#ac8fce',1.8);
+ }else{
+  paint([M(67,59),C(78,30,90,13,109,-13),C(128,-47,169,-62,187,-45),C(204,-29,197,-8,183,4),C(190,-17,184,-37,167,-39),C(145,-40,132,-21,128,-7),C(127,10,154,16,173,58),Q(122,75,67,59)],cloth);
+  paint([M(110,28),C(111,8,125,-13,143,-27),M(162,31),C(149,20,135,15,129,9),M(155,-41),Q(178,-55,187,-40)],null,'#a9c9fa',2.4);
+ }
+ // Opaque front band shares its bottom contour with the forehead. No underside or oval opening.
+ const band=gradient(113,32,113,68,stars?[[0,'#524570'],[1,'#29223f']]:[[0,'#718fb7'],[1,'#354d78']]);
+ paint([M(77,37),C(96,43,144,41,162,36),L(173,54),C(146,61,102,62,68,54),L(77,37)],band);
+ paint([M(77,39),C(99,46,137,46,162,38)],null,gold,1.6);
+ if(stars){
+  for(const [x,y,k] of [[108,8,7],[143,-31,4],[128,26,3],[117,-10,2],[154,19,2],[94,26,2]]){
+   paint([M(x,y-k),Q(x+1,y-1,x+k,y),Q(x+1,y+1,x,y+k),Q(x-1,y+1,x-k,y),Q(x-1,y-1,x,y-k)],'#ffe19b',null);
+  }
+  paint([M(171,-43),Q(178,-29,176,-19)],null,gold,1);
+  paint([M(176,-20),L(179,-14),L(186,-13),L(181,-8),L(182,-1),L(176,-4),L(170,-1),L(171,-8),L(166,-13),L(173,-14)],'#ffe09b', '#77533e',1);
+ }else{
+  g.save();g.translate(1,-10);
+  paint([M(125,42),C(117,34,105,38,104,47),C(103,57,117,61,123,53),C(115,54,112,49,113,44),Q(117,41,125,42)],'#e7f2ff','#2e4b72',1.25);
+  g.restore();
+  paint([M(184,3),L(184,13)],null,'#adc9ef',1.3);
+  paint([M(184,12),L(189,20),L(184,26),L(179,20)],'#b2daf9','#3a629e',1.35);
+ }
+ // The front brim has a top highlight and a thin edge, not a visible hollow.
+ const brim=gradient(109,48,109,74,stars?[[0,'#514276'],[1,'#36305b']]:[[0,'#4f72a6'],[1,'#2d4d7d']]);
+ paint([M(65,53),C(87,47,103,52,122,49),C(144,47,156,51,174,54),
+  Q(stars?193:184,60,stars?195:184,64),C(178,72,149,65,123,65),
+  C(98,65,77,72,stars?50:55,65),Q(stars?49:55,60,65,53)],brim);
+ paint([M(stars?52:57,64),C(78,69,99,62,123,63),C(156,63,175,69,stars?193:183,64)],null,gold,1.7);
+}
+
 function placeHat(g,p,d,opts){
+ if(!opts.city&&fittedMageHats.has(opts.id)){fittedMageHat(g,opts.id);return;}
  const front=!opts.city&&crownKind[opts.id];
  if(front){frontCrown(g,front);return;}
  const spec=headFits[opts.city?'city':'dream'][opts.id];
@@ -367,6 +413,7 @@ function draw(ctx,opts){
   }else if(stage==="icon"){
    const crown=!opts.city&&crownKind[opts.id];
    if(crown){const w=opts.w||28,h=opts.h||28,k=Math.min(w/120,h/61);ctx.translate((opts.x||0)+(w-120*k)/2-60*k,(opts.y||0)+(h-61*k)/2-13*k);ctx.scale(k,k);frontCrown(ctx,crown);}
+   else if(!opts.city&&fittedMageHats.has(opts.id)){const w=opts.w||28,h=opts.h||28,k=Math.min(w/157,h/131);ctx.translate((opts.x||0)+(w-157*k)/2-43*k,(opts.y||0)+(h-131*k)/2+57*k);ctx.scale(k,k);fittedMageHat(ctx,opts.id);}
    else fit(ctx,p,opts.x||0,opts.y||0,opts.w||28,opts.h||28);
   }else return false;
   return true;
