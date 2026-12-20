@@ -323,7 +323,7 @@ main.focus-game #inventoryToggle{top:126px}
 <script src="./mob-frame-art.js?v=1" defer></script>
 <script src="./gear-v2-data.js?v=1" defer></script>
 <script src="./ward-unique-map.js?v=6" defer></script>
-<script src="./gear-image-art.js?v=10" defer></script>
+<script src="./gear-image-art.js?v=11" defer></script>
 <script src="./town-rig.js" defer></script>
 <script>
 'use strict';
@@ -2288,6 +2288,7 @@ function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
   ctx.save();ctx.translate(part.x,part.y);ctx.rotate(angle(part,i));ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();
  };
  const arm=parts[3],ang=angle(arm,3),dx=(arm.x-120)*.6,dy=42;
+ const fittedCoat=!city&&(equip?.body==='t7-body'||equip?.body==='dream-shirt');
  const grip={x:arm.x+dx*Math.cos(ang)-dy*Math.sin(ang),y:arm.y+dx*Math.sin(ang)+dy*Math.cos(ang),angle:ang};
  const sleeves=!!(equip?.body&&parts.hands?.every(Boolean)&&art?.ready?.(equip.body,{city,stage:"sleeve"})&&art.ready(equip.body,{city,stage:"body"}));
  if(!equip){parts.forEach(base);return}
@@ -2298,7 +2299,7 @@ function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
   if((i===2||i===3)&&sleeves){
    const side=i===2?-1:1;
    draw(equip.body,'sleeve',{side,pivot:{x:p.x,y:p.y,angle:angle(p,i)},skin:parts.skin});
-   if(i===2||!equip.hand)base(parts.hands[i-2],i);
+   if(!fittedCoat&&(i===2||!equip.hand))base(parts.hands[i-2],i);
    continue;
   }
   base(p,i);
@@ -2313,6 +2314,8 @@ function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
   }
   draw(head.id,head.stage);
  }else base(parts[5],5);
+ // These coats overlap the normal sleeve layer, so its hands belong in front of the coat.
+ if(fittedCoat&&sleeves){base(parts.hands[0],2);if(!equip.hand)base(parts.hands[1],3);}
  if(equip.hand&&!draw(equip.hand,'hand',{grip}))paintGearParts({hand:equip.hand},'front',a,swing);
  if(equip.hand&&parts.hands?.[1])base(parts.hands[1],3);
 }

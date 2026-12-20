@@ -474,13 +474,13 @@ const cityBodyCut={
  'g2-body-ice':[52,120,136,90],'g2-body-storm':[51,119,138,98],
  'g2-body-light':[52,120,136,101],'g2-body-dark':[51,120,138,103]
 };
-const fittedDreamBodies={'t1-body':[58,118,124,112],'t6-body':[50,117,140,110],
+const fittedDreamBodies={'dream-shirt':[51,122,138,103],'t7-body':[50,122,140,105],'t1-body':[58,118,124,112],'t6-body':[50,117,140,110],
  'g2-body-ice':[52,118,136,113],'g2-body-dark':[48,118,144,115]};
 const tailoredShoulders=new Set(['dream-shirt','t2-body','t7-body','g2-body-steel','g2-body-fire',
  'g2-body-ice','g2-body-storm','g2-body-light','g2-body-dark']);
 function placeBody(g,p,d,opts){
  const box=d.box||(opts.city?cityBodyCut[opts.id]:fittedDreamBodies[opts.id])||bodyBoxes[d.shape]||[56,119,128,92];
- if(!(opts.city&&d.unique&&tailoredShoulders.has(opts.id))){fit(g,p,...box);return;}
+ if(!(d.unique&&(opts.city?tailoredShoulders.has(opts.id):(opts.id==='t7-body'||opts.id==='dream-shirt')))){fit(g,p,...box);return;}
  const [x,y,w,h]=box,k=Math.min(w/p.w,h/p.h),sw=p.w*k,sh=p.h*k;
  const left=x+(w-sw)/2,top=y+(h-sh)/2;
  // Open the armholes in screen space: behind this cut are the animated sleeve layers.
