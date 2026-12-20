@@ -11,7 +11,7 @@ from urllib.request import Request,urlopen
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
 from game import Game,DREAMS,DREAM_TIERS,make_http
-from inventory import GEAR_V2_CONFIG,V2_ITEMS,V2_POOLS,_item,armor_points,room_reward_kind
+from inventory import BAG_CAPACITY,STASH_CAPACITY,RETIRED_GEAR,GEAR_V2_CONFIG,V2_ITEMS,V2_POOLS,_item,armor_points,room_reward_kind
 
 ORIGIN='https://example.test'
 BOSS_DREAM=DREAMS[0]
@@ -91,7 +91,7 @@ def run(path):
         assert math.isclose(x,y,abs_tol=1e-7),(x,y)
 
     try:
-        assert len(V2_ITEMS)==48 and set(V2_POOLS)=={d['id'] for d in DREAMS}
+        assert len(V2_ITEMS)==42 and set(V2_POOLS)=={d['id'] for d in DREAMS}
         for dream in DREAMS:
             tier=DREAM_TIERS[dream['id']]
             room={'dream':dream,'loot_tier':tier,'gear_v2_ui':True}
@@ -230,6 +230,33 @@ def run(path):
         step(downgraded,'disconnect')
         restored=join(akey,acid,True)
         assert step(restored)['me']['equipment']['hand']==axe['kind']
+
+        # An existing character may have retired gear in every location.
+        p=g.players[restored]
+        p.update(x=180,y=245)
+        equipped=_item('g2-legs-dark')
+        bags=[_item('trail-pants') for _ in range(BAG_CAPACITY)]
+        stashed=[_item('t7-legs') for _ in range(STASH_CAPACITY)]
+        ground=_item('t6-legs')
+        extra=_item('star-hat')
+        inv=dict(bag=bags+[extra],stash=stashed,equipped=dict(p['item_inventory']['equipped'],legs=equipped))
+        assert g.inventory.save(p,inv)
+        with g.cond:
+            g.inventory.ground_city.append(dict(ground,x=180,y=245,end=clock[0]+30))
+        snapshot=step(restored)
+        assert set(snapshot['me']['equipment'])=={'hand','cloak','hat','body'}
+        assert 'legs' not in snapshot['inventory']['equipped']
+        assert snapshot['inventory']['stash']==[] and snapshot['inventory']['bag']==[extra]
+        assert not snapshot['groundItems'] and armor_points(p)==0
+        for op,item in ('equip',bags[0]),('stash',bags[0]),('unstash',stashed[0]),('unequip',equipped),('drop',equipped),('pickup',ground):
+            assert step(restored,'inventory',op=op,item=item['id'])['inventoryResult']['error']=='unknown_item'
+        assert step(restored,'inventory',op='stash',item=extra['id'])['inventoryResult']['error'] is None
+        assert step(restored,'inventory',op='unstash',item=extra['id'])['inventoryResult']['error'] is None
+        step(restored,'disconnect')
+        final=join(akey,acid,True)
+        assert g.players[final]['item_inventory']==inv
+        assert len(RETIRED_GEAR)==14
+        assert set(RETIRED_GEAR).isdisjoint(V2_ITEMS)
     finally:
         http.shutdown()
         http.server_close()
@@ -238,4 +265,4 @@ def run(path):
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='night-gear-v2-test-') as tmp:
         run(str(Path(tmp)/'gear-v2.sqlite3'))
-    print('PASS: themed 48-item rewards, v2 weapon and armor, bounded allied healing, staff/cover and pause, dark nonstacking boost, older-client isolation')
+    print('PASS: themed 42-item rewards, v2 weapon and armor, bounded allied healing, staff/cover and pause, dark nonstacking boost, older-client isolation')

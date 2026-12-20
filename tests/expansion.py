@@ -61,7 +61,7 @@ def run(path):
         assert [d['id'] for d in DREAMS]==['spider-dream','bat-dream','snake-dream','bone-dream','alien-dream','mirror-dream','school-dream']
         assert [DREAM_TIERS[d['id']] for d in DREAMS]==[1,2,3,4,6,5,7]
         assert EFFECTIVE_TIERS[4]<EFFECTIVE_TIERS[6]<EFFECTIVE_TIERS[5]
-        assert ALIEN_GEAR=={f't6-{s}' for s in ('hand','hat','body','cloak','legs')}
+        assert ALIEN_GEAR=={f't6-{s}' for s in ('hand','hat','body','cloak')}
         akey,acid,a=hero('New client',True)
         _,_,b=hero('Another new client',True)
         _,_,old=hero('Older loot client',False)

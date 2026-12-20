@@ -14,7 +14,7 @@ assert.equal(w.compose({cloak}).stage,'hood');
 assert.equal(w.compose({cloak,body}),null,'mantle suppresses cape hood, without changing equip slots');
 assert.deepEqual(w.compose({cloak,body:robe}),{id:robe,stage:'bodyHood',face:true});
 assert.deepEqual(w.compose({cloak,body:robe,hat}),{id:hat,stage:'hat',face:true});
-assert.deepEqual(w.compose({cloak,body,hat:hood}),{id:hood,stage:'hat',face:true,low:true});
+assert.deepEqual(w.compose({cloak,body,hat:hood}),{id:hood,stage:'hat',face:true});
 assert.deepEqual(w.compose({cloak,body,hat:helmet}),{id:helmet,stage:'hat',face:false});
 assert.deepEqual(w.compose({cloak,body:robe},true),{id:cloak,stage:'hood',face:true});
 assert.equal(w.compose({body:robe,hat},true).id,hat);

@@ -55,7 +55,7 @@ def run(path):
     try:
         assert DREAMS[-1]['id']=='school-dream' and DREAMS[-2]['id']=='mirror-dream'
         assert DREAM_TIERS['school-dream']==7 and DREAM_TIERS['mirror-dream']==5
-        assert EFFECTIVE_TIERS[7]==5.5 and len(SCHOOL_GEAR)==5
+        assert EFFECTIVE_TIERS[7]==5.5 and len(SCHOOL_GEAR)==4
         school=DREAMS[-1]
         akey,acid,a=hero('Class visitor',True)
         _,_,b=hero('Class friend',True)

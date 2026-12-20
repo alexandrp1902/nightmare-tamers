@@ -12,13 +12,26 @@ const exercise=`
 assert.equal(refreshGearCatalog().items.length,48);
 for(const d of dreamSites){
  const pool=newLootPool(d),accept=gearV2Source.pools[d.id];
- assert.equal(pool.length,accept.length*8);
- for(const [p,slot] of [[.01,'hand'],[.32,'body'],[.54,'cloak'],[.73,'hat'],[.90,'legs']]){
+ assert.equal(pool.length,accept.length*7);
+ for(const [p,slot] of [[.01,'hand'],[.37,'body'],[.64,'cloak'],[.86,'hat'],[.99,'hat']]){
   const id=selectSoloReward(d,.54,p,.99);
   assert.equal(gearV2Item(id).slot,slot);assert.ok(accept.includes(gearV2Item(id).element));
   assert.equal(selectSoloReward(d,.55,p,.99),'t'+d.lootTier+'-'+slot);
  }
 }
+assert.deepEqual(Object.keys(GEAR_SLOTS).sort(),['body','cloak','hand','hat']);
+assert.equal(Object.keys(GEAR_META).length,77);
+const oldFoot={id:'old-foot',kind:'g2-legs-light'},oldArmor={id:'old-body',kind:'t1-body'};
+const oldPayload={inventory:{bag:[oldFoot,oldArmor],stash:[oldFoot],equipped:{legs:oldFoot,body:oldArmor},bagCapacity:16,stashCapacity:32},groundItems:[oldFoot,oldArmor]};
+const networkFixture={};applyInventorySnapshot(networkFixture,oldPayload);
+assert.deepEqual(networkFixture.gear.bag,[oldArmor]);assert.deepEqual(networkFixture.gear.stash,[]);
+assert.deepEqual(networkFixture.groundGear,[oldArmor]);assert.deepEqual(networkFixture.gear.equipped,{body:oldArmor});
+assert.deepEqual(oldPayload.inventory.equipped,{legs:oldFoot,body:oldArmor});assert.equal(oldPayload.inventory.bag.length,2);
+assert.equal(armorSum({legs:oldFoot}),0);
+localStorage.setItem(GEAR_LOCAL,JSON.stringify(oldPayload.inventory));initLocalGear(false);
+assert.deepEqual(localGear.retired,[oldFoot]);assert.equal(localGear.equipped.legs,undefined);
+keepLocalGear();assert.equal(JSON.parse(localStorage.getItem(GEAR_LOCAL)).retired[0].kind,oldFoot.kind);
+mode='play';player.hp=100;openInventory();assert.equal($('equipmentCells').children.length,4);closeInventory();
 assert.equal(gearSkin('g2-wand-dark').join(','),'dark,wand');
 assert.equal(gearPassive('g2-body-light').kind,'heal');assert.equal(gearPassive('g2-cloak-dark').boost,.1);
 assert.notDeepEqual(ELEMENT_FX.light,ELEMENT_FX.storm);assert.notDeepEqual(ELEMENT_FX.dark,ELEMENT_FX.fire);
@@ -41,8 +54,8 @@ layers.hands=[{...layers[2],img:{key:'left-hand'}},{...layers[3],img:{key:'right
 const portrait={body:'g2-body-light',hat:'g2-hat-dark',cloak:'g2-cloak-dark',legs:'g2-legs-light',hand:'g2-wand-dark'};
 const scans=()=>ops.filter(([k])=>k==='drawImage').map(([,img])=>img.key);
 ops.length=0;paintWardrobeRig(layers,portrait,0,0,0,false);
-assert.equal(scans().join(','),'left-hand,right-hand','base sleeves removed; original skin tone remains in isolated hands');
-assert.equal(draws.map(d=>d.stage).join(','),'back,legs,legs,sleeve,sleeve,body,hat,hand');
+assert.equal(scans().join(','),'0,1,left-hand,right-hand','base sleeves removed; original skin tone remains in isolated hands');
+assert.equal(draws.map(d=>d.stage).join(','),'back,sleeve,sleeve,body,hat,hand');
 assert.deepEqual(draws.find(d=>d.stage==='hand').grip,{x:168,y:187,angle:0});
 for(const [city,pace,swing,throwing] of [[true,.24,0,0],[false,-.24,0,0],[false,.15,.56,0],[false,-.18,0,.8]]){
  draws.length=0;paintWardrobeRig(layers,portrait,pace,swing,throwing,city);
@@ -60,7 +73,7 @@ ops.length=draws.length=0;skip.add('body');paintWardrobeRig(layers,portrait,0,0,
 assert.ok(scans().includes(4),'normal torso remains until the true replacement loads');
 delete globalThis.NightmareGearArt;
 const before=localStorage.getItem(GEAR_LOCAL);
-initLocalGear(true);assert.ok(equipPractice('g2-wand-dark'));assert.ok(equipPractice('g2-body-light'));assert.ok(equipPractice('t3-legs'));assert.equal(localGear.equipped.legs.kind,'t3-legs');
+initLocalGear(true);assert.ok(equipPractice('g2-wand-dark'));assert.ok(equipPractice('g2-body-light'));assert.equal(equipPractice('t3-legs'),false);assert.equal(localGear.equipped.legs,undefined);
 const tmp=localGear.equipped.hand;assert.equal(tmp.id,'try:g2-wand-dark');
 assert.equal(itemAction('drop',tmp.id),false);assert.ok(itemAction('unequip',tmp.id));
 assert.ok(!localGear.bag.some(it=>it.id.startsWith('try:')));assert.equal(localStorage.getItem(GEAR_LOCAL),before);
@@ -69,4 +82,4 @@ initLocalGear(false);assert.equal(equipPractice('g2-wand-dark'),false);
 vm.runInNewContext(fs.readFileSync('client/gear-v2-data.js','utf8')+'\n'+page.split('<script>')[1].split('</script>')[0]+exercise,box);
 const data=JSON.parse(fs.readFileSync('server/gear-v2.json','utf8'));
 a.equal(JSON.stringify(box.NightmareGearV2Data),JSON.stringify(data),'exact client/server record parity');
-console.log('PASS: weighted themed loot, 48 items, solo light healing and dark cloak, whole torso/head substitution, local-only try-on wardrobe');
+console.log('PASS: weighted themed loot, inactive footwear migration, solo light healing and dark cloak, whole torso/head substitution, local-only try-on wardrobe');

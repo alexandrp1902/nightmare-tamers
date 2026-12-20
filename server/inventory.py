@@ -4,14 +4,14 @@ import secrets
 import sqlite3
 from pathlib import Path
 
-SLOTS = ('hand', 'cloak', 'hat', 'legs', 'body')
+SLOTS = ('hand', 'cloak', 'hat', 'body')
 LEGACY_CATALOG = {
     'moon-wand': 'hand', 'mist-cape': 'cloak', 'star-hat': 'hat',
-    'trail-pants': 'legs', 'dream-shirt': 'body', 'twig-sword': 'hand',
+    'dream-shirt': 'body', 'twig-sword': 'hand',
     'garden-axe': 'hand', 'pillow-armor': 'body',
 }
 # A boss draws one slot in its own tier, never from another boss's pool.
-POOL_WEIGHTS = (('hand',30),('body',22),('cloak',18),('hat',16),('legs',14))
+POOL_WEIGHTS = (('hand',30),('body',22),('cloak',18),('hat',16))
 # Item IDs stay stable: the Alien tier came after mirror in storage, but
 # progression/stat strength is between the fourth and fifth tiers.
 HAND_DAMAGE = (1.25,1.5,1.8,2.1,2.5,2.3,2.8)
@@ -24,7 +24,11 @@ ALIEN_CATALOG = {**EARLY_CATALOG, **{kind:slot for kind,(tier,slot) in TIER_GEAR
 SCHOOL_CATALOG = {**EARLY_CATALOG, **{kind:slot for kind,(tier,slot) in TIER_GEAR.items() if tier==7}}
 GEAR_V2_PATH=Path(__file__).with_name('gear-v2.json')
 GEAR_V2_CONFIG=json.loads(GEAR_V2_PATH.read_text(encoding='utf-8')) if GEAR_V2_PATH.exists() else {}
-V2_ITEMS={item['id']:item for item in GEAR_V2_CONFIG.get('items',())}
+# Do not migrate or destroy retired items: old SQLite rows retain the raw
+# lists and equipped keys. A retired piece does not count toward capacity.
+RETIRED_GEAR = frozenset(('trail-pants', *(f't{tier}-legs' for tier in EFFECTIVE_TIERS),
+                         *(item['id'] for item in GEAR_V2_CONFIG.get('items',()) if item['slot']=='legs')))
+V2_ITEMS={item['id']:item for item in GEAR_V2_CONFIG.get('items',()) if item['slot'] in SLOTS}
 V2_CATALOG={kind:item['slot'] for kind,item in V2_ITEMS.items()}
 OLD_CATALOG = {**ALIEN_CATALOG, **SCHOOL_CATALOG}
 CATALOG = {**OLD_CATALOG, **V2_CATALOG}
@@ -50,12 +54,12 @@ MELEE_INTERVAL = 1.45
 def boss_item_kind(tier, rng):
     if tier==0:
         return rng.choice(tuple(LEGACY_CATALOG))
-    roll=rng.randrange(100)
+    roll=rng.randrange(sum(weight for _,weight in POOL_WEIGHTS))
     for slot,weight in POOL_WEIGHTS:
         if roll<weight:
             return f't{tier}-{slot}'
         roll-=weight
-    raise AssertionError('loot weights must add to 100')
+    raise AssertionError('missing weighted loot result')
 
 def gear_catalog(loot, expansion, school=False, gear_v2=False):
     if not loot:
@@ -89,7 +93,7 @@ def armor_points(p):
         return 0
     points=0
     for slot,gear in inv['equipped'].items():
-        if slot=='hand' or not gear:
+        if slot not in SLOTS or slot=='hand' or not gear:
             continue
         v2=V2_ITEMS.get(gear['kind'])
         if v2:
@@ -119,8 +123,12 @@ def _view(state, catalog):
     # state, but leave these items out of the old client's view.
     return {'bag': [p.copy() for p in state['bag'] if p['kind'] in catalog],
             'stash': [p.copy() for p in state['stash'] if p['kind'] in catalog],
-            'equipped': {s: p.copy() if p and p['kind'] in catalog else None for s,p in state['equipped'].items()},
+            'equipped': {s: p.copy() if p and p['kind'] in catalog else None
+                         for s in SLOTS for p in (state['equipped'].get(s),)},
             'bagCapacity': BAG_CAPACITY, 'stashCapacity': STASH_CAPACITY}
+
+def _occupied(items):
+    return sum(item['kind'] not in RETIRED_GEAR for item in items)
 
 def _near(p, q, limit):
     return (p['x']-q['x'])**2+(p['y']-q['y'])**2 <= limit*limit
@@ -174,7 +182,8 @@ class Inventory:
         if not inv:
             return dict.fromkeys(SLOTS)
         catalog=gear_catalog(reveal_tiers,expansion and p.get('expansion_ui'),school and p.get('school_ui'),gear_v2 and p.get('gear_v2_ui'))
-        return {s: item['kind'] if item and item['kind'] in catalog else None for s,item in inv['equipped'].items()}
+        return {s: item['kind'] if item and item['kind'] in catalog else None
+                for s in SLOTS for item in (inv['equipped'].get(s),)}
 
     def ground(self, room):
         return self.ground_city if room is None else room.setdefault('item_ground', [])
@@ -226,14 +235,14 @@ class Inventory:
             if op == 'stash':
                 if in_bag is None:
                     return result('unknown_item')
-                if len(stash)>=STASH_CAPACITY:
+                if _occupied(stash)>=STASH_CAPACITY:
                     return result('stash_full')
                 bag.remove(in_bag); stash.append(in_bag)
             else:
                 source = next((x for x in stash if x['id']==item_id), None)
                 if source is None:
                     return result('unknown_item')
-                if len(bag)>=BAG_CAPACITY:
+                if _occupied(bag)>=BAG_CAPACITY:
                     return result('bag_full')
                 stash.remove(source); bag.append(source)
         elif op == 'equip':
@@ -252,7 +261,7 @@ class Inventory:
             slot = next((s for s,x in equip.items() if x and x['id']==item_id), None)
             if slot is None:
                 return result('unknown_item')
-            if len(bag)>=BAG_CAPACITY:
+            if _occupied(bag)>=BAG_CAPACITY:
                 return result('bag_full')
             bag.append(equip[slot]); equip[slot]=None
         elif op == 'drop':
@@ -272,7 +281,7 @@ class Inventory:
                 return result('unknown_item')
             if not _near(p,on_ground,PICKUP_RADIUS) or not sight(p['x'],p['y'],on_ground['x'],on_ground['y'],room['walls'] if room else ()):
                 return result('too_far')
-            if len(bag)>=BAG_CAPACITY:
+            if _occupied(bag)>=BAG_CAPACITY:
                 return result('bag_full')
             bag.append({'id':on_ground['id'],'kind':on_ground['kind']})
         if not self.save(p,state):
@@ -314,6 +323,8 @@ def _hand_strike(game, room, p, gear, now, sight, elemental):
     if not gear or p.get('melee_at',0)>now:
         return
     kind=gear['kind']
+    if kind in RETIRED_GEAR:
+        return
     tier,_=TIER_GEAR.get(kind,(0,None))
     v2=V2_ITEMS.get(kind)
     if (tier and not p.get('loot_ui')) or not can_use_tier(tier,p):
@@ -367,7 +378,7 @@ def _v2_player(p,room,real_now):
 
 def _v2_passive(gear,slot):
     item=V2_ITEMS.get(gear['kind']) if gear else None
-    if item and item['slot']==slot and item.get('passive'):
+    if slot in SLOTS and item and item['slot']==slot and item.get('passive'):
         return item,item['passive']
     return None,None
 

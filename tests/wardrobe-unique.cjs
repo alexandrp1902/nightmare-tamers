@@ -1,14 +1,14 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const {inflateSync}=require('node:zlib'),{createHash}=require('node:crypto');
-const names=JSON.parse(fs.readFileSync('server/gear-v2.json','utf8')).items.map(i=>i.id);
-const base=['twig-sword','garden-axe','moon-wand','mist-cape','star-hat','trail-pants','dream-shirt','pillow-armor'];
-const slots=['hand','body','cloak','hat','legs'];
+const names=JSON.parse(fs.readFileSync('server/gear-v2.json','utf8')).items.filter(i=>i.slot!=='legs').map(i=>i.id);
+const base=['twig-sword','garden-axe','moon-wand','mist-cape','star-hat','dream-shirt','pillow-armor'];
+const slots=['hand','body','cloak','hat'];
 const list=[...base,...Array.from({length:7},(_,i)=>slots.map(s=>'t'+(i+1)+'-'+s)).flat(),...names];
-assert.equal(list.length,91);
+assert.equal(list.length,77);
 const synthetic=process.argv.includes('--synthetic'), layoutOnly=process.argv.includes('--manifest'), available=process.argv.includes('--available'), ctxCalls=[],canvas=()=>({
  getContext:()=>ctx
 });
-const ctx=new Proxy({drawImage(...a){ctxCalls.push(a)},globalAlpha:1},{get(o,k){return k==='getImageData'?undefined:k in o?o[k]:(()=>{});}});
+const ctx=new Proxy({drawImage(...a){ctxCalls.push(a)},createLinearGradient(){return {addColorStop(){}}},globalAlpha:1},{get(o,k){return k==='getImageData'?undefined:k in o?o[k]:(()=>{});}});
 const box={URL,document:{currentScript:{src:'https://test.invalid/client/gear-image-art.js'},createElement:canvas}};
 box.window=box;
 box.Image=class{
@@ -38,7 +38,7 @@ if(synthetic){
 }else vm.runInNewContext(fs.readFileSync('client/ward-unique-map.js','utf8'),box);
 vm.runInNewContext(fs.readFileSync('client/gear-image-art.js','utf8'),box);
 const {resolve,draw,displayName,compose}=box.NightmareGearArt, manifest=box.NightmareWardrobeManifest;
-assert.equal(Object.keys(manifest.items).length,91);
+assert.equal(Object.keys(manifest.items).length,77);
 function png(file){
  const b=fs.readFileSync(file);assert.equal(b.subarray(0,8).toString('hex'),'89504e470d0a1a0a',file);
  const w=b.readUInt32BE(16),h=b.readUInt32BE(20),color=b[25],bpp=color===3?1:4;
@@ -116,7 +116,7 @@ for(const id of list){
   inkCheck(descriptor,id+' '+side);sideResults[side]++;
   assert.equal(draw(ctx,{id,city,stage:'icon',x:4,y:9,w:74,h:74}),true);
   const stage=actual.slot==='cloak'?'back':actual.slot;
-  assert.ok(draw(ctx,{id,city,stage,side:1,pivot:137,grip:{x:165,y:182,angle:0}}));
+  assert.ok(draw(ctx,{id,city,stage,side:1,pivot:137,grip:{x:165,y:154,angle:0}}));
   for(const [field,stage] of [['sleeve','sleeve'],['hood',actual.slot==='body'?'bodyHood':'hood'],['bodyHood','bodyHood']]){
    if(!descriptor[field])continue;
    const mini=resolve(id,{city,stage});assert.equal(mini.name,descriptor[field].asset);
@@ -126,8 +126,8 @@ for(const id of list){
   }
  }
 }
-assert.deepEqual(sideResults,{city:91,dream:91});assert.equal(addresses.size,182);
-if(!synthetic&&!layoutOnly&&!available)assert.equal(fingerprints.size,182);
+assert.deepEqual(sideResults,{city:77,dream:77});assert.equal(addresses.size,154);
+if(!synthetic&&!layoutOnly&&!available)assert.equal(fingerprints.size,154);
 assert.equal(compose({hat:'g2-hat-ice',cloak:'g2-cloak-dark'},false).stage,'hat');
 assert.equal(compose({body:'g2-body-light'},false).stage,'bodyHood');
-console.log('PASS: 91 items x 2 distinct mapped views; per-cell layout, layers, geometry and '+(synthetic?'synthetic address fixture':layoutOnly?'real manifest addresses':available?fingerprints.size+' verified painted cels in '+packed.size+' available sheets':'182 distinct painted PNG silhouettes/pixels'));
+console.log('PASS: 77 items x 2 distinct mapped views; per-cell layout, layers, geometry and '+(synthetic?'synthetic address fixture':layoutOnly?'real manifest addresses':available?fingerprints.size+' verified painted cels in '+packed.size+' available sheets':'154 distinct painted PNG silhouettes/pixels'));

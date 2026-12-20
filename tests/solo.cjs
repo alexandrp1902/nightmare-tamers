@@ -316,18 +316,19 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
  const seen=new Set();
  for(let tier=1;tier<=5;tier++){
   const buckets={};
-  for(let roll=0;roll<100;roll++){
-   const id=pickBossLoot(tier,(roll+.5)/100);
+  const totalWeight=Object.values(LOOT_WEIGHTS).reduce((a,b)=>a+b,0);
+  for(let roll=0;roll<totalWeight;roll++){
+   const id=pickBossLoot(tier,(roll+.5)/totalWeight);
    assert.ok(id.startsWith('t'+tier+'-'));buckets[id]=(buckets[id]||0)+1;seen.add(id);
   }
   for(const [slot,weight] of Object.entries(LOOT_WEIGHTS))assert.equal(buckets['t'+tier+'-'+slot],weight);
   if(tier>1)assert.ok(LOOT_STATS['t'+tier+'-hand'].damage>LOOT_STATS['t'+(tier-1)+'-hand'].damage);
  }
- assert.equal(seen.size,25);
+ assert.equal(seen.size,20);
  $('quickDream').value='5';$('launchQuick').onclick();assert.ok(localGear.bag.length<=localGear.bagCapacity);
  assert.ok(localGear.bag.some(it=>it.kind==='t5-hand'));assert.equal(startNightmare(),true);
  for(const it of localGear.bag.filter(it=>it.kind.startsWith('t5-')))assert.equal(itemAction('equip',it.id),true);
- player.hp=100;localDamage(20);assert.equal(player.hp,86);
+ player.hp=100;localDamage(20);assert.equal(player.hp,85);
  t=10;player.x=180;player.y=245;mobs=[{id:7222,theme:'spider',x:192,y:245,hp:5,max:5}];localAutoAttack();assert.ok(Math.abs(mobs[0].hp-.55)<.001);
  startBoss();boss.hp=0;tickBoss(0);assert.ok(groundGear()[0].kind.startsWith('t5-'));
  leaveNightmare();
@@ -348,7 +349,7 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
  player.x=180;player.y=245;t=16;localGearNext={};localSwingAt=0;mobs=[{id:1763,x:208,y:245,hp:10,max:10,theme:'spider'},{id:1764,x:223,y:245,hp:10,max:10,theme:'spider'}];
  localAutoAttack();assert.ok(Math.abs(mobs[0].hp-6.85)<.001);assert.ok(Math.abs(mobs[1].hp-9.15)<.001);
  assert.equal(Object.keys(localGearNext).length,3);const hp=mobs[0].hp;localAutoAttack();assert.equal(mobs[0].hp,hp);
- assert.deepEqual(gearSkin('t6-hand'),['storm','wand']);assert.equal(LOOT_STATS['t6-hand'].damage,2.3);assert.equal(LOOT_STATS['t6-body'].armor,13.5);assert.equal(pickBossLoot(6,.999),'t6-legs');
+ assert.deepEqual(gearSkin('t6-hand'),['storm','wand']);assert.equal(LOOT_STATS['t6-hand'].damage,2.3);assert.equal(LOOT_STATS['t6-body'].armor,13.5);assert.equal(pickBossLoot(6,.999),'t6-hat');
  assert.deepEqual(gearSkin('t2-hand'),['ice','spear']);paintGearStrike(fx.find(f=>f.kind==='gear-strike'));
  leaveNightmare();assert.equal(localZones.length,0);assert.equal(localTrail,null);
 }

@@ -14,7 +14,7 @@ class Roll:
     def __init__(self,n):
         self.n=n
     def randrange(self,end):
-        assert end==100
+        assert end==sum(w for _,w in POOL_WEIGHTS)
         return self.n
     @staticmethod
     def choice(items):
@@ -22,7 +22,7 @@ class Roll:
 
 seen=set()
 for tier in EFFECTIVE_TIERS:
-    counts=Counter(boss_item_kind(tier,Roll(n)) for n in range(100))
+    counts=Counter(boss_item_kind(tier,Roll(n)) for n in range(sum(w for _,w in POOL_WEIGHTS)))
     assert counts=={f't{tier}-{slot}':w for slot,w in POOL_WEIGHTS}
     assert all(CATALOG[k]==k.split('-')[1] for k in counts) and seen.isdisjoint(counts)
     seen.update(counts)
@@ -95,8 +95,8 @@ def run(path):
             for tier,strength in EFFECTIVE_TIERS.items():
                 full={s:_item(f't{tier}-{s}') for s in CATALOG.values()}
                 fixture={'item_inventory':{'equipped':full},'loot_ui':True,'expansion_ui':True,'school_ui':True,'hp':100}
-                assert armor_points(fixture)==min(30,strength*6)
-                assert hurt_player(fixture,10)==round(90+min(30,strength*6)*.1,6)
+                assert armor_points(fixture)==min(30,strength*5)
+                assert hurt_player(fixture,10)==round(90+min(30,strength*5)*.1,6)
                 fixture['loot_ui']=False
                 assert hurt_player(fixture,10)==90
             assert armor_points(p)==EFFECTIVE_TIERS[7]*3
@@ -110,20 +110,20 @@ def run(path):
             m=g.make_mob(r,p,False,1,now);m.update(x=180,y=254,hp=10)
             r['mobs']=[m]
             g.combat(r,now,0)
-            assert p['hp']==95.1          # ordinary hit: 7 * 70%
+            assert p['hp']==94.75         # ordinary hit: 7 * 75%
             r['mobs']=[]
             p.update(inv=0,hp=100)
             r['warnings']=[dict(kind='web',x=180,y=245,r=36,damage=16,start=now-.1,at=now)]
             g.combat(r,now,0)
-            assert p['hp']==88.8          # boss hit: 16 * 70%
+            assert p['hp']==88            # boss hit: 16 * 75%
             p.update(inv=0,hp=100)
             r['warnings']=[dict(kind='meteor',x=180,y=245,r=36,damage=18,start=now-.1,at=now)]
             g.combat(r,now,0)
-            assert p['hp']==87.4          # environmental meteor: 18 * 70%
+            assert p['hp']==86.5          # environmental meteor: 18 * 75%
             p.update(inv=0,hp=100)
             r['hazards']=[dict(kind='puddle',x=180,y=245,r=26,start=now-.1,end=now+2,ready={})]
             g.combat(r,now,0)
-            assert p['hp']==95.8          # puddle tick: 6 * 70%
+            assert p['hp']==95.5          # puddle tick: 6 * 75%
             r['hazards']=[]
             p.update(inv=0,hp=55)
             r['drops']=[dict(x=180,y=245,end=now+10)]

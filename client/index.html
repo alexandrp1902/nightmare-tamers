@@ -233,6 +233,7 @@ main.focus-game #inventoryToggle{top:126px}
 #bagTabs{display:flex;gap:6px;margin:9px 0 6px}
 #bagTabs button[aria-pressed=true]{background:#ffe0a2;color:#262140}
 #equipmentCells,#itemCells{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#equipmentCells{grid-template-columns:repeat(4,minmax(0,1fr))}
 #itemCells{grid-template-columns:repeat(4,minmax(0,1fr))}
 .gear-cell{border:1px solid #73729a;border-radius:10px;background:linear-gradient(#39365a,#232847);color:#f9ebcd;padding:5px 2px;min-width:0;text-align:center;display:grid;justify-items:center;align-content:start;gap:2px;min-height:64px;font-size:10px;line-height:1.16;overflow-wrap:anywhere}
 .gear-cell[aria-pressed=true]{border-color:#f4cc8e;background:#635372;box-shadow:inset 0 0 0 1px #f4cc8e}.gear-cell span:first-child{font-size:25px;line-height:30px;color:#ffdbad}
@@ -2202,11 +2203,11 @@ function avatarHands(look){
 }
 function decodeAvatar(look){
  const full=avatarLayers(look), bare=avatarLayers(look,true).at(-1);
- return Promise.all([...full,bare,...avatarHands(look)].map(([markup,x,y,osc])=>new Promise(resolve=>{
+ return Promise.all([...full,bare,...avatarHands(look),avatarLayers({...look,hat:0}).at(-1)].map(([markup,x,y,osc])=>new Promise(resolve=>{
   const img=new Image();img.onload=()=>resolve({img,x,y,osc});img.onerror=()=>resolve(null);
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="250" viewBox="0 0 240 250">'+markup+'</svg>');
  }))).then(decoded=>{
-  const out=decoded.slice(0,6);out.bare=decoded[6];out.hands=decoded.slice(7,9);out.skin=skins[look.skin];
+  const out=decoded.slice(0,6);out.bare=decoded[6];out.hands=decoded.slice(7,9);out.unhatted=decoded[9];out.skin=skins[look.skin];
   return out.every(Boolean)?out:null
  })
 }
@@ -2290,11 +2291,10 @@ function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
  const grip={x:arm.x+dx*Math.cos(ang)-dy*Math.sin(ang),y:arm.y+dx*Math.sin(ang)+dy*Math.cos(ang),angle:ang};
  const sleeves=!!(equip?.body&&parts.hands?.every(Boolean)&&art?.ready?.(equip.body,{city,stage:"sleeve"})&&art.ready(equip.body,{city,stage:"body"}));
  if(!equip){parts.forEach(base);return}
- if(equip.cloak&&!draw(equip.cloak,'back'))paintGearParts({cloak:equip.cloak},'back',a,swing);
+ if(equip.cloak&&!draw(equip.cloak,'back')){ctx.save();ctx.beginPath();ctx.rect(0,0,240,235);ctx.clip();paintGearParts({cloak:equip.cloak},'back',a,swing);ctx.restore();}
  for(let i=0;i<5;i++){
   const p=parts[i];
   if(i===4&&draw(equip.body,'body'))continue;
-  if(i<2&&draw(equip.legs,'legs',{side:i===0?-1:1,pivot:p.x}))continue;
   if((i===2||i===3)&&sleeves){
    const side=i===2?-1:1;
    draw(equip.body,'sleeve',{side,pivot:{x:p.x,y:p.y,angle:angle(p,i)},skin:parts.skin});
@@ -2305,7 +2305,7 @@ function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
  }
  const head=art?.compose?.(equip,city);
  if(head&&art.ready(head.id,{city,stage:head.stage})){
-  if(head.face){if(head.low){ctx.save();ctx.beginPath();ctx.rect(79,80,82,69);ctx.clip();}base(parts.bare||parts[5],5);if(head.low)ctx.restore();}
+  if(head.face){if(head.low){ctx.save();ctx.beginPath();ctx.rect(79,80,82,69);ctx.clip();}base(head.hair?(parts.unhatted||parts.bare||parts[5]):(parts.bare||parts[5]),5);if(head.low)ctx.restore();}
   draw(head.id,head.stage);
  }else base(parts[5],5);
  if(equip.hand&&!draw(equip.hand,'hand',{grip}))paintGearParts({hand:equip.hand},'front',a,swing);
@@ -2969,10 +2969,10 @@ function trackRemote(n,p,sec,now){
    prior.samples.push(sample);
    if(prior.samples.length>10)prior.samples.shift();
   }
-  prior.hp=p.hp;prior.equipment=p.equipment??null;prior.auraBoost=p.auraBoost||0;return;
+  prior.hp=p.hp;prior.equipment=p.equipment?activeEquipment(p.equipment):null;prior.auraBoost=p.auraBoost||0;return;
  }
  const look=characterLook(p.look,(p.color||0)*13);
- n.peers.set(p.id,{id:p.id,hp:p.hp,sx:p.x,sy:p.y,equipment:p.equipment??null,auraBoost:p.auraBoost||0,face:p.face||1,phase:0,pace:0,samples:[sample],look,rig:decodedRig(look)});
+ n.peers.set(p.id,{id:p.id,hp:p.hp,sx:p.x,sy:p.y,equipment:p.equipment?activeEquipment(p.equipment):null,auraBoost:p.auraBoost||0,face:p.face||1,phase:0,pace:0,samples:[sample],look,rig:decodedRig(look)});
 }
 function trackEnemy(n,m,time){
  let q=n.actors.get(m.id);
@@ -3085,23 +3085,22 @@ const GEAR_META={
  'moon-wand':['hand','Карандаш','Лунный жезл','✦','#e8b9ff'],
  'mist-cape':['cloak','Плед','Плащ тумана','◒','#a490f8'],
  'star-hat':['hat','Дуршлаг','Шляпа звёзд','✪','#ffda89'],
- 'trail-pants':['legs','Пижама','Штаны следопыта','▥','#8bdcc5'],
  'dream-shirt':['body','Рубашка','Куртка укротителя','❖','#86b4ef'],
  'pillow-armor':['body','Подушка','Звёздный доспех','✺','#ffc78f']
-}, GEAR_SLOTS={hand:'Рука',cloak:'Плащ',hat:'Голова',legs:'Ноги',body:'Туловище'};
+}, GEAR_SLOTS={hand:'Рука',cloak:'Плащ',hat:'Голова',body:'Туловище'};
 const BASE_GEAR_IDS=Object.keys(GEAR_META);
-const LOOT_WEIGHTS={hand:30,body:22,cloak:18,hat:16,legs:14};
+const LOOT_WEIGHTS={hand:30,body:22,cloak:18,hat:16};
 const LOOT_COLORS=['#c6b3ef','#a8ceff','#8bdeab','#ffc490','#e6aeff','#baff84','#f5afd2'];
 const LOOT_NAMES=[
- [['Ивовый меч','Ивовый меч'],['Школьный жилет','Жилет паутинки'],['Лёгкий плед','Плащ тихих нитей'],['Шапка с помпоном','Шапка паутинщика'],['Клетчатые штаны','Брюки тихого шага']],
- [['Большой карандаш','Копьё Лунных крыш'],['Подушка в полоску','Доспех лунного стража'],['Звёздное одеяло','Плащ ночного дозора'],['Синий дуршлаг','Лунный колпак'],['Тёмные джинсы','Брюки лунной тени']],
- [['Садовая лопатка','Топор Змеиного сада'],['Садовый фартук','Панцирь изумрудной чешуи'],['Зелёное полотенце','Мантия садовых троп'],['Панама с листиком','Корона из лиан'],['Зелёная пижама','Поножи изумрудной тропы']],
- [['Длинная линейка','Грозовое копьё фонарщика'],['Большая подушка','Доспех Костяного короля'],['Тёплая накидка','Плащ фонарщика'],['Кастрюлька','Шлем янтарного дозора'],['Полосатая пижама','Поножи янтарных улиц']],
- [['Кухонная ложка','Меч Зеркального квартала'],['Чехол от подушки','Доспех отражений'],['Плюшевое одеяло','Мантия тысячи зеркал'],['Шапка с блёстками','Корона двойника'],['Пижама в звёздах','Поножи зеркальной тропы']],
- [['Телескоп-игрушка','Луч зелёных звёзд'],['Спортивный жилет','Скафандр навигатора'],['Плед с ракетой','Плащ орбиты'],['Шлем велосипедиста','Шлем звёздного разведчика'],['Штаны с нашивками','Ботфорты лунного шага']],
- [['Чертёжная линейка','Меловой жезл'],['Классный жилет','Доспех первого урока'],['Фартук дежурного','Мантия перемены'],['Очки в футляре','Колпак отличника'],['Спортивные брюки','Поножи звонка']]
+ [['Ивовый меч','Ивовый меч'],['Школьный жилет','Жилет паутинки'],['Лёгкий плед','Плащ тихих нитей'],['Шапка с помпоном','Шапка паутинщика']],
+ [['Большой карандаш','Копьё Лунных крыш'],['Подушка в полоску','Доспех лунного стража'],['Звёздное одеяло','Плащ ночного дозора'],['Синий дуршлаг','Лунный колпак']],
+ [['Садовая лопатка','Топор Змеиного сада'],['Садовый фартук','Панцирь изумрудной чешуи'],['Зелёное полотенце','Мантия садовых троп'],['Панама с листиком','Корона из лиан']],
+ [['Длинная линейка','Грозовое копьё фонарщика'],['Большая подушка','Доспех Костяного короля'],['Тёплая накидка','Плащ фонарщика'],['Кастрюлька','Шлем янтарного дозора']],
+ [['Кухонная ложка','Меч Зеркального квартала'],['Чехол от подушки','Доспех отражений'],['Плюшевое одеяло','Мантия тысячи зеркал'],['Шапка с блёстками','Корона двойника']],
+ [['Телескоп-игрушка','Луч зелёных звёзд'],['Спортивный жилет','Скафандр навигатора'],['Плед с ракетой','Плащ орбиты'],['Шлем велосипедиста','Шлем звёздного разведчика']],
+ [['Чертёжная линейка','Меловой жезл'],['Классный жилет','Доспех первого урока'],['Фартук дежурного','Мантия перемены'],['Очки в футляре','Колпак отличника']]
 ];
-const LOOT_STATS={}, TIER_ICONS={hand:'⚔',body:'❖',cloak:'◒',hat:'✪',legs:'▥'};
+const LOOT_STATS={}, TIER_ICONS={hand:'⚔',body:'❖',cloak:'◒',hat:'✪'};
 for(let i=0;i<LOOT_NAMES.length;i++)Object.keys(LOOT_WEIGHTS).forEach((slot,j)=>{
  const tier=i+1,power=tier===6?4.5:tier===7?5.5:tier,id='t'+tier+'-'+slot;
  GEAR_META[id]=[slot,...LOOT_NAMES[i][j],TIER_ICONS[slot],LOOT_COLORS[i]];
@@ -3142,9 +3141,10 @@ function selectSoloReward(d,value=Math.random(),pick=Math.random(),variant=Math.
 }
 const sourceDream=tier=>dreamSites.find(d=>d.lootTier===tier)||firstDream;
 function pickBossLoot(tier,value=Math.random()){
- let n=clamp(value*100,0,99.999999);
+ const totalWeight=Object.values(LOOT_WEIGHTS).reduce((a,b)=>a+b,0);
+ let n=clamp(value*totalWeight,0,totalWeight-1e-6);
  for(const [slot,weight] of Object.entries(LOOT_WEIGHTS)){if(n<weight)return 't'+tier+'-'+slot;n-=weight}
- return 't'+tier+'-legs'
+ return 't'+tier+'-hat'
 }
 function gearBonus(meta,id=meta.id??'t'+meta.tier+'-'+meta.slot){
  const p=gearPassive(id), e=GEAR_ELEMENT_LABELS[gearSkin(id)[0]];
@@ -3152,13 +3152,17 @@ function gearBonus(meta,id=meta.id??'t'+meta.tier+'-'+meta.slot){
   'Входящий урон −'+meta.armor.toLocaleString('ru-RU')+'%'+(p?.label?' · '+p.label:'');
 }
 function armorSum(e){
- return Object.values(e||{}).reduce((sum,it)=>sum+(statsForGear(it?.kind??it)?.armor||0),0);
+ return Object.keys(GEAR_SLOTS).reduce((sum,slot)=>sum+(statsForGear(e?.[slot]?.kind??e?.[slot])?.armor||0),0);
 }
 function localDamage(amount){player.hp=Math.max(0,player.hp-amount*(1-Math.min(30,armorSum(localGear?.equipped))/100));}
 const GEAR_LOCAL='nightmare-solo-gear:v1';
 const startingStash={x:180,y:245,r:42};
 let inventoryOpen=false,gearTab='bag',gearSelected=null,lootBookTier=1,localGear=null,localPractice=false,localDropLayers={city:[],dream:[]},localSwingAt=0,localSwingEnd=0,localSwingFace=0,localGearNext={},gearUid=0,practiceFilter='hand',practiceAffinity='all',practicePreview=null,practiceCity=false,localGearHealAt=0;
 const gearItems=x=>(refreshGearCatalog(),Array.isArray(x)?x.filter(o=>o&&typeof o.id==='string'&&Object.hasOwn(GEAR_META,o.kind)):[]);
+const activeEquipment=(value,objects=false)=>Object.fromEntries(Object.keys(GEAR_SLOTS).flatMap(slot=>{
+ const item=value?.[slot],kind=objects?item?.kind:item;
+ return typeof kind==='string'&&GEAR_META[kind]?.[0]===slot&&(!objects||typeof item.id==='string')?[[slot,item]]:[];
+}));
 const makeGear=kind=>({kind,id:'local-'+Date.now().toString(36)+'-'+(++gearUid)});
 function initLocalGear(practice=false){
  refreshGearCatalog();practiceFilter='hand';practiceAffinity='all';practiceCity=false;localGearHealAt=0;localPractice=practice;localDropLayers={city:[],dream:[]};localSwingAt=0;localSwingEnd=0;localGearNext={};
@@ -3166,14 +3170,19 @@ function initLocalGear(practice=false){
  localGear=defaults();
  if(!practice)try{
   const old=JSON.parse(localStorage.getItem(GEAR_LOCAL)||'null');
-  if(old){localGear.bag=gearItems(old.bag).slice(0,16);localGear.stash=gearItems(old.stash).slice(0,32);for(const slot in GEAR_SLOTS){const item=gearItems([old.equipped?.[slot]])[0];if(item&&GEAR_META[item.kind][0]===slot)localGear.equipped[slot]=item}}
+  if(old){
+   localGear.bag=gearItems(old.bag).slice(0,16);localGear.stash=gearItems(old.stash).slice(0,32);
+   localGear.equipped=activeEquipment(old.equipped,true);
+   const retired=[...(Array.isArray(old.retired)?old.retired:[]),...(Array.isArray(old.bag)?old.bag:[]),...(Array.isArray(old.stash)?old.stash:[]),old.equipped?.legs];
+   localGear.retired=[...new Map(retired.filter(it=>typeof it?.id==='string'&&/^(?:trail-pants|t[1-7]-legs|g2-legs-[a-z]+)$/.test(it.kind)).map(it=>[it.id,it])).values()];
+  }
  }catch(_){}
 }
 function keepLocalGear(){if(!localPractice)try{localStorage.setItem(GEAR_LOCAL,JSON.stringify(localGear))}catch(_){}}
 function inventoryState(){return net?net.gear??null:localGear}
 function currentGear(){
  refreshGearCatalog();
- if(net?.s?.me?.equipment)return net.s.me.equipment;
+ if(net?.s?.me?.equipment)return activeEquipment(net.s.me.equipment);
  const o=inventoryState()?.equipped;if(!o)return null;
  return Object.fromEntries(Object.entries(o).map(([slot,it])=>[slot,it?.kind??null]))
 }
@@ -3300,7 +3309,8 @@ function itemAction(op,id){
  keepLocalGear();if(inventoryOpen)renderInventory();return true;
 }
 function applyInventorySnapshot(n,s){
- const old=n.gear;const next=s.inventory??null,fp=JSON.stringify(next);
+ const old=n.gear,input=s.inventory;refreshGearCatalog();
+ const next=input?{...input,bag:gearItems(input.bag),stash:gearItems(input.stash),equipped:activeEquipment(input.equipped,true)}:null,fp=JSON.stringify(next);
  n.stashSpot=s.stashPosition??null;n.groundGear=gearItems(s.groundItems);
  if(n.gearFingerprint!==fp){n.gear=next;n.gearFingerprint=fp;if(inventoryOpen)renderInventory();}
  if(s.inventoryResult?.error){
@@ -3470,11 +3480,6 @@ function paintGearParts(e,stage,a,swing){
  if(stage==='back'&&e.cloak){
   outlinePath([[91,134],[148,134],[168,219],[121,212],[74,224]],twilight?hue('cloak','#6654b1')+'c7':'#a08fba','#332841',4);
   line(88,199,117,208,twilight?'#cdb5ff':'#e9cda8',3);line(128,208,155,199,twilight?'#cdb5ff':'#e9cda8',3);
- }
- if(stage==='legs'&&e.legs)for(const side of [-1,1]){
-  ctx.save();ctx.translate(120+side*17,189);ctx.rotate(a*side);
-  outlinePath([[-11,-3],[10,-4],[10,24],[-12,24]],twilight?hue('legs','#518c87'):'#b68caa','#39334a',2);
-  line(-8,18,7,18,twilight?'#9cf3da':'#ffe7bd',2);ctx.restore();
  }
  if(stage!=='front')return;
  if(e.body){
