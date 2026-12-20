@@ -353,6 +353,18 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
  assert.deepEqual(gearSkin('t2-hand'),['ice','spear']);paintGearStrike(fx.find(f=>f.kind==='gear-strike'));
  leaveNightmare();assert.equal(localZones.length,0);assert.equal(localTrail,null);
 }
+// Desktop attacks cast the bound spell immediately, without entering touch targeting mode.
+{
+ progression=false;sets.light=['ray','ice','wave','shield'];$('mage').value='light';begin(45);testEnter();mobs=[];
+ const p={x:player.x+66,y:player.y+22};
+ assert.equal(buttons.children.map(b=>b.dataset.hotkey).join('|'),DESKTOP_KEYS.join('|'));
+ desktopAttack(0,p);assert.ok(cd.ray>t);assert.equal(cast,'');
+ desktopAttack(1,p);assert.ok(cd.ice>t);assert.equal(marks.length,1);
+ desktopAttack(DESKTOP_CODES.KeyQ,p);assert.ok(cd.wave>t);
+ desktopAttack(DESKTOP_CODES.KeyE,p);assert.ok(cd.shield>t);
+ cd={};inventoryOpen=true;desktopAttack(0,p);inventoryOpen=false;assert.equal(cd.ray,undefined);
+ leaveNightmare();
+}
 const old=t; await toggleScreen();assert.equal(focusGame,true);assert.equal($('screenHelp').hidden,false);closeScreenHelp();await toggleScreen();assert.equal(focusGame,false);assert.equal(t,old);
 document.fullscreenEnabled=true;gameRoot.requestFullscreen=async()=>{document.fullscreenElement=gameRoot};document.exitFullscreen=async()=>{document.fullscreenElement=null};await toggleScreen();assert.equal(document.fullscreenElement,gameRoot);await toggleScreen();assert.equal(document.fullscreenElement,null);assert.equal(t,old)})();
 `,box);

@@ -110,6 +110,9 @@ main.focus-game #skillsToggle{top:58px}
 .skill-node{width:100%;padding:7px 3px;min-height:36px;border:1px solid var(--tone);border-radius:8px;background:#3b3555;color:var(--tone);font-size:11px;font-weight:800}
 .skill-node:disabled{opacity:.58;cursor:default}
 .spell.empty{opacity:.43;border-style:dashed}
+.desktop-spells .spell[data-hotkey]{position:relative;padding-left:9px;padding-right:9px}
+.desktop-spells .spell[data-hotkey]::after{content:attr(data-hotkey);position:absolute;top:3px;right:4px;padding:2px 4px;border:1px solid #aaa8cb70;border-radius:4px;background:#1a2038df;color:#fff4d1;font:700 9px/1 system-ui;pointer-events:none;z-index:2}
+.desktop-spells .spell.empty[data-hotkey]::after{color:#e1dbec}
 #bossBar{position:absolute;z-index:1;top:54px;left:50%;transform:translateX(-50%);width:min(70%,284px);padding:5px 10px 7px;border-radius:12px;border:1px solid #e79abb;background:#251838ee;text-align:center;pointer-events:none;color:#ffe1ed;font-size:12px}
 #bossBar progress{display:block;width:100%;height:9px;margin-top:4px;appearance:none;border:0;border-radius:10px;overflow:hidden;background:#493551;accent-color:#fd84ae}
 #bossBar progress::-webkit-progress-bar{background:#493551}#bossBar progress::-webkit-progress-value{background:#fd84ae}#bossBar progress::-moz-progress-bar{background:#fd84ae}
@@ -601,7 +604,7 @@ function updateCamera(w,h,wide){
 const player={x:W/2,y:H*.57,hp:100,face:1}, stick={id:null,x:0,y:0}, key={};
 function nativeFullscreen(){return document.fullscreenElement||document.webkitFullscreenElement}
 function screenState(){const on=!!nativeFullscreen()||focusGame;const b=$('screen'), name=on?'Выйти из полноэкранного режима':'На весь экран';b.textContent=on?'×':'⛶';b.title=name;b.setAttribute('aria-label',name);b.setAttribute('aria-pressed',String(on));gameRoot.classList.toggle('focus-game',focusGame)}
-function stopContacts(){resetInput();finger=null;aim=null}
+function stopContacts(){resetInput();finger=null;aim=null;mouseCursor=null}
 function closeScreenHelp(){$('screenHelp').hidden=true;last=0;$('screen').focus()}
 function onFullscreenChange(){const now=!!nativeFullscreen();if(hadNative&&!now)focusGame=false;hadNative=now;stopContacts();screenState()}
 async function toggleScreen(){if(fullBusy)return;stopContacts();const native=nativeFullscreen(),exit=document.exitFullscreen||document.webkitExitFullscreen;
@@ -622,15 +625,55 @@ function readStick(e){let r=$('stick').getBoundingClientRect(),x=(e.clientX-r.le
 $('stick').addEventListener('pointerdown',e=>{if(mode!=='play'||stick.id!==null)return;e.preventDefault();stick.id=e.pointerId;$('stick').setPointerCapture(e.pointerId);readStick(e)});
 $('stick').addEventListener('pointermove',e=>{if(stick.id===e.pointerId)readStick(e)});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])$('stick').addEventListener(event,e=>{if(stick.id===e.pointerId){stick.id=null;moveStick(0,0)}});
-let aim=null, finger=null;
+const DESKTOP_KEYS=Object.freeze(['ЛКМ','ПКМ','Q','E']), DESKTOP_CODES=Object.freeze({KeyQ:2,KeyE:3});
+const pointerMode=typeof matchMedia==='function'?matchMedia('(hover: hover) and (pointer: fine)'):null;
+let desktopInput=!!pointerMode?.matches, mouseCursor=null, aim=null, finger=null;
+function desktopControls(on){if(desktopInput===on)return;desktopInput=on;gameRoot.classList.toggle('desktop-spells',on);}
+gameRoot.classList.toggle('desktop-spells',desktopInput);
+gameRoot.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')desktopControls(true);else if(e.pointerType==='touch'||e.pointerType==='pen')desktopControls(false);},{capture:true});
 function point(e){const r=c.getBoundingClientRect();return{x:cam.x+(e.clientX-r.left)*cam.span/r.width,y:cam.y+(e.clientY-r.top)*cam.high/r.height}}
-c.addEventListener('pointerdown',e=>{if(mode!=='play'||treeOpen||inventoryOpen||finger!==null)return;e.preventDefault();finger=e.pointerId;aim=point(e);c.setPointerCapture(e.pointerId)});
-c.addEventListener('pointermove',e=>{if(mode==='play'&&(finger===e.pointerId||e.pointerType==='mouse'))aim=point(e)});
+function combatInputBlocked(){return mode!=='play'||treeOpen||inventoryOpen||roomPaused()||!$('screenHelp').hidden}
+function mapMob(q){return mobs.filter(m=>!m.gone&&m.hp>0&&dist(m.x,m.y,q.x,q.y)<(m.boss?43:28)).sort((a,b)=>dist(a.x,a.y,q.x,q.y)-dist(b.x,b.y,q.x,q.y))[0]}
+function aimFallback(){const m=closestTarget(135);return m?{x:m.x,y:m.y}:{x:player.x+(player.face||1)*85,y:player.y}}
+function desktopAttack(slot,q){
+ if(combatInputBlocked()||rewardPhase()||!twilight)return;
+ const k=slots[slot];if(!k)return;
+ const pos=q||(mouseCursor?point(mouseCursor):aimFallback());
+ const type=sp[k][3];
+ if(type==='target'){const m=mapMob(pos);if(m)target=m.id;
+  const ally=net&&[...net.peers.values()].filter(p=>p.hp>0&&dist(p.sx,p.sy,pos.x,pos.y)<21).sort((a,b)=>dist(a.sx,a.sy,pos.x,pos.y)-dist(b.sx,b.sy,pos.x,pos.y))[0];if(ally)allyTarget=ally.id;
+ }
+ press(k,type==="line"||type==="ground"||type==="target"?pos:player);
+}
+c.addEventListener('pointerdown',e=>{
+ if(combatInputBlocked())return;
+ if(e.pointerType==='mouse'){
+  if(e.button!==0&&e.button!==2)return;
+  e.preventDefault();desktopControls(true);mouseCursor={clientX:e.clientX,clientY:e.clientY};
+  const q=point(mouseCursor);
+  if(e.button===0&&(tapGroundItem(q)||(!twilight&&(tapStash(q)||tapDream(q)))))return;
+  desktopAttack(e.button===0?0:1,q);return;
+ }
+ if(finger!==null)return;e.preventDefault();finger=e.pointerId;aim=point(e);c.setPointerCapture(e.pointerId);
+});
+c.addEventListener('pointermove',e=>{if(mode!=='play')return;if(e.pointerType==='mouse'){desktopControls(true);mouseCursor={clientX:e.clientX,clientY:e.clientY};aim=point(e)}else if(finger===e.pointerId)aim=point(e)});
 c.addEventListener('pointerup',e=>{if(finger!==e.pointerId)return;finger=null;const q=point(e);if(mode!=='play'||treeOpen||inventoryOpen)return;if(tapGroundItem(q)||(!twilight&&tapStash(q)))return;if(!twilight&&tapDream(q))return;const ally=net&&twilight&&[...net.peers.values()].filter(p=>p.hp>0&&dist(p.sx,p.sy,q.x,q.y)<21).sort((a,b)=>dist(a.sx,a.sy,q.x,q.y)-dist(b.sx,b.sy,q.x,q.y))[0];if(ally){allyTarget=ally.id;if(!cast||sp[cast][3]==='line'){hint('Союзник выбран',1.4);return}}if(cast){if((cd[cast]||0)>t){hint('Заклинание ещё отдыхает',.55);return}fire(cast,q);return}const m=mobs.filter(m=>dist(m.x,m.y,q.x,q.y)<(m.boss?43:28)).sort((a,b)=>dist(a.x,a.y,q.x,q.y)-dist(b.x,b.y,q.x,q.y))[0];target=m?.id??null;if(m)hint(m.boss?dreamInfo().boss+' · цель':dreamInfo().mob+' · цель',1.5)});
 for(const ev of ['pointercancel','lostpointercapture'])c.addEventListener(ev,e=>{if(finger===e.pointerId){finger=null;aim=null}});
-addEventListener('keydown',e=>{if(roomPaused()){if(e.code==='Escape'&&!e.repeat){e.preventDefault();requestDreamPause('resume')}return}if(inventoryOpen){if(e.code==='Escape'||e.code==='KeyI')closeInventory();return}if(mode==='play'&&e.code==='KeyI'&&!e.repeat){e.preventDefault();openInventory();return}if(treeOpen){if(e.code==='Escape')closeTree();return}if(!$('screenHelp').hidden){if(e.code==='Escape')closeScreenHelp();return}if(mode!=='play')return;let k=e.code;if(/^(Arrow|Key[WASD]|Digit[1-4])/.test(k))e.preventDefault();key[k]=true;if(!e.repeat&&/^Digit[1-4]$/.test(k))press(slots[+k.at(-1)-1]);if(!e.repeat&&k==='Escape'){if(cast)cast='';else pause()}});
+addEventListener('keydown',e=>{
+ if(e.isComposing||e.target?.closest?.('input,textarea,select,[contenteditable]'))return;
+ if(roomPaused()){if(e.code==='Escape'&&!e.repeat){e.preventDefault();requestDreamPause('resume')}return}
+ if(inventoryOpen){if(e.code==='Escape'||e.code==='KeyI')closeInventory();return}
+ if(treeOpen){if(e.code==='Escape')closeTree();return}
+ if(!$('screenHelp').hidden){if(e.code==='Escape')closeScreenHelp();return}
+ if(mode!=='play')return;const k=e.code;
+ if(Object.hasOwn(DESKTOP_CODES,k)){if(e.altKey||e.ctrlKey||e.metaKey)return;e.preventDefault();desktopControls(true);if(!e.repeat)desktopAttack(DESKTOP_CODES[k]);return}
+ if(k==='KeyI'&&!e.repeat){e.preventDefault();openInventory();return}
+ if(/^(Arrow|Key[WASD]|Digit[1-4])/.test(k))e.preventDefault();key[k]=true;
+ if(!e.repeat&&/^Digit[1-4]$/.test(k))press(slots[+k.at(-1)-1]);
+ if(!e.repeat&&k==='Escape'){if(cast)cast='';else pause()}
+});
 const orientation=typeof matchMedia==='function'?matchMedia('(orientation: landscape)'):null;
-orientation?.addEventListener?.('change',()=>{resetInput();finger=null;aim=null});
+orientation?.addEventListener?.('change',stopContacts);
 addEventListener('keyup',e=>{delete key[e.code]});function stopInvisibleInput(){if(net){stopContacts();return}if(mode==='play')pause()}
 addEventListener('blur',stopInvisibleInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopInvisibleInput()});
 function hint(s,len=2){tip=s;tipUntil=t+len}
@@ -640,12 +683,12 @@ function syncSpellButton(button,k){
  button.dataset.spellFacts=key;button.title=sp[k][1]+' · '+spellFacts(k,true,!!net).text;
  button.setAttribute('aria-label',button.title);
 }
-function bindSlots(){buttons.replaceChildren();for(const k of slots){const b=document.createElement('button');if(!k){b.disabled=true;b.className='spell empty';b.textContent='· Пусто';buttons.append(b);continue}b.type='button';b.className='spell';b.dataset.spell=k;syncSpellButton(b,k);b.innerHTML='<i aria-hidden="true">'+sp[k][0]+'</i><span>'+sp[k][1]+'</span><strong hidden></strong>';// iOS may not dispatch click for a non-primary touch during stick capture.
+function bindSlots(){buttons.replaceChildren();for(const [i,k] of slots.entries()){const b=document.createElement('button');b.dataset.hotkey=DESKTOP_KEYS[i];if(i>=2)b.setAttribute('aria-keyshortcuts',DESKTOP_KEYS[i]);if(!k){b.disabled=true;b.className='spell empty';b.textContent='· Пусто';buttons.append(b);continue}b.type='button';b.className='spell';b.dataset.spell=k;syncSpellButton(b,k);b.innerHTML='<i aria-hidden="true">'+sp[k][0]+'</i><span>'+sp[k][1]+'</span><strong hidden></strong>';// iOS may not dispatch click for a non-primary touch during stick capture.
 let directPointer=false;
 b.addEventListener('pointerdown',e=>{if(e.button>0)return;directPointer=e.pointerType==='touch'||e.pointerType==='pen';if(directPointer){e.preventDefault();press(k)}});
 b.addEventListener('click',e=>{if(e.detail===0||(!directPointer&&!e.sourceCapabilities?.firesTouchEvents))press(k);directPointer=false});
 buttons.append(b)}}
-function press(k){if(mode!=='play'||treeOpen||inventoryOpen||!k||!slots.includes(k))return;if(!twilight||rewardPhase()){if(!twilight)hint('Магия доступна только в кошмаре');return}const type=sp[k][3];if(type==='line'||type==='ground'){cast=cast===k?'':k;aim=null;tipUntil=0;return}if((cd[k]||0)>t){hint('Заклинание ещё отдыхает');return}fire(k,player)}
+function press(k,at=null){if(mode!=='play'||treeOpen||inventoryOpen||!k||!slots.includes(k))return;if(!twilight||rewardPhase()){if(!twilight)hint('Магия доступна только в кошмаре');return}const type=sp[k][3];if((type==='line'||type==='ground')&&!at){cast=cast===k?'':k;aim=null;tipUntil=0;return}if((cd[k]||0)>t){hint('Заклинание ещё отдыхает');return}fire(k,at||player)}
 function hit(m,damage,knock=0){if(emergeProgress(m)<1)return;m.hp-=damage;m.flash=t+.15;if(knock&&!m.boss){let a=Math.atan2(m.y-player.y,m.x-player.x);moveWorld(m,Math.cos(a)*knock,Math.sin(a)*knock,7)}if(m.hp<=0&&!m.gone){m.gone=true;kills++;if(progression)essence.push({x:m.x,y:m.y,ready:t+.42});fx.push({kind:'pop',x:m.x,y:m.y,end:t+.45});if(kills%10===0)drops.push({x:m.x,y:m.y,end:t+16});if(target===m.id)target=null}}
 function fire(k,q){if((cd[k]||0)>t)return;if(net){if(player.hp>0&&twilight){networkAction('cast',{spell:k,x:q.x,y:q.y,target,ally:allyTarget});aim=null;}return;}const spellStart=activateSustained(k,q),upgraded=spellStart===null?newMagic(k,q):spellStart,extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59&&k==='ice')hit(m,spellDirectDamage(k));aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
 if(['ray','shadow','fire','frostline','voltline'].includes(k)){const len=dist(q.x,q.y,player.x,player.y);if(len<10){hint('Покажи направление чуть дальше');return}const dx=(q.x-player.x)/len,dy=(q.y-player.y)/len;fx.push({kind:'ray',color:k==='shadow'?'#c084fa':k==='fire'?'#ffa266':'#fff0a8',x:player.x,y:player.y,ex:player.x+dx*250,ey:player.y+dy*250,end:t+.32});elementalBeam(k,player.x,player.y,player.x+dx*250,player.y+dy*250);for(const m of mobs){const x=m.x-player.x,y=m.y-player.y;if(x*dx+y*dy>=0&&x*dx+y*dy<=250&&Math.abs(x*dy-y*dx)<(m.boss?34:21)&&sight(player.x,player.y,m.x,m.y)){if(k==='frostline')m.chill=t+2.6+bonus(k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,spellText[k][2],6,22)}sparkBurst(player.x,player.y,spellText[k][2],8,21)}}
