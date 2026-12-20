@@ -323,7 +323,7 @@ main.focus-game #inventoryToggle{top:126px}
 <script src="./mob-frame-art.js?v=1" defer></script>
 <script src="./gear-v2-data.js?v=1" defer></script>
 <script src="./ward-unique-map.js?v=6" defer></script>
-<script src="./gear-image-art.js?v=11" defer></script>
+<script src="./gear-image-art.js?v=12" defer></script>
 <script src="./town-rig.js" defer></script>
 <script>
 'use strict';
@@ -2288,7 +2288,7 @@ function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
   ctx.save();ctx.translate(part.x,part.y);ctx.rotate(angle(part,i));ctx.drawImage(part.img,-part.x,-part.y);ctx.restore();
  };
  const arm=parts[3],ang=angle(arm,3),dx=(arm.x-120)*.6,dy=42;
- const fittedCoat=!city&&(equip?.body==='t7-body'||equip?.body==='dream-shirt');
+ const fittedCoat=!city&&(equip?.body==='t7-body'||equip?.body==='dream-shirt'||equip?.body==='g2-body-steel');
  const grip={x:arm.x+dx*Math.cos(ang)-dy*Math.sin(ang),y:arm.y+dx*Math.sin(ang)+dy*Math.cos(ang),angle:ang};
  const sleeves=!!(equip?.body&&parts.hands?.every(Boolean)&&art?.ready?.(equip.body,{city,stage:"sleeve"})&&art.ready(equip.body,{city,stage:"body"}));
  if(!equip){parts.forEach(base);return}

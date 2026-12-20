@@ -480,9 +480,17 @@ const tailoredShoulders=new Set(['dream-shirt','t2-body','t7-body','g2-body-stee
  'g2-body-ice','g2-body-storm','g2-body-light','g2-body-dark']);
 function placeBody(g,p,d,opts){
  const box=d.box||(opts.city?cityBodyCut[opts.id]:fittedDreamBodies[opts.id])||bodyBoxes[d.shape]||[56,119,128,92];
- if(!(d.unique&&(opts.city?tailoredShoulders.has(opts.id):(opts.id==='t7-body'||opts.id==='dream-shirt')))){fit(g,p,...box);return;}
+ if(!(d.unique&&(opts.city?tailoredShoulders.has(opts.id):(opts.id==='t7-body'||opts.id==='dream-shirt'||opts.id==='g2-body-steel')))){fit(g,p,...box);return;}
  const [x,y,w,h]=box,k=Math.min(w/p.w,h/p.h),sw=p.w*k,sh=p.h*k;
  const left=x+(w-sw)/2,top=y+(h-sh)/2;
+ // Separate the shoulder plates from this steel cuirass; the sleeve sprite has both the plate and the arm.
+ if(!opts.city&&opts.id==='g2-body-steel'){
+  const u=(n)=>left+sw*n,v=(n)=>top+sh*n;
+  g.beginPath();g.moveTo(u(.24),v(0));g.lineTo(u(.76),v(0));g.lineTo(u(.72),v(.12));
+  g.lineTo(u(.72),v(.39));g.lineTo(u(.85),v(.56));g.lineTo(u(1),v(.85));g.lineTo(u(1),v(1));
+  g.lineTo(u(0),v(1));g.lineTo(u(0),v(.85));g.lineTo(u(.15),v(.56));g.lineTo(u(.28),v(.39));g.lineTo(u(.28),v(.12));g.closePath();g.clip();
+  fit(g,p,...box);return;
+ }
  // Open the armholes in screen space: behind this cut are the animated sleeve layers.
  g.beginPath();g.moveTo(left,top);g.lineTo(left+sw,top);
  g.lineTo(left+sw*.91,top+sh*.20);g.quadraticCurveTo(left+sw*.80,top+sh*.31,left+sw*.83,top+sh*.58);
@@ -507,7 +515,7 @@ function draw(ctx,opts){
    ctx.rotate(-.37);
    if(d.short||d.bare){ctx.beginPath();ctx.moveTo(0,d.bare?2:16);ctx.lineTo(0,44);ctx.lineCap="round";ctx.lineWidth=17;ctx.strokeStyle="#342839";ctx.stroke();ctx.lineWidth=13;ctx.strokeStyle=opts.skin||"#c99870";ctx.stroke();}
    if(d.bare)return true;
-   const w=Math.min(d.short?27:32, Math.max(18,h*p.w/p.h));
+   const w=!opts.city&&opts.id==='g2-body-steel'?36:Math.min(d.short?27:32, Math.max(18,h*p.w/p.h));
    ctx.drawImage(p.elem,p.x,p.y,p.w,p.h,-w/2,-4,w,h);
   }else if(stage==="hand"){
    const grip=opts.grip;
