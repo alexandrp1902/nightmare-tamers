@@ -4,7 +4,10 @@
 const CELL=112, elements=["steel","fire","ice","storm","light","dark"];
 const styles=["sword","axe","spear","wand"], armors=["body","cloak","hat","legs"];
 const labelTable={"g2-body-steel":["Серый свитер","Доспех дворового стража"],"g2-body-fire":["Простая куртка","Кафтан огненной саламандры"],"g2-body-ice":["Светлая футболка","Снежная парка"],"g2-body-storm":["Простая куртка","Куртка янтарной грозы"],"g2-body-light":["Серый свитер","Мантия Хранителя рассвета"],"g2-body-dark":["Простая куртка","Мантия аметистовой ночи"],"g2-hat-steel":["Ведро","Шлем дворового стража"],"g2-hat-fire":["Рыжий капюшон","Капюшон жаркого ветра"],"g2-hat-ice":["Голубая вязаная шапка","Колпак снежной сказки"],"g2-hat-storm":["Фетровая шляпа","Грозовая широкополая шляпа"],"g2-hat-light":["Светлая вязаная шапка","Колпак золотой лампы"],"g2-hat-dark":["Самодельная шляпа","Ведьминская шляпа бархатной тени"]};
-function displayName(id,city){return labelTable[id]?.[city?0:1]||null;}
+function displayName(id,city){
+ const label=manifestView(id,city)?.label;
+ return typeof label==='string'&&label.trim()?label:labelTable[id]?.[city?0:1]||null
+}
 const cityCloth=[0,1,2,1,0,1];
 const bodyStyles=['plate','coat','parka','tunic','robe','mantle'];
 const mainHead=['helmet','low-hood','cap','wizard','mitre','witch'];
@@ -32,7 +35,71 @@ function realItem(id){
 }
 const cell=(name,col,row,detail={})=>({name,col,row,...detail});
 const townCell=(i,detail)=>cell("gear-town",...town[i],detail);
-function resolve(id,{city=false,stage=null}={}){
+function manifestView(id,city){
+ const records=root.NightmareWardrobeManifest?.items;
+ return records&&Object.hasOwn(records,id)?records[id]?.[city?"city":"dream"]:null;
+}
+function sheetGrid(name){
+ const sheets=root.NightmareWardrobeManifest?.sheets;
+ if(sheets&&Object.hasOwn(sheets,name)){
+  const dims=sheets[name];
+  if(Array.isArray(dims)&&dims.length===2&&dims.every(n=>Number.isInteger(n)&&n>=1&&n<=12))return dims;
+  return null
+ }
+ return Object.hasOwn(rows,name)?[3,rows[name]]:null
+}
+function boundedPair(x){
+ return Array.isArray(x)&&x.length===2&&x.every(n=>Number.isFinite(n)&&n>=0&&n<=1)?x:null
+}
+function boundedBox(x){
+ return Array.isArray(x)&&x.length===4&&x.every(Number.isFinite)&&x[2]>0&&x[3]>0?x:null
+}
+const sourceAngles={up:-Math.PI/2,north:-Math.PI/2,"up-right":-Math.PI/4,"top-right":-Math.PI/4,
+ ne:-Math.PI/4,"up-out":-Math.PI/3,right:0,east:0,down:Math.PI/2,south:Math.PI/2,
+ "down-right":Math.PI/4,se:Math.PI/4,left:Math.PI,west:Math.PI,"up-left":-3*Math.PI/4,nw:-3*Math.PI/4,
+ "down-left":3*Math.PI/4,sw:3*Math.PI/4};
+function facingAngle(dir){
+ if(Number.isFinite(dir))return dir;
+ if(typeof dir==='string'&&Object.hasOwn(sourceAngles,dir))return sourceAngles[dir];
+ if(Array.isArray(dir)&&dir.length===2&&dir.every(Number.isFinite)&&Math.hypot(...dir)>0)return Math.atan2(dir[1],dir[0]);
+ return null
+}
+function mappedArt(record,fallback,slot){
+ if(!record||typeof record.asset!=="string")return null;
+ const dims=sheetGrid(record.asset);
+ if(!dims||!Number.isInteger(record.col)||!Number.isInteger(record.row)||
+    record.col<0||record.row<0||record.col>=dims[0]||record.row>=dims[1])return null;
+ let shape=typeof record.shape==="string"?record.shape:fallback?.shape;
+ if(shape==="open")shape=fallback?.closed?"cap":fallback?.shape??"cap";
+ if(shape==="closed")shape="helmet";
+ const closed=slot==="hat"?(shape==="helmet"||shape==="bucket"):false;
+ const open=record.open===true||shape==="hood"||shape==="low-hood";
+ return cell(record.asset,record.col,record.row,{
+  unique:true,slot,shape,style:fallback?.style,closed,open,
+  short:typeof record.short==="boolean"?record.short:fallback?.short,bare:record.bare===true,
+  grip:boundedPair(record.grip),box:boundedBox(record.box),direction:facingAngle(record.direction),
+  rotation:Number.isFinite(record.rotation)?record.rotation:0,
+  label:typeof record.label==="string"?record.label:null
+ });
+}
+function resolve(id,opts={}){
+ const previous=resolveLegacy(id,opts);
+ if(typeof id!=="string")return null;
+ const meta=manifestView(id,!!opts.city), slot=previous?.slot??realItem(id)?.slot;
+ if(!meta||!slot)return previous;
+ if(opts.stage==="sleeve"){
+  if(slot!=="body")return null;
+  const fallback={...previous,shape:meta.shape??previous?.shape};
+  return mappedArt(meta.sleeve,fallback,slot)||previous
+ }
+ if(opts.stage==="hood"||opts.stage==="bodyHood"){
+  if(opts.stage==="hood"&&slot!=="cloak"||opts.stage==="bodyHood"&&slot!=="body")return null;
+  const extra=opts.stage==="bodyHood"?meta.bodyHood??meta.hood:meta.hood;
+  return mappedArt(extra,previous??{shape:"hood"},slot)||previous
+ }
+ return mappedArt(meta,previous,slot)||previous;
+}
+function resolveLegacy(id,{city=false,stage=null}={}){
   if(typeof id!=="string")return null;
   const real=realItem(id),old=legacyWeapons[id],legacy=id.match(/^t([1-7])-(body|cloak|hat|legs)$/);
   const slot=real?.slot??(old?"hand":legacy?.[2]??legacySlots[id]);
@@ -88,12 +155,12 @@ function warm(resolved,opts){
   if(typeof resolved==="string")resolved=resolve(resolved,opts);
   if(!resolved||typeof root.Image!=="function")return false;
   const {name}=resolved;
-  if(!Object.hasOwn(rows,name))return false;
+  const dims=sheetGrid(name);if(!dims)return false;
   if(images.has(name))return images.get(name).ready;
   const embedded=root.NightmareGearArtAssets?.[name];
   if(typeof embedded!=="string"&&!base)return false;
   const img=new root.Image(),entry={img,ready:false};images.set(name,entry);
-  const verify=()=>{entry.ready=img.naturalWidth===CELL*3&&img.naturalHeight===CELL*rows[name]};
+  const verify=()=>{entry.ready=img.naturalWidth===CELL*dims[0]&&img.naturalHeight===CELL*dims[1]};
   img.addEventListener("load",verify,{once:true});
   img.src=typeof embedded==="string"?embedded:new URL(name+".png",base).href;
   if(img.complete)verify();
@@ -154,35 +221,44 @@ function draw(ctx,opts){
  const stage=opts.stage||d.slot,pace=opts.pace||0,swing=opts.swing||0;
  ctx.save();
  try{
-  if(stage==="back")fit(ctx,p,54,121,132,107);
-  else if(stage==="body")fit(ctx,p,...(bodyBoxes[d.shape]||(opts.city?[57,119,126,87]:[56,119,128,92])));
+  if(stage==="back")fit(ctx,p,...(d.box||(d.unique?[38,125,164,114]:[54,121,132,107])));
+  else if(stage==="body")fit(ctx,p,...(d.box||bodyBoxes[d.shape]||(opts.city?[57,119,126,87]:[56,119,128,92])));
   else if(stage==="hat"){
-   if(d.shape==="bucket")fitBottom(ctx,p,46,138,148,125);
+   if(d.box)fitBottom(ctx,p,d.box[0],d.box[1]+d.box[3],d.box[2],d.box[3]);
+   else if(d.shape==="bucket")fitBottom(ctx,p,46,138,148,125);
    else if(d.closed)fitBottom(ctx,p,46,143,148,142);
    else if(d.shape==="low-hood")fitBottom(ctx,p,31,151,178,129);
    else if(d.shape==="cap"||d.shape==="beanie")fitBottom(ctx,p,48,76,144,105);
    else fitBottom(ctx,p,23,78,194,139);
-  }else if(stage==="hood"||stage==="bodyHood")fit(ctx,p,31,0,178,159);
+  }else if(stage==="hood"||stage==="bodyHood")fit(ctx,p,...(d.box||[31,0,178,159]));
   else if(stage==="legs"){
    const side=opts.side<0?-1:1, pivot=opts.pivot??(120+17*side);
    ctx.translate(pivot,189);ctx.rotate(pace*side);
    const half=p.w/2;
-   ctx.drawImage(p.elem,p.x+(side>0?half:0),p.y,half,p.h,-14,-7,28,42);
+   const box=d.box||[-14,-7,28,42];
+   ctx.drawImage(p.elem,p.x+(side>0?half:0),p.y,half,p.h,...box);
   }else if(stage==="sleeve"){
    const side=opts.side<0?-1:1,h=d.short?27:46;
    ctx.translate(opts.pivot.x,opts.pivot.y);ctx.rotate(opts.pivot.angle);ctx.scale(side,1);
    ctx.rotate(-.37);
-   if(d.short){ctx.beginPath();ctx.moveTo(0,16);ctx.lineTo(0,44);ctx.lineCap="round";ctx.lineWidth=17;ctx.strokeStyle="#342839";ctx.stroke();ctx.lineWidth=13;ctx.strokeStyle=opts.skin||"#c99870";ctx.stroke();}
+   if(d.short||d.bare){ctx.beginPath();ctx.moveTo(0,d.bare?2:16);ctx.lineTo(0,44);ctx.lineCap="round";ctx.lineWidth=17;ctx.strokeStyle="#342839";ctx.stroke();ctx.lineWidth=13;ctx.strokeStyle=opts.skin||"#c99870";ctx.stroke();}
+   if(d.bare)return true;
    const w=Math.min(d.short?27:32, Math.max(18,h*p.w/p.h));
    ctx.drawImage(p.elem,p.x,p.y,p.w,p.h,-w/2,-4,w,h);
   }else if(stage==="hand"){
    const grip=opts.grip;
    if(grip){
-    ctx.translate(grip.x,grip.y);ctx.rotate(grip.angle+(swing?-1.40*Math.sin(swing*Math.PI):-.05));
-    const [gx,gy]=d.name==="gear-town"?[[.24,.78],[.30,.70],[.22,.79]][d.col]:({sword:[.21,.81],axe:[.21,.78],spear:[.28,.72],wand:[.19,.83]}[d.style]||[.23,.79]);
-    const f=Math.min((opts.city?66:84)/p.w,(opts.city?77:101)/p.h),w=p.w*f,h=p.h*f;
-    ctx.drawImage(p.elem,p.x,p.y,p.w,p.h,-w*gx,-h*gy,w,h);
-   }else{ctx.translate(166,184);fit(ctx,p,-23,opts.city?-73:-91,78,opts.city?84:106);}
+    ctx.translate(grip.x,grip.y);
+    const defaultGrip=d.name==="gear-town"?[[.24,.78],[.30,.70],[.22,.79]][d.col]:
+     ({sword:[.21,.81],axe:[.21,.78],spear:[.28,.72],wand:[.19,.83]}[d.style]||[.23,.79]);
+    const [gx,gy]=d.grip||defaultGrip;
+    const source=d.direction, desired=opts.city&&d.style==="axe"?-Math.PI/3:-Math.PI/4;
+    const steer=source==null?0:desired-source;
+    ctx.rotate(grip.angle+(swing?-1.40*Math.sin(swing*Math.PI):-.05)+steer+(d.rotation||0));
+    const box=d.box||[0,0,opts.city?66:84,opts.city?77:101],f=Math.min(box[2]/p.w,box[3]/p.h);
+    const w=p.w*f,h=p.h*f;
+    ctx.drawImage(p.elem,p.x,p.y,p.w,p.h,box[0]-w*gx,box[1]-h*gy,w,h);
+   }else{ctx.translate(166,184);ctx.rotate(d.rotation||0);fit(ctx,p,...(d.box||[-23,opts.city?-73:-91,78,opts.city?84:106]));}
   }else if(stage==="icon"){
    fit(ctx,p,opts.x||0,opts.y||0,opts.w||28,opts.h||28);
   }else return false;

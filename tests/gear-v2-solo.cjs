@@ -7,7 +7,7 @@ const box={assert:a,ops,localStorage:{getItem:k=>saved[k],setItem(k,v){saved[k]=
 },addEventListener(){},requestAnimationFrame(){},performance:{now:()=>10000}};
 box.window=box;
 const page=fs.readFileSync('client/index.html','utf8');
-a.equal((page.match(/gearV2Ui:1/g)||[]).length,2);a.ok(page.includes('<script src="./gear-image-art.js?v=3" defer>'));
+a.equal((page.match(/gearV2Ui:1/g)||[]).length,2);a.ok(page.includes('<script src="./gear-image-art.js?v=4" defer>'));
 const exercise=`
 assert.equal(refreshGearCatalog().items.length,48);
 for(const d of dreamSites){
@@ -60,7 +60,7 @@ ops.length=draws.length=0;skip.add('body');paintWardrobeRig(layers,portrait,0,0,
 assert.ok(scans().includes(4),'normal torso remains until the true replacement loads');
 delete globalThis.NightmareGearArt;
 const before=localStorage.getItem(GEAR_LOCAL);
-initLocalGear(true);assert.ok(equipPractice('g2-wand-dark'));assert.ok(equipPractice('g2-body-light'));
+initLocalGear(true);assert.ok(equipPractice('g2-wand-dark'));assert.ok(equipPractice('g2-body-light'));assert.ok(equipPractice('t3-legs'));assert.equal(localGear.equipped.legs.kind,'t3-legs');
 const tmp=localGear.equipped.hand;assert.equal(tmp.id,'try:g2-wand-dark');
 assert.equal(itemAction('drop',tmp.id),false);assert.ok(itemAction('unequip',tmp.id));
 assert.ok(!localGear.bag.some(it=>it.id.startsWith('try:')));assert.equal(localStorage.getItem(GEAR_LOCAL),before);
