@@ -6,8 +6,8 @@ import random
 import sys
 from tempfile import TemporaryDirectory
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
-from game import Game,DREAMS
-from inventory import (CATALOG, HAND_DAMAGE, LEGACY_CATALOG, POOL_WEIGHTS,
+from game import Game,DREAMS,DREAM_TIERS
+from inventory import (CATALOG, EFFECTIVE_TIERS, HAND_DAMAGE, LEGACY_CATALOG, POOL_WEIGHTS,
                        TIER_GEAR, _item, armor_points, boss_item_kind, hurt_player)
 
 class Roll:
@@ -21,7 +21,7 @@ class Roll:
         return items[0]
 
 seen=set()
-for tier in range(1,6):
+for tier in EFFECTIVE_TIERS:
     counts=Counter(boss_item_kind(tier,Roll(n)) for n in range(100))
     assert counts=={f't{tier}-{slot}':w for slot,w in POOL_WEIGHTS}
     assert all(CATALOG[k]==k.split('-')[1] for k in counts) and seen.isdisjoint(counts)
@@ -33,11 +33,11 @@ def run(path):
     clock=[100.]
     rng=random.Random(81)
     g=Game(clock=lambda:clock[0],rng=rng,db_path=path)
-    def hero(name,loot=1,key=None,cid=None):
+    def hero(name,loot=1,key=None,cid=None,expansion=1):
         if key is None:
             key=g.profile({})[1]['profileKey']
             cid=g.create_character(dict(profileKey=key,name=name,school='light'))[1]['character']['id']
-        code,s=g.join(dict(profileKey=key,characterId=cid,inventoryUi=1,rewardUi=1,lootUi=loot))
+        code,s=g.join(dict(profileKey=key,characterId=cid,inventoryUi=1,rewardUi=1,lootUi=loot,expansionUi=expansion))
         assert code==200
         return key,cid,s['token']
     def act(token,action=None,**args):
@@ -69,7 +69,8 @@ def run(path):
             _,_,old=hero('Legacy client',True)
             p,q,oldp=(g.players[t] for t in (a,b,old))
             assert not oldp['loot_ui']
-            for tier,d in enumerate(DREAMS,1):
+            for d in DREAMS:
+                tier=DREAM_TIERS[d['id']]
                 r=enter(d,a,b)
                 assert r['loot_tier']==tier
                 item=drop_boss(r,p,30)
@@ -80,22 +81,22 @@ def run(path):
                 assert ack['inventoryResult']['error'] is None
                 ack=act(a,'inventory',op='equip',item=item['id'])
                 assert ack['me']['equipment']['body']==item['kind']
-                assert armor_points(p)==tier*3
+                assert armor_points(p)==EFFECTIVE_TIERS[tier]*3
                 assert act(b,'inventory',op='pickup',item=item['id'])['inventoryResult']['error']=='unknown_item'
                 act(a,'exit');act(b,'exit')
             assert armor_points(p)==15
             assert next(s for s in act(old)['players'] if s['id']==p['id'])['equipment']['body'] is None
             # Legacy negotiation uses the familiar pool even for a fifth-boss victory.
-            r=enter(DREAMS[4],a,old)
+            r=enter(next(d for d in DREAMS if d['id']=='mirror-dream'),a,old)
             assert r['loot_tier']==0
             assert drop_boss(r,p,55)['kind'] in LEGACY_CATALOG
             act(a,'exit');act(old,'exit')
 
-            for tier in range(1,6):
+            for tier,strength in EFFECTIVE_TIERS.items():
                 full={s:_item(f't{tier}-{s}') for s in CATALOG.values()}
-                fixture={'item_inventory':{'equipped':full},'loot_ui':True,'hp':100}
-                assert armor_points(fixture)==tier*6
-                assert hurt_player(fixture,10)==round(90+tier*.6,6)
+                fixture={'item_inventory':{'equipped':full},'loot_ui':True,'expansion_ui':True,'hp':100}
+                assert armor_points(fixture)==strength*6
+                assert hurt_player(fixture,10)==round(90+strength*.6,6)
                 fixture['loot_ui']=False
                 assert hurt_player(fixture,10)==90
             assert armor_points(p)==15
@@ -157,5 +158,5 @@ def run(path):
 if __name__=='__main__':
     with TemporaryDirectory() as tmp:
         run(str(Path(tmp)/'loot.sqlite'))
-    print('PASS: five exclusive weighted boss pools, compatible rewards and snapshots, persistent equipment, melee damage, all armor paths, and healing')
+    print('PASS: six exclusive weighted boss pools, compatible rewards and snapshots, persistent equipment, melee damage, all armor paths, and healing')
 

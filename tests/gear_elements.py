@@ -17,7 +17,7 @@ def run(path):
     def hero(name,gear_fx=1):
         key=g.profile({})[1]['profileKey']
         cid=g.create_character(dict(profileKey=key,name=name,school='light'))[1]['character']['id']
-        code,s=g.join(dict(profileKey=key,characterId=cid,inventoryUi=1,rewardUi=1,lootUi=1,gearFxUi=gear_fx,pauseUi=1))
+        code,s=g.join(dict(profileKey=key,characterId=cid,inventoryUi=1,rewardUi=1,lootUi=1,gearFxUi=gear_fx,pauseUi=1,expansionUi=1))
         assert code==200
         return s['token']
     def act(token,action=None,**args):

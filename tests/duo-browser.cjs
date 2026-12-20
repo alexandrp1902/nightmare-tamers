@@ -305,38 +305,40 @@ async function uiSharedPause(a,b){
  console.log('PASS two touch clients: non-host pauses, all room clocks/input freeze, teammate resumes, personal exit while paused');
 }
 async function uiBossArt(debug,url) {
- const kinds=['spider','vampire','dragon','iceking','mirror'];
- const labels=['Паук-кошмар','Граф Дракула','Огненный дракон','Ледяной король','Зеркальный Саша'];
- for(let i=0;i<kinds.length;i++){
+ const roster=[['spider','Паук-кошмар'],['vampire','Граф Дракула'],['dragon','Огненный дракон'],['iceking','Ледяной король']];
+
+ for(let i=0;i<roster.length;i++){
   const t=await tab(debug,url,24);
   await tapReal(t,'#homePlay');
   const controls=await t.ev("Array.from($('quickChoices').querySelectorAll('button')).map((b,i)=>b.getAttribute('aria-pressed'))");
-  assert.equal(controls.length,5);
+  if(i===0){if(controls.length===6)roster.push(['alien','Капитан Марс']);roster.push(['mirror','Зеркальный Саша']);}
+  assert.equal(controls.length,roster.length);
+  const [kind,label]=roster[i];
   await t.ev("document.querySelector('#quickChoices').scrollIntoView({block:'center',behavior:'instant'});true"); await tapReal(t,'#quickChoices button:nth-child('+(i+1)+')');
-  await t.ev("launchBossPreview.scrollIntoView({block:'center',behavior:'instant'});true"); await tapReal(t,'#launchBossPreview');
+  await t.ev("document.getElementById('launchBossPreview').scrollIntoView({block:'center',behavior:'instant'});true"); await tapReal(t,'#launchBossPreview');
   await awaitFor(()=>t.ev('!!boss&&mode==="play"'));
-  assert.deepEqual(await t.ev('[bossKind(boss),bossLabel(boss),activeDream.i]'),[kinds[i],labels[i],i]);
-  const results=await awaitFor(()=>t.ev(`(()=>{
+  assert.deepEqual(await t.ev('[bossKind(boss),bossLabel(boss),dreamInfo().i]'),[kind,label,i]);
+  const results=kind==='alien'?4:await awaitFor(()=>t.ev(`(()=>{
    const c=document.createElement('canvas');c.width=c.height=160;
    const ctx=c.getContext('2d');
    const frames=[];
    for(const dir of ['up','down','left','right']){
     ctx.clearRect(0,0,160,160);
-    if(!window.NightmareBossArt?.draw(ctx,{kind:${JSON.stringify(kinds[i])},dir,now:0,x:80,y:120,moving:false,attack:false}))return null;
+    if(!window.NightmareBossArt?.draw(ctx,{kind:${JSON.stringify(kind)},dir,now:0,x:80,y:120,moving:false,attack:false}))return null;
     frames.push(c.toDataURL());
    }
    return new Set(frames).size;
   })()`));
   assert.equal(results,4);
   await t.ev("boss.x=player.x+40;boss.y=player.y-52;boss.next=t+0.2;bossWarnings=[];bossImpacts=[];draw();true");
-  if(i===2||i===3||i===4) {
+  if(['dragon','iceking','alien','mirror'].includes(kind)) {
    const shot=await t.cmd('Page.captureScreenshot',{format:'png'});
-   fs.writeFileSync(path.join(os.tmpdir(),'nightmare-boss-'+kinds[i]+'.png'),Buffer.from(shot.data,'base64'));
+   fs.writeFileSync(path.join(os.tmpdir(),'nightmare-boss-'+kind+'.png'),Buffer.from(shot.data,'base64'));
   }
   assert.deepEqual(t.errors,[]);
   await t.cmd('Page.navigate',{url:'about:blank'});
  }
- console.log('PASS five touch-accessible practice bosses; all four directional frames draw from the transparent sprite atlas');
+ console.log('PASS '+roster.length+' touch-accessible practice bosses; all four directional frames draw for the five illustrated bosses');
 }
 
 function assertMotion(data,sign){

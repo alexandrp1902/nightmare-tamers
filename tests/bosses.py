@@ -154,7 +154,7 @@ try:
     assert len(shards)==3 and {z['kind'] for z in shards}=={'iceShard'}
     leave(a,b)
 
-    r=enter(DREAMS[4],(a,b))
+    r=enter(next(d for d in DREAMS if d['id']=='mirror-dream'),(a,b))
     m=r['mobs'][0]
     assert step(a)['room']['mobs'][0]['bossKind']=='mirror'
     telegraph(r,m,p,q,0)

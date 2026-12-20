@@ -21,14 +21,14 @@ from socketserver import ThreadingMixIn
 import threading
 import time
 import unicodedata
-from inventory import Inventory, hurt_player, melee
+from inventory import ALIEN_GEAR, Inventory, hurt_player, melee
 import sustained
 
 WORLD = json.loads(Path(__file__).with_name('world.json').read_text(encoding='utf-8'))
 BOUNDS = WORLD['bounds']
 SPAWN = (180, 245)
 DREAMS = WORLD['dreams']
-DREAM_TIERS = {dream['id']: i for i,dream in enumerate(DREAMS,1)}
+DREAM_TIERS = {'spider-dream':1,'bat-dream':2,'snake-dream':3,'bone-dream':4,'mirror-dream':5,'alien-dream':6}
 SPELLS = WORLD['spells']
 BOOK_PATH = Path(__file__).with_name('spellbook.json')
 BOOK = json.loads(BOOK_PATH.read_text(encoding='utf-8')) if BOOK_PATH.exists() else {}
@@ -39,8 +39,8 @@ GRAVE_EMERGENCE = .85
 GRAVE_SPACING = 156
 DRAGON_WARNINGS = ('dragonBreath','dragonWind','dragonMeteor')
 ELEMENTAL_BOSS_WARNINGS = (*DRAGON_WARNINGS,'iceFreeze','iceShard','stormBolt','stormBurst')
-UPGRADED_BOSSES = ('spider','vampire','dragon','iceking','mirror')
-DEFAULT_BOSS_VARIANTS = dict(spider='spider',bat='vampire',snake='dragon',bone='iceking',mirror='mirror')
+UPGRADED_BOSSES = ('spider','vampire','dragon','iceking','mirror','alien')
+DEFAULT_BOSS_VARIANTS = dict(spider='spider',bat='vampire',snake='dragon',bone='iceking',mirror='mirror',alien='alien')
 ELEMENTAL_ATTACK_RANGES = {'dragon':(216,116,225),'iceking':(113,185,124),'mirror':(208,190,208)}
 LEASE = 30
 STALE_INPUT = .55
@@ -613,6 +613,7 @@ class Game:
         p['gear_fx_ui']=type(data.get('gearFxUi')) is int and data['gearFxUi']==1
         p['dragon_ui']=type(data.get('dragonUi')) is int and data['dragonUi']==1
         p['boss_ui']=type(data.get('bossUi')) is int and data['bossUi']==1
+        p['expansion_ui']=type(data.get('expansionUi')) is int and data['expansionUi']==1
         p['pause_ui']=type(data.get('pauseUi')) is int and data['pauseUi']==1
         p['inventory_ui']=bool(character is not None and type(data.get('inventoryUi')) is int and data['inventoryUi']==1)
         if p['inventory_ui']:
@@ -750,18 +751,21 @@ class Game:
         return 200,self.state(p) if snapshot else {'ok':True}
 
     def enter(self,p,now):
-        d=next((d for d in DREAMS if distance(d,p)<=d['r']),None)
+        d=next((d for d in DREAMS if (d['id']!='alien-dream' or p['expansion_ui'])
+                and distance(d,p)<=d['r']),None)
         if not d:
             p['message']='outside'
             return
-        peers=[q for q in self.players.values() if q['room'] is None and now-q['seen']<=2.5 and distance(d,q)<=d['r']]
+        peers=[q for q in self.players.values() if q['room'] is None and now-q['seen']<=2.5 and distance(d,q)<=d['r']
+               and (d['id']!='alien-dream' or q['expansion_ui'])]
         if len(self.rooms)>=MAX_USERS:
             return
         rid=self.next_id()
         r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0,walls=[],orbs=[],hazards=[],hazard_index=0,hazard_at=0,
                hazard_ui=all(q['hazard_ui'] for q in peers),reward_ui=all(q['reward_ui'] for q in peers),completed=False,
                pause_ui=all(q['pause_ui'] for q in peers),paused_at=None,paused_total=0.,resumed_at=now,
-               loot_tier=DREAM_TIERS[d['id']] if all(q['loot_ui'] for q in peers) else 0,
+               loot_tier=DREAM_TIERS.get(d['id'],0) if all(q['loot_ui'] for q in peers) else 0,
+               expansion_ui=all(q['expansion_ui'] for q in peers),
                gear_fx_ui=all(q['gear_fx_ui'] for q in peers),boss_ui=all(q['boss_ui'] for q in peers),
                dragon_ui=all(q['dragon_ui'] or q['boss_ui'] for q in peers))
         self.rooms[rid]=r
@@ -819,18 +823,18 @@ class Game:
         real_now=self.now()
         r=self.rooms.get(p['room'])
         now=self.room_now(r,real_now)
-        players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q,p['loot_ui']),
+        players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q,p['loot_ui'],p['expansion_ui']),
                       slow=max(0,q.get('slow_until',0)-now)) for q in self.players.values() if q is not p and q['room']==p['room']]
         snap=dict(me=dict(player_snapshot(p,'kills','xp','level'),slow=max(0,p.get('slow_until',0)-now)),players=players,room=None,simTime=round(real_now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         p['message']=None
         if p.get('character_id'):
-            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui']))
+            snap['me'].update(characterId=p['character_id'],name=p['character_name'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui'],p['expansion_ui']))
         snap.update(self.inventory.snapshot(p,r,now))
         if r:
             snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=0 if r['completed'] else max(0,DURATION-(now-r['start'])),kills=r['kills'],completed=r['completed'],paused=r['paused_at'] is not None,pauseSupported=r['pause_ui'] and not r['completed'],
               mobs=[self.mob_snapshot(r,m,now) for m in r['mobs']],
               warnings=[{**z,'at':z['at']-r['start'],'start':z['start']-r['start']} for z in r['warnings']],
-              effects=[f for f in r['fx']],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
+              effects=[f for f in r['fx'] if f.get('gear') not in ALIEN_GEAR or (p['expansion_ui'] and p['loot_ui'])],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
               walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now)) for w in r['walls'] if w['end']>now],
               orbs=[{k:o[k] for k in ('id','x','y')} for o in r['orbs']],
               hazards=[dict(id=h['id'],x=h['x'],y=h['y'],r=h['r'],kind=h['kind'],start=h['start']-r['start'],end=h['end']-r['start']) for h in r['hazards'] if h['end']>now],
@@ -876,13 +880,14 @@ class Game:
         variant=None
         if is_boss:
             declared=d.get('bossKind',DEFAULT_BOSS_VARIANTS.get(th))
-            if declared in UPGRADED_BOSSES and (r.get('boss_ui') or (declared=='dragon' and r.get('dragon_ui'))):
+            if declared in UPGRADED_BOSSES and (r.get('boss_ui') or (declared=='dragon' and r.get('dragon_ui'))
+                    or (declared=='alien' and r.get('expansion_ui'))):
                 variant=th=declared
         if not is_boss and th=='bat' and wave>=2 and self.rng.random()<.29:
-            th='vampire'
+            th='hand' if r.get('expansion_ui') else 'vampire'
         if not is_boss and th=='bone' and r.get('hazard_ui') and wave>=3 and self.rng.random()<.24:
             th='zombie'
-        hp=d['hp'] if is_boss else (3 if wave>=4 else 2)+(th in ('bone','vampire','zombie'))+(th=='zombie')
+        hp=d['hp'] if is_boss else (3 if wave>=4 else 2)+(th in ('bone','vampire','hand','zombie'))+(th=='zombie')
         speed=d['s'] if is_boss else 43+self.rng.random()*19+wave*4+d['pace']
         if th=='zombie':
             speed*=.68
@@ -982,7 +987,7 @@ class Game:
         def circle(x,y,rad,delay,kind):
             r['warnings'].append(dict(x=x,y=y,r=rad,at=now+delay,start=now,kind=kind,damage=16))
         if cycle==0:
-            patterns={'spider':(-.30,0,.30),'bat':(-.38,.38),'snake':(0,.31),'bone':(0,math.pi/2,math.pi,-math.pi/2),'mirror':(-.46,0,.46)}
+            patterns={'spider':(-.30,0,.30),'bat':(-.38,.38),'snake':(0,.31),'bone':(0,math.pi/2,math.pi,-math.pi/2),'mirror':(-.46,0,.46),'alien':(-.36,0,.36)}
             for offset in patterns[th]:
                 q=a+offset
                 L=next((max(4,dist-4) for dist in range(8,221,8) if blocked(m['x']+math.cos(q)*dist,m['y']+math.sin(q)*dist,4)),220)
@@ -993,7 +998,7 @@ class Game:
             circle(m['x']+math.cos(a)*34,m['y']+math.sin(a)*34,40,1.12,'paw')
         else:
             circle(p['x'],p['y'],40,1.7,'web' if th=='spider' else th)
-            n={'spider':8,'bat':7,'snake':5,'bone':8,'mirror':6}[th]
+            n={'spider':8,'bat':7,'snake':5,'bone':8,'mirror':6,'alien':6}[th]
             for j in range(n):
                 q=a+2*math.pi*j/n
                 x,y=m['x']+math.cos(q)*96,m['y']+math.sin(q)*96

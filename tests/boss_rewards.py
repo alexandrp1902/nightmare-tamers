@@ -15,7 +15,7 @@ def run(path):
         _,profile=g.profile({})
         key=profile['profileKey']
         _,made=g.create_character({'profileKey':key,'name':name,'school':'light'})
-        code,s=g.join({'profileKey':key,'characterId':made['character']['id'],'inventoryUi':1,'rewardUi':reward})
+        code,s=g.join({'profileKey':key,'characterId':made['character']['id'],'inventoryUi':1,'rewardUi':reward,'expansionUi':int(type(reward) is int and reward==1)})
         assert code==200
         return s['token']
     def step(token,action=None,**kwargs):
@@ -121,5 +121,5 @@ def run(path):
 if __name__=='__main__':
     with TemporaryDirectory() as tmp:
         run(str(Path(tmp)/'test.sqlite'))
-    print('PASS: one shared reward per boss across all five dreams, one-time XP, safe victory room, individual exits, expiry, and legacy victory')
+    print('PASS: one shared reward per boss across all six dreams, one-time XP, safe victory room, individual exits, expiry, and legacy victory')
 

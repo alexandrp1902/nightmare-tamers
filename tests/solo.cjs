@@ -3,8 +3,11 @@ const elements=new Map();function el(){return {dataset:{},style:{setProperty(){}
 let rotate;const box={matchMedia:()=>({addEventListener:(ev,cb)=>rotate=cb}),rotate:()=>rotate(),document:{getElementById(i){if(!elements.has(i))elements.set(i,el());return elements.get(i)},querySelector:()=>el(),createElement:el,addEventListener(){}},addEventListener(){},requestAnimationFrame(){},assert};
 box.performance={now:()=>10000};
 const src=fs.readFileSync('client/index.html','utf8').split('<script>')[1].split('</script>')[0];
+box.serverDreams=JSON.parse(fs.readFileSync('server/world.json','utf8')).dreams;
 const run=vm.runInNewContext(src+
-`function testEnter(){player.x=firstDream.x+5;player.y=firstDream.y;assert.equal(startNightmare(),true);player.x=180;player.y=245}
+`assert.equal(JSON.stringify(dreamSites.map(({id,x,y,r})=>[id,x,y,r])),JSON.stringify(serverDreams.map(({id,x,y,r})=>[id,x,y,r])));
+assert.ok(dreamSites.every((d,i)=>d.boss===serverDreams[i].bossName&&d.hp===serverDreams[i].hp&&d.s===serverDreams[i].s&&d.pace===serverDreams[i].pace));
+function testEnter(){player.x=firstDream.x+5;player.y=firstDream.y;assert.equal(startNightmare(),true);player.x=180;player.y=245}
 begin(300); player.x=137; player.y=164;
 for(let i=0;i<400;i++)tick(.025);
 assert.equal(clock,300);assert.equal(mobs.length,0);
@@ -121,6 +124,10 @@ for(let i=0;i<dreamSites.length;i++){
  assert.ok(flow&&flow[idx(d.x,d.y)]>=0,d.id+' reachable through south door');
  player.x=d.x;player.y=d.y;assert.equal(nearDream().id,d.id);childSleeping(d);assert.equal(tapDream({x:d.x+d.r+1,y:d.y}),false);$('veil').onclick();assert.equal(twilight,1);
  const e=dreamMob(d.x+15,d.y);assert.equal(e.theme,d.theme);paintDreamEnemy(e);
+ if(d.theme==='bat'){
+  const oldRandom=Math.random;Math.random=()=>.04;wave=2;const hand=dreamMob(d.x+18,d.y);
+  assert.equal(hand.theme,'hand');paintDreamEnemy(hand);Math.random=oldRandom;wave=1;
+ }
  updateCamera(375,615,false);paintDreamWorld(d);
  if(d.theme==='bat'){
   // Inspect the actual draw calls: neither moving the camera nor advancing
@@ -136,21 +143,29 @@ for(let i=0;i<dreamSites.length;i++){
  }
  t=299.99;tick(.02);assert.equal(mode,'play');assert.equal(boss.theme,d.bossKind||d.theme);assert.equal(boss.hp,d.hp);paintDreamEnemy(boss);
  const b=boss;b.x=180;b.y=245;player.x=220;player.y=245;for(const a of (SPECIAL_BOSS_ATTACKS[b.theme]?.map(([name])=>name)||['strip','web','paw','spray'])){bossWarnings=[];armBoss(b,a);assert.ok(bossWarnings.length);assert.ok(bossWarnings.every(z=>z.at-t>=1&&z.at-t<=2));paintBossAttacks();}
- hit(b,d.hp);tick(.02);assert.ok(soloWon&&twilight);assert.ok(dreamWins.has(d.id));assert.equal(groundGear().length,1);const loot=groundGear()[0];player.x=loot.x;player.y=loot.y;assert.ok(itemAction('pickup',loot.id));assert.equal(groundGear().length,0);$('veil').onclick();assert.equal(mode,'play');assert.equal(player.x,d.x);
+ hit(b,d.hp);tick(.02);assert.ok(soloWon&&twilight);assert.ok(dreamWins.has(d.id));assert.equal(groundGear().length,1);const loot=groundGear()[0];assert.ok(loot.kind.startsWith('t'+d.lootTier+'-'));player.x=loot.x;player.y=loot.y;assert.ok(itemAction('pickup',loot.id));assert.equal(groundGear().length,0);$('veil').onclick();assert.equal(mode,'play');assert.equal(player.x,d.x);
 }
 assert.ok(ctxCalls.includes('stroke'));assert.equal(nextDream(),null);
-$('quickDream').value='4';$('launchQuick').onclick();assert.equal(total,45);assert.equal(nearDream().id,dreamSites[4].id);assert.equal(startNightmare(),true);t=44.99;tick(.02);assert.equal(boss.theme,'mirror');assert.equal(dreamWins.size,0);leaveNightmare();
+$('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);assert.equal(nearDream().id,dreamSites[5].id);assert.equal(startNightmare(),true);t=44.99;tick(.02);assert.equal(boss.theme,'mirror');assert.equal(dreamWins.size,0);leaveNightmare();
 
-// The same player-facing Polygon launch jumps to all five bosses without changing campaign progress.
+// The same player-facing Polygon launch jumps to all six bosses without changing campaign progress.
 {
  const drawn=[];
  globalThis.NightmareBossArt={draw(_ctx,pose){drawn.push(pose);return true}};
- for(const [i,kind] of ['spider','vampire','dragon','iceking','mirror'].entries()){
+ for(const [i,kind] of ['spider','vampire','dragon','iceking','alien','mirror'].entries()){
   $('quickDream').value=String(i);$('launchBossPreview').onclick();
-  assert.equal(dreamLook(),['night','night','fire','winter','city'][i]);
+  assert.equal(dreamLook(),['night','night','fire','winter','alien','city'][i]);
   assert.equal(mode,'play');assert.equal(bossKind(boss),kind);assert.equal(clock,0);assert.equal(t,45);
-  paintDreamEnemy(boss);assert.equal(drawn.at(-1).kind,kind);assert.equal(drawn.at(-1).now,45);
-  boss.x+=5;paintDreamEnemy(boss);assert.equal(drawn.at(-1).dir,'right');assert.equal(drawn.at(-1).moving,true);
+  if(kind==='alien'){
+   const previous=drawn.length;paintDreamEnemy(boss);assert.equal(drawn.length,previous,'alien boss procedural renderer');
+   boss.x=180;boss.y=245;player.x=220;player.y=245;bossWarnings=[];armBoss(boss,'strip');
+   assert.equal(bossWarnings.length,3);assert.ok(bossWarnings.every(z=>z.kind==='strip'&&z.r===18));paintBossAttacks();
+   bossWarnings=[];armBoss(boss,'web');assert.equal(bossWarnings[0].kind,'alien');assert.equal(bossWarnings[0].r,48);paintBossAttacks();
+   assert.equal(bossLabel(),'Капитан Марс');
+  }else{
+   paintDreamEnemy(boss);assert.equal(drawn.at(-1).kind,kind);assert.equal(drawn.at(-1).now,45);
+   boss.x+=5;paintDreamEnemy(boss);assert.equal(drawn.at(-1).dir,'right');assert.equal(drawn.at(-1).moving,true);
+  }
   if(kind==='dragon'){
    bossWarnings=[];boss.x=180;boss.y=245;player.x=215;player.y=245;
    armBoss(boss,'dragonBreath');const z=bossWarnings[0];
@@ -255,7 +270,7 @@ $('quickDream').value='4';$('launchQuick').onclick();assert.equal(total,45);asse
   if(tier>1)assert.ok(LOOT_STATS['t'+tier+'-hand'].damage>LOOT_STATS['t'+(tier-1)+'-hand'].damage);
  }
  assert.equal(seen.size,25);
- $('quickDream').value='4';$('launchQuick').onclick();assert.ok(localGear.bag.length<=localGear.bagCapacity);
+ $('quickDream').value='5';$('launchQuick').onclick();assert.ok(localGear.bag.length<=localGear.bagCapacity);
  assert.ok(localGear.bag.some(it=>it.kind==='t5-hand'));assert.equal(startNightmare(),true);
  for(const it of localGear.bag.filter(it=>it.kind.startsWith('t5-')))assert.equal(itemAction('equip',it.id),true);
  player.hp=100;localDamage(20);assert.equal(player.hp,86);
@@ -279,10 +294,11 @@ $('quickDream').value='4';$('launchQuick').onclick();assert.equal(total,45);asse
  player.x=180;player.y=245;t=16;localGearNext={};localSwingAt=0;mobs=[{id:1763,x:208,y:245,hp:10,max:10,theme:'spider'},{id:1764,x:223,y:245,hp:10,max:10,theme:'spider'}];
  localAutoAttack();assert.ok(Math.abs(mobs[0].hp-6.85)<.001);assert.ok(Math.abs(mobs[1].hp-9.15)<.001);
  assert.equal(Object.keys(localGearNext).length,3);const hp=mobs[0].hp;localAutoAttack();assert.equal(mobs[0].hp,hp);
+ assert.deepEqual(gearSkin('t6-hand'),['storm','wand']);assert.equal(LOOT_STATS['t6-hand'].damage,2.3);assert.equal(LOOT_STATS['t6-body'].armor,13.5);assert.equal(pickBossLoot(6,.999),'t6-legs');
  assert.deepEqual(gearSkin('t2-hand'),['ice','spear']);paintGearStrike(fx.find(f=>f.kind==='gear-strike'));
  leaveNightmare();assert.equal(localZones.length,0);assert.equal(localTrail,null);
 }
 const old=t; await toggleScreen();assert.equal(focusGame,true);assert.equal($('screenHelp').hidden,false);closeScreenHelp();await toggleScreen();assert.equal(focusGame,false);assert.equal(t,old);
 document.fullscreenEnabled=true;gameRoot.requestFullscreen=async()=>{document.fullscreenElement=gameRoot};document.exitFullscreen=async()=>{document.fullscreenElement=null};await toggleScreen();assert.equal(document.fullscreenElement,gameRoot);await toggleScreen();assert.equal(document.fullscreenElement,null);assert.equal(t,old)})();
 `,box);
-run.then(()=>console.log('PASS: 5 nightmare themes and bosses, campaign gates, sandbox, same-position transitions, spawns, 5 spell variants, cooldowns, 5 min / quick mode, win/loss, pause, simultaneous non-primary touch, rotation, native fullscreen and Safari-style fallback')).catch(e=>{console.error(e);process.exitCode=1});
+run.then(()=>console.log('PASS: 6 nightmare themes and bosses, campaign gates, sandbox, same-position transitions, spawns, 5 spell variants, cooldowns, 5 min / quick mode, win/loss, pause, simultaneous non-primary touch, rotation, native fullscreen and Safari-style fallback')).catch(e=>{console.error(e);process.exitCode=1});
