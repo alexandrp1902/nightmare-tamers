@@ -278,8 +278,13 @@ main.focus-game #inventoryToggle{top:126px}
 .gear-try-controls{display:flex;gap:5px;flex-wrap:wrap;margin:5px 0}.gear-try-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.gear-try-grid .mini{text-align:left}.gear-try-preview{width:126px;height:130px;background:#313655;border-radius:12px;display:block;margin:6px auto}.loot-catalog h3{margin:9px 0 4px}.loot-summary{margin:0 0 8px;font-size:12px;color:#d9d0ee}
 .spell-data{display:block;color:#ffe6a8;margin-bottom:4px}.loot-list{display:grid;gap:5px}.loot-row{display:grid;grid-template-columns:25px 1fr auto;gap:5px;align-items:center;background:#262b49;padding:5px 8px;border-radius:8px;font-size:12px}
 .loot-row>b,.loot-row>strong{color:#ffdd9c;font-variant-numeric:tabular-nums}
+header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
+#sound{width:37px;height:38px;display:grid;place-items:center;padding:0;border:1px solid #8495c8;border-radius:11px;background:#283358;color:#e4edff}
+#sound[aria-pressed="true"]{color:#a8acc9;background:#202842}
+#sound:not([aria-pressed="true"]) .sound-slash,#sound[aria-pressed="true"] .sound-waves{display:none}
+@media (orientation:portrait) and (max-width:380px){header{gap:4px;padding-inline:7px}#sound,#pause,#screen{width:32px}#hp{font-size:10px}.health-hud{gap:4px}}
 </style>
-<main><header><div class="health-hud"><div id="life" role="meter" aria-label="Здоровье" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="life-fill" aria-hidden="true"></span></div><b id="hp" aria-hidden="true">100%</b></div><div id="clock">05:00</div><div><b id="round">Волна 1</b><small id="score">Паучков: 0</small></div><button id="pause" aria-label="Пауза">Ⅱ</button><button id="screen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">⛶</button></header><div id="field"><span id="onlineTag" hidden>Сеть</span><div id="bossBar" hidden><b id="bossName">Паук-кошмар</b><progress id="bossHp" max="36" value="36" aria-label="Здоровье паука-кошмара"></progress></div><button id="veil" hidden>☾ Войти в Сумрак</button><button id="skillsToggle" class="mini" hidden>✦ Навыки</button><button id="inventoryToggle" class="mini" hidden>▣ Рюкзак</button><button id="nearItem" class="mini" hidden></button><canvas id="map" aria-label="Игровое поле"></canvas><div id="cue"><span>Укротители кошмаров</span></div></div>
+<main><header><div class="health-hud"><div id="life" role="meter" aria-label="Здоровье" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="life-fill" aria-hidden="true"></span></div><b id="hp" aria-hidden="true">100%</b></div><div id="clock">05:00</div><div><b id="round">Волна 1</b><small id="score">Паучков: 0</small></div><button id="sound" type="button" aria-label="Звук включён" aria-pressed="false" title="Выключить звук"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-waves" d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="sound-slash" d="m15.5 9 5 6m0-6-5 6"/></svg></button><button id="pause" aria-label="Пауза">Ⅱ</button><button id="screen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">⛶</button></header><div id="field"><span id="onlineTag" hidden>Сеть</span><div id="bossBar" hidden><b id="bossName">Паук-кошмар</b><progress id="bossHp" max="36" value="36" aria-label="Здоровье паука-кошмара"></progress></div><button id="veil" hidden>☾ Войти в Сумрак</button><button id="skillsToggle" class="mini" hidden>✦ Навыки</button><button id="inventoryToggle" class="mini" hidden>▣ Рюкзак</button><button id="nearItem" class="mini" hidden></button><canvas id="map" aria-label="Игровое поле"></canvas><div id="cue"><span>Укротители кошмаров</span></div></div>
 <footer><div id="stick" aria-label="Джойстик"><span>✦</span><div id="knob"></div></div><div class="controls"></div></footer>
 <div id="home" class="front" hidden>
  <section class="hero-menu" aria-labelledby="gameName">
@@ -353,6 +358,9 @@ main.focus-game #inventoryToggle{top:126px}
 <script src="./town-layout-v3.js?v=1" defer></script>
 <script src="./holiday-town-assets.js?v=7" defer></script>
 <script src="./holiday-town-art.js?v=8" defer></script>
+<script src="./nightmare-music.js?v=1" defer></script>
+<script src="./nightmare-sfx.js?v=1" defer></script>
+<script src="./nightmare-audio.js?v=1" defer></script>
 <script>
 'use strict';
 const gameRoot=document.querySelector('main');
@@ -605,6 +613,7 @@ function stepEmbers(){
  orbs=orbs.filter(p=>{
   if(p.end>t)return true;
   if(p.online){
+   soundAt('impact',{element:'fire'},p.x,p.y,240,.79);
    fx.push({kind:'ember-impact',x:p.x,y:p.y,r:55,start:t,end:t+.48,frozen:false});
    sparkBurst(p.x,p.y,'#ffb56d',18,42);
   }else epicenter(p);
@@ -623,6 +632,7 @@ function arcTrail(x,y,ex,ey,col){
 function epicenter(p){
  const frozen=marks.some(z=>!z.earth&&dist(p.x,p.y,z.x,z.y)<z.r);
  const col=frozen?'#e7fff8':'#ffb070',r=frozen?78:55;
+ soundAt('impact',{element:frozen?'ice':'fire'},p.x,p.y,240,.85);
  if(frozen)hint('Комбо: пар!',1.4);
  fx.push({kind:'ember-impact',x:p.x,y:p.y,r,start:t,end:t+.48,frozen});
  aura(p.x,p.y,col,r,frozen?'steam':'fire');sparkBurst(p.x,p.y,col,25,r,frozen?'steam':'spark');
@@ -760,13 +770,77 @@ b.addEventListener('pointerdown',e=>{if(e.button>0)return;directPointer=e.pointe
 b.addEventListener('click',e=>{if(e.detail===0||(!directPointer&&!e.sourceCapabilities?.firesTouchEvents))press(k);directPointer=false});
 buttons.append(b)}}
 function press(k,at=null){if(mode!=='play'||treeOpen||inventoryOpen||!k||!slots.includes(k))return;if(!twilight||rewardPhase()){if(!twilight)hint('Магия доступна только в кошмаре');return}const type=sp[k][3];if((type==='line'||type==='ground')&&!at){cast=cast===k?'':k;aim=null;tipUntil=0;return}if((cd[k]||0)>t){hint('Заклинание ещё отдыхает');return}fire(k,at||player)}
+let audioWorld=null,foleyAt=0,foleyStepAt=0,foleyVoiceAt=0,foleyVariant=0,foleyPositions=new Map(),audioBossCues=new Set();
+function soundAt(event,detail={},x=player.x,y=player.y,range=215,strength=1){
+ const audio=globalThis.NightmareAudio;if(!audio?.ready()||!Number.isFinite(x)||!Number.isFinite(y))return;
+ const dx=x-player.x,d=Math.hypot(dx,y-player.y);if(d>=range)return;
+ audio.play(event,{...detail,energy:strength*(1-d/range)**1.35,pan:Math.max(-.72,Math.min(.72,dx/145))});
+}
+function spellSound(k,x=player.x,y=player.y,strength=1){
+ soundAt('cast',{spell:k,element:catalog[k]?.school,shape:catalog[k]?.mode||sp[k]?.[3]},x,y,240,strength);
+}
+function gameplayAudio(now){
+ const audio=globalThis.NightmareAudio;if(!audio)return;
+ const world=mode==='play'?(twilight?'dream':'city'):mode==='paused'?audioWorld:null;
+ const active=mode==='play'&&!roomPaused()&&$('screenHelp').hidden;
+ if(world!==audioWorld){
+  if(audioWorld==='city'&&world==='dream')audio.play('enter',{energy:.75});
+  if(audioWorld==='dream'&&world==='city')audio.play('exit',{energy:.75});
+  audioWorld=world;foleyAt=0;foleyStepAt=now;foleyVoiceAt=now+1200;foleyPositions.clear();audioBossCues.clear();
+ }
+ audio.frame(active?world:null);
+ if(!active||world!=='dream'||rewardPhase()||!audio.ready()||now<foleyAt)return;
+ foleyAt=now+115;
+ let moving=null,voiced=null,moveD=155,voiceD=205;
+ const positions=new Map();
+ for(const m of mobs){
+  if(m.gone||m.hp<=0||emergeProgress(m)<1)continue;
+  const actor=net?.actors.get(m.id),x=actor?.sx??m.x,y=actor?.sy??m.y,prev=foleyPositions.get(m.id);
+  const d=Math.hypot(x-player.x,y-player.y);if(d>220)continue;
+  positions.set(m.id,[x,y]);
+  const unit={x,y,kind:m.boss?(bossKind(m)||m.theme):m.theme,boss:!!m.boss};
+  if(d<moveD&&prev&&Math.hypot(x-prev[0],y-prev[1])>1.3){moving=unit;moveD=d;}
+  if(d<voiceD){voiced=unit;voiceD=d;}
+ }
+ foleyPositions=positions;
+ if(moving&&now>=foleyStepAt){
+  foleyStepAt=now+(moving.boss?630:395);
+  soundAt('monster-move',{...moving,variant:foleyVariant++},moving.x,moving.y,170,.75);
+ }
+ if(voiced&&now>=foleyVoiceAt){
+  foleyVoiceAt=now+(voiced.boss?3900:2900)+(foleyVariant%7)*237;
+  soundAt('monster-voice',{...voiced,variant:foleyVariant++},voiced.x,voiced.y,210,.83);
+ }
+ const prevCues=audioBossCues;audioBossCues=new Set();
+ let warning=null,impact=null;
+ for(const z of bossWarnings){
+  if(ambientHazard(z)||z.at<=t||t-(z.start??(z.at-1))>.36)continue;
+  const key='warn:'+z.kind+':'+z.at;audioBossCues.add(key);if(!prevCues.has(key))warning=z;
+ }
+ for(const z of bossImpacts){
+  if(z.end-t<.16)continue;
+  const key='hit:'+z.kind+':'+z.end;audioBossCues.add(key);if(!prevCues.has(key))impact=z;
+ }
+ if(warning)soundAt('boss-attack',{kind:warning.kind,phase:'warning'},warning.x,warning.y,365,.65);
+ if(impact){
+  // A line can run all the way to the map edge; hear it from the nearest point of the line.
+  let {x,y}=impact;
+  if(BOSS_STRIPS.has(impact.kind)){
+   const dx=Math.cos(impact.a),dy=Math.sin(impact.a),p=Math.max(0,Math.min(impact.size,(player.x-x)*dx+(player.y-y)*dy));
+   x+=p*dx;y+=p*dy;
+  }
+  soundAt('boss-attack',{kind:impact.kind},x,y,330,.88);
+ }
+}
+document.addEventListener('DOMContentLoaded',()=>globalThis.NightmareAudio?.attach($('sound')));
+
 function hit(m,damage,knock=0){if(emergeProgress(m)<1)return;m.hp-=damage;m.flash=t+.15;if(knock&&!m.boss){let a=Math.atan2(m.y-player.y,m.x-player.x);moveWorld(m,Math.cos(a)*knock,Math.sin(a)*knock,7)}if(m.hp<=0&&!m.gone){m.gone=true;kills++;if(progression)essence.push({x:m.x,y:m.y,ready:t+.42});fx.push({kind:'pop',x:m.x,y:m.y,end:t+.45});if(kills%10===0)drops.push({x:m.x,y:m.y,end:t+16});if(target===m.id)target=null}}
-function fire(k,q){if((cd[k]||0)>t)return;if(net){if(player.hp>0&&twilight){networkAction('cast',{spell:k,x:q.x,y:q.y,target,ally:allyTarget});aim=null;}return;}const spellStart=activateSustained(k,q),upgraded=spellStart===null?newMagic(k,q):spellStart,extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59&&k==='ice')hit(m,spellDirectDamage(k));aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
+function fire(k,q){if((cd[k]||0)>t)return;if(net){if(player.hp>0&&twilight){networkAction('cast',{spell:k,x:q.x,y:q.y,target,ally:allyTarget});aim=null;}return;}const spellStart=activateSustained(k,q),upgraded=spellStart===null?newMagic(k,q):spellStart,extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){spellSound(k);cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59&&k==='ice')hit(m,spellDirectDamage(k));aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
 if(['ray','shadow','fire','frostline','voltline'].includes(k)){const len=dist(q.x,q.y,player.x,player.y);if(len<10){hint('Покажи направление чуть дальше');return}const dx=(q.x-player.x)/len,dy=(q.y-player.y)/len;if(k==='ray'||k==='shadow')fx.push({kind:'ray',color:k==='shadow'?'#c084fa':'#fff0a8',x:player.x,y:player.y,ex:player.x+dx*250,ey:player.y+dy*250,end:t+.32});elementalBeam(k,player.x,player.y,player.x+dx*250,player.y+dy*250);for(const m of mobs){const x=m.x-player.x,y=m.y-player.y;if(x*dx+y*dy>=0&&x*dx+y*dy<=250&&Math.abs(x*dy-y*dx)<(m.boss?34:21)&&sight(player.x,player.y,m.x,m.y)){if(k==='frostline')m.chill=t+2.6+bonus(k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,spellText[k][2],6,22)}sparkBurst(player.x,player.y,spellText[k][2],8,21)}}
 if(k==='wave'||k==='mist'){fx.push({kind:'wave',color:k==='mist'?'#ddabff':'#ffdc9f',x:player.x,y:player.y,end:t+.45});for(const m of mobs)if(dist(m.x,m.y,player.x,player.y)<95)hit(m,spellDirectDamage(k),38)}
 if(k==='shield'||k==='veil'){shield=t+3.5+bonus(k)*1.4;aura(player.x,player.y,spellText[k][2],35);sparkBurst(player.x,player.y,spellText[k][2],14,33)}
 if(k==='spark'){const m=closestTarget();if(!m){hint('Нет цели поблизости');return}if(dist(m.x,m.y,player.x,player.y)>180||!sight(player.x,player.y,m.x,m.y)){hint('Цель далеко или за укрытием');return}arcTrail(player.x,player.y-8,m.x,m.y,'#ffec9d');hit(m,spellDirectDamage(k))}
-cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone)}
+spellSound(k);cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone)}
 function begin(seconds){walls=[];fields.clear();allyTarget=null;dreamWins.clear();quickDreamIndex=0;clearBoss();activeDream=null;stepPhase=0;moved=false;twilight=0;total=seconds;t=0;clock=seconds;last=0;cast='';aim=null;finger=null;target=null;kills=0;wave=1;spawnAt=3;pending=null;tip='';tipUntil=0;shield=0;inv=0;nearMed=18;cd={};mobs=[];marks=[];drops=[];fx=[];orbs=[];player.x=180;player.y=245;player.hp=100;mage=$('mage').value==='dark'?'dark':'light';slots=progression?[...learnedSlots]:[...sets[mage]];bindSlots();mode='play';resetInput();$('modal').hidden=true;$('pause').disabled=false;hint('Найди дом Лёвы под знаком ☾. Встань в большой круг на улице.',4)}
 function roomPaused(){return !!net?.s?.room?.paused}
 function requestDreamPause(action){
@@ -2470,6 +2544,7 @@ function frame(now){
   if(slowFrames>=28&&quality>1){quality=Math.max(1,quality-.2);slowFrames=0;}
   networkTick(dt,now/1000);
  }else if(mode==='play'&&(!treeOpen||twilight)&&$('screenHelp').hidden)tick(dt);
+ gameplayAudio(now);
  draw();
  paintPracticePreview();
  if(!net||now-hudAt>=85){hud();hudAt=now}
@@ -3188,6 +3263,7 @@ function applySnapshot(s,received=performance.now(),rtt=0){
  }
  reconcileLocal(n,s,n.ackAt,received/1000,!n.s||old!==next||wasPaused!==paused);
  n.previousLocalTime=sec;
+ if(room&&old===next&&s.me.hp<player.hp)soundAt('impact',{element:'earth'},player.x,player.y,140,.68);
  player.hp=s.me.hp;player.score=s.me.kills;if(!player.hp){if(treeOpen)closeTree();closeInventory();}
  if(room?.completed&&!n.s?.room?.completed){
   cast='';aim=null;target=null;hint('Победа! Подбери добычу босса или вернись в город.',5);
@@ -3233,6 +3309,7 @@ function showGearPulse(f){
  const x=f.ox??f.x,y=f.oy??f.y;
  if(!Number.isFinite(x)||!Number.isFinite(y))return;
  if(f.effect==='heal'){
+  soundAt('cast',{spell:'heal',element:'light',shape:'self'},x,y,190,.48);
   aura(x,y,'#fff3b6',f.radius||34,'heal');
   for(const [px,py] of f.points||[[x,y]]){
    aura(px,py,'#fff1ae',27,'heal');sparkBurst(px,py,'#f7eca8',8,28);
@@ -3240,12 +3317,16 @@ function showGearPulse(f){
   return
  }
  if(f.effect==='boost'){
+  soundAt('cast',{element:'dark',shape:'self'},x,y,170,.38);
   aura(x,y,'#c697f4',f.radius||42,'aura');return
  }
  addElementPulse(f.element,x,y,f.radius||38,f.points||[]);
 }
 function showOnlineSpell(f){
+ const soundFresh=!Number.isFinite(f.at)||Math.abs(t-f.at)<.66;
+ const x=f.ox??f.x,y=f.oy??f.y;
  if(f.spell==='gear-strike'){
+  if(soundFresh)soundAt('cast',{element:f.element||gearSkin(f.gear)[0],shape:'melee'},x,y,145,.58);
   const skin=gearSkin(f.gear),face=Math.abs(f.x-f.ox)>1?Math.sign(f.x-f.ox):0;
   fx.push({kind:'gear-strike',x:f.x,y:f.y,ox:f.ox,oy:f.oy,element:f.element||skin[0],style:f.style||skin[1],end:t+.32});
   const peer=net?.peers.get(f.actor??f.actorId);
@@ -3257,10 +3338,11 @@ function showOnlineSpell(f){
  if(f.spell==='gear-pulse'){showGearPulse(f);return;}
  if(SUSTAIN_SPECS[f.spell]){
   if(f.pulse)addElementPulse(f.spell==='stormCharge'?'storm':'fire',f.ox??f.x,f.oy??f.y,f.radius||SUSTAIN_SPECS[f.spell].radius,f.points|| (f.spell==='stormCharge'?[[f.x,f.y]]:[]));
-  else aura(f.x,f.y,f.spell==='stormCharge'?'#ffe47a':'#ff985f',26);
+  else {if(soundFresh)spellSound(f.spell,x,y);aura(f.x,f.y,f.spell==='stormCharge'?'#ffe47a':'#ff985f',26);}
   return
  }
  const k=f.spell, v=sp[k];if(!v)return;
+ if(soundFresh)spellSound(k,x,y);
  if(k==='ember'){
   const at=Number.isFinite(f.at)?f.at:t;
   let caster=f.caster??null;
@@ -3526,7 +3608,7 @@ function gearBonus(meta,id=meta.id??'t'+meta.tier+'-'+meta.slot){
 function armorSum(e){
  return Object.keys(GEAR_SLOTS).reduce((sum,slot)=>sum+(statsForGear(e?.[slot]?.kind??e?.[slot])?.armor||0),0);
 }
-function localDamage(amount){player.hp=Math.max(0,player.hp-amount*(1-Math.min(30,armorSum(localGear?.equipped))/100));}
+function localDamage(amount){soundAt('impact',{element:'earth'},player.x,player.y,140,.68);player.hp=Math.max(0,player.hp-amount*(1-Math.min(30,armorSum(localGear?.equipped))/100));}
 const GEAR_LOCAL='nightmare-solo-gear:v1';
 const startingStash={x:180,y:245,r:42};
 let inventoryOpen=false,gearTab='bag',gearSelected=null,lootBookTier=1,localGear=null,localPractice=false,localDropLayers={city:[],dream:[]},localSwingAt=0,localSwingEnd=0,localSwingFace=0,localGearNext={},gearUid=0,practiceFilter='hand',practiceAffinity='all',practicePreview=null,practiceCity=false,localGearHealAt=0;
@@ -3596,6 +3678,7 @@ function localAutoAttack(){
    const [element,style]=gearSkin(e.hand.kind);
    localSwingAt=t+1.25;localSwingEnd=t+.31;localSwingFace=Math.sign(nearest.x-player.x)||player.face;
    fx.push({kind:'gear-strike',x:nearest.x,y:nearest.y,ox:player.x,oy:player.y,element,style,end:t+.32});
+   soundAt('cast',{element,shape:'melee'},player.x,player.y,145,.61);
    hit(nearest,statsForGear(e.hand.kind)?.damage??1);
    if(element==='ice')nearest.chill=Math.max(nearest.chill||0,t+.75);
   }
@@ -3946,6 +4029,7 @@ function paintGearStrike(f){
  ctx.restore()
 }
 function addElementPulse(element,x,y,radius,points=[]){
+ soundAt('cast',{element,shape:'selfArea'},x,y,167,.41);
  fx.push({kind:'element-pulse',element,x,y,radius,points,start:t,end:t+.46});
 }
 function paintElementPulse(f){
