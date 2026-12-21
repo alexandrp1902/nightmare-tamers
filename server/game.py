@@ -808,6 +808,16 @@ class Game:
         r[stat]+=1
         self.save_progress(p,points=p['points']-1,ranks={**ranks,k:r})
 
+    def reset_skills(self,p):
+        if not p['progression'] or p['hp']<=0:
+            return
+        starter='shadow' if p['side']=='dark' else 'ray'
+        # The initial spell is free; all other power and haste ranks cost one point.
+        refund=sum(r['power']+r['haste'] for r in p['ranks'].values())-1
+        if refund>0:
+            self.save_progress(p,points=p['points']+refund,
+                               ranks={starter:{'power':1,'haste':0}},deck=[starter,None,None,None])
+
     def loadout(self,p,slots):
         if not p['progression'] or not isinstance(slots,list) or not 1<=len(slots)<=4:
             return
@@ -874,6 +884,8 @@ class Game:
                 self.train(p,data)
             elif action=='loadout':
                 self.loadout(p,data.get('slots'))
+            elif action=='resetSkills':
+                self.reset_skills(p)
         elif p['room'] is not None and type(data.get('room')) is int and data['room']==p['room']:
             r=self.rooms[p['room']]
             if action=='exit':
@@ -887,6 +899,8 @@ class Game:
                     self.train(p,data)
                 elif action=='loadout':
                     self.loadout(p,data.get('slots'))
+                elif action=='resetSkills':
+                    self.reset_skills(p)
         return 200,self.state(p) if snapshot else {'ok':True}
 
     @staticmethod

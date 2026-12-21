@@ -146,7 +146,18 @@ def main(path):
         rejoined=second.api('join',profileKey=a,characterId=one['id'],slots=['shadow'])
         assert rejoined['slots']==empty and rejoined['ranks']['shadow']['power']==2
         assert second.api('profile',profileKey=a)['characters'][0]['slots']==empty
-        assert second.step(rejoined['token'],1,action='disconnect')['ok']
+        respec=second.step(rejoined['token'],1,action='resetSkills')
+        assert respec['me']['level']==2 and respec['me']['xp']==1
+        assert respec['skillPoints']==rejoined['skillPoints']+1
+        assert respec['slots']==['shadow',None,None,None] and respec['ranks']=={'shadow':{'power':1,'haste':0}}
+        assert second.step(rejoined['token'],2,action='resetSkills')['skillPoints']==respec['skillPoints']
+        assert second.step(rejoined['token'],3,action='disconnect')['ok']
+        restored_reset=second.api('join',profileKey=a,characterId=one['id'])
+        assert restored_reset['slots']==respec['slots'] and restored_reset['ranks']==respec['ranks']
+        assert restored_reset['skillPoints']==respec['skillPoints']
+        changed=second.step(restored_reset['token'],1,action='upgrade',spell='firefly',upgrade='power')
+        assert changed['ranks']['firefly']['power']==1
+        assert second.step(restored_reset['token'],2,action='disconnect')['ok']
         alternative=second.api('join',profileKey=a,characterId=two['id'])
         assert alternative['me']['school']=='light' and alternative['me']['xp']==0
         assert alternative['slots']==['ray'] and alternative['me']['look']['hair']==3

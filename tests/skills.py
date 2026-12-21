@@ -136,6 +136,22 @@ try:
     assert action(td,'ping')['me']['hp']==76
     assert action(tl,'cast',spell='sanctuary',x=168,y=245)['me']['hp']==89
     assert action(td,'ping')['me']['hp']==100
+    before=action(tl,'ping')
+    room=before['room']['id']
+    assert action(tl,'resetSkills',room=room+1)['ranks']==before['ranks']
+    with g.cond:
+        p['hp']=0
+    assert action(tl,'resetSkills')['ranks']==before['ranks']
+    with g.cond:
+        p['hp']=89
+    respec=action(tl,'resetSkills')
+    refund=sum(sum(r.values()) for r in before['ranks'].values())-1
+    assert respec['skillPoints']==before['skillPoints']+refund
+    assert respec['ranks']=={'ray':{'power':1,'haste':0}}
+    assert respec['slots']==['ray',None,None,None] and respec['room']['id']==room
+    assert respec['me']['hp']==89 and respec['cooldowns']['sanctuary']>0
+    assert action(td,'ping')['ranks']==sd['ranks']
+    assert action(old,'resetSkills')['slots']==so['slots']
 finally:
     http.shutdown()
     http.server_close()

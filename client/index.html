@@ -209,6 +209,12 @@ main.focus-game #bossBar{top:104px}
 #treePanel .skill-card{background:radial-gradient(ellipse at 50% 15%,#25284e,#151a31 68%)}
 .tree-top>#learnedDeck{max-width:590px;margin:0 auto}
 #treeStatus{margin:4px 0}
+.tree-status-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#treeReset{min-height:32px;color:#ffe1b3}
+#treeResetConfirm{padding:7px 9px;margin:6px 0;border:1px solid #bd9569;border-radius:10px;background:#30243c;font-size:12px}
+#treeResetConfirm p{margin:0 0 5px}
+#treeResetConfirm .mini{min-height:32px;margin-right:5px}
+#treeResetApply{color:#2b2040;background:#ffe0a2}
 #treeTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 #treeTabs .mini{min-height:40px;font-size:10px;line-height:1.05;padding:3px 1px;white-space:normal}
 #learnedLibrary{max-width:850px;margin:0 auto 10px;padding:8px;border:1px solid #4d5378;border-radius:12px;background:#1d2341}
@@ -315,7 +321,7 @@ main.focus-game #inventoryToggle{top:126px}
 </div>
 <div id="modal"><section class="card" aria-labelledby="title"><div class="kicker">УКРОТИТЕЛИ КОШМАРОВ · ИСПЫТАНИЕ 01</div><h1 id="title">Пять минут<br>до рассвета</h1><p id="intro">Найди дом Лёвы у перекрёстка. Встань в светящийся круг на улице и войди в сон.</p><p id="how">Левый стик двигает героя. Выбери Луч или Лужу один раз, затем касайся поля для каждого удара. Щит и Волна срабатывают сразу.</p><button class="action" id="start">Играть · 5 минут</button><button class="action secondary" id="quick">Быстрый тест · 45 секунд</button><p class="note" id="desktop">На компьютере: WASD / стрелки, 1–4 и мышь.</p></section></div>
 <div id="netDebug" hidden></div>
-<div id="treePanel" class="front" hidden><section class="creator-card skill-card" aria-labelledby="treeTitle"><div class="tree-top"><div class="creator-head"><div><div class="kicker">АКАДЕМИЯ МАГИИ</div><h2 id="treeTitle">Дерево навыков</h2></div><button id="treeClose" class="mini">← В город</button></div><p id="treeStatus" role="status"></p><div id="learnedDeck"></div><nav id="treeTabs" aria-label="Стихии"></nav></div><div id="treeScroll"><section id="learnedLibrary"></section><div id="treeBranches"></div></div></section></div>
+<div id="treePanel" class="front" hidden><section class="creator-card skill-card" aria-labelledby="treeTitle"><div class="tree-top"><div class="creator-head"><div><div class="kicker">АКАДЕМИЯ МАГИИ</div><h2 id="treeTitle">Дерево навыков</h2></div><button id="treeClose" class="mini">← В город</button></div><div class="tree-status-row"><p id="treeStatus" role="status"></p><button id="treeReset" class="mini" type="button" aria-controls="treeResetConfirm" aria-expanded="false">Сбросить навыки</button></div><p id="treeResetError" role="alert" hidden>Не удалось сохранить изменения. Попробуй ещё раз.</p><div id="treeResetConfirm" hidden><p id="treeResetInfo"></p><button id="treeResetApply" class="mini" type="button" aria-describedby="treeResetInfo">Сбросить</button><button id="treeResetCancel" class="mini" type="button">Отмена</button></div><div id="learnedDeck"></div><nav id="treeTabs" aria-label="Стихии"></nav></div><div id="treeScroll"><section id="learnedLibrary"></section><div id="treeBranches"></div></div></section></div>
 <div id="inventoryPanel" class="front" hidden><section class="creator-card bag-card" aria-labelledby="inventoryTitle">
  <div class="creator-head"><div><div class="kicker">СНАРЯЖЕНИЕ УКРОТИТЕЛЯ</div><h2 id="inventoryTitle">Рюкзак</h2></div><button id="closeInventory" class="mini">← Назад</button></div>
  <div id="inventoryMode" class="bag-mode"></div>
@@ -2594,9 +2600,36 @@ function clearLearned(k){
  else{learnedSlots=next;slots=[...next];bindSlots()}
  equippedChoice=null;renderTree()
 }
+function refundableSkills(){
+ return Math.max(0,Object.values(ranks).reduce((sum,r)=>sum+r.power+r.haste,0)-1);
+}
+function showSkillReset(open){
+ if(open)$('treeResetError').hidden=true;
+ $('treeResetConfirm').hidden=!open;$('treeReset').setAttribute('aria-expanded',String(open));
+ if(open) $('treeResetCancel').focus();
+ refreshSkillResetInfo();
+}
+function refreshSkillResetInfo(){
+ if(!$('treeResetConfirm').hidden)$('treeResetInfo').textContent='Вернётся очков: '+refundableSkills()+'. Останется только стартовый навык. Уровень и опыт сохранятся.';
+}
+function resetSkills(){
+ const refund=refundableSkills();
+ if($('treeResetConfirm').hidden||!skillMenuAllowed()||!treeOpen||!refund||net?.training||net?.q)return;
+ showSkillReset(false);
+ equippedChoice=null;treeDetail=null;cast='';aim=null;target=null;allyTarget=null;
+ if(net)net.training=networkAction('resetSkills');
+ else{
+  const start=mage==='dark'?'shadow':'ray';
+  skillPoints+=refund;ranks={[start]:{power:1,haste:0}};
+  learnedSlots=[start,null,null,null];slots=[...learnedSlots];bindSlots();
+ }
+ renderTree();
+}
 function renderTree(){
  if(activeDeckGesture?.deck===$('learnedDeck')){activeDeckGesture.refresh=true;return;}
  $('treeStatus').textContent='Уровень '+level+' · Опыт '+xp+'/'+xpNeed()+' · Очки: '+skillPoints;
+ $('treeReset').disabled=!refundableSkills()||!!net?.training;
+ if($('treeReset').disabled)showSkillReset(false);else refreshSkillResetInfo();
  const tabs=$('treeTabs'), deck=$('learnedDeck'), library=$('learnedLibrary');tabs.replaceChildren();
  const known=Object.keys(ranks).filter(k=>canStudy(k)&&allocation(k).power);
  if(!known.includes(equippedChoice))equippedChoice=null;
@@ -2647,8 +2680,11 @@ function renderTree(){
  detail.append(actions);area.append(detail)
 }
 function openTree(){if(!skillMenuAllowed())return;closeInventory();stopContacts();$('treePanel').classList.toggle('during-fight',!!twilight);$('treeClose').textContent=twilight?'← К бою':'← В город';if(!trees[branch]||['light','dark'].includes(branch)&&branch!==mage)branch=mage;treeOpen=true;$('treePanel').hidden=false;$('treeScroll').scrollTop=0;renderTree()}
-function closeTree(){if(activeDeckGesture?.deck===$('learnedDeck'))activeDeckGesture.cancel();treeOpen=false;equippedChoice=null;treeDetail=null;$('treePanel').hidden=true;last=0}
+function closeTree(){if(activeDeckGesture?.deck===$('learnedDeck'))activeDeckGesture.cancel();treeOpen=false;equippedChoice=null;treeDetail=null;showSkillReset(false);$('treeResetError').hidden=true;$('treePanel').hidden=true;last=0}
 $('skillsToggle').onclick=openTree;$('treeClose').onclick=closeTree;
+$('treeReset').onclick=()=>showSkillReset($('treeResetConfirm').hidden);
+$('treeResetCancel').onclick=()=>{showSkillReset(false);$('treeReset').focus()};
+$('treeResetApply').onclick=resetSkills;
 function returnCareer(){
  walls=[];fields.clear();allyTarget=null;closeTree();mode='play';twilight=0;clock=total;t=0;cast='';target=null;cd={};mobs=[];marks=[];drops=[];orbs=[];fx=[];essence=[];pending=null;kills=0;player.x=180;player.y=245;player.hp=100;$('modal').hidden=true;$('pause').disabled=false;last=0;
 }
@@ -2956,7 +2992,7 @@ function openLive(n){
   let refreshed=false;
   if(n.actionSent&&ack>=n.actionSent.seq){
    const a=n.actionSent.action;n.actionSent=null;
-   if(a==='upgrade'||a==='loadout'){n.training=false;refreshed=true;}
+   if(['upgrade','loadout','resetSkills'].includes(a)){n.training=false;refreshed=true;}
    if(a==='inventory')n.gearPending=false;
    if(a==='pause'||a==='resume')n.pausePending=0;
   }
@@ -2981,7 +3017,7 @@ function liveTick(n,now){
   if(n.pending.size>24)n.pending.delete(n.pending.keys().next().value);
   socket.send(JSON.stringify({seq,mx,my,...act}));n.q=null;
   n.lastSend=now;n.sentInput=[mx,my];
-  if(act&&['upgrade','loadout','inventory','pause','resume'].includes(act.action))n.actionSent={seq,action:act.action};
+  if(act&&['upgrade','loadout','resetSkills','inventory','pause','resume'].includes(act.action))n.actionSent={seq,action:act.action};
  }
  schedulePoll(n,32);
 }
@@ -2999,12 +3035,12 @@ async function poll(){
  n.q=null;
  try{
   const s=await apiPost(n.api,'step',{token:n.token,seq:++n.seq,mx,my,...act});
-  if(net===n){n.seen=performance.now();n.lastRtt=n.seen-sent;n.failures=0;if(['upgrade','loadout'].includes(act?.action))n.training=false;if(act?.action==='inventory')n.gearPending=false;if(['pause','resume'].includes(act?.action))n.pausePending=0;applySnapshot(s,n.seen,n.seen-sent);if(treeOpen&&['upgrade','loadout'].includes(act?.action))renderTree();}
+  if(net===n){n.seen=performance.now();n.lastRtt=n.seen-sent;n.failures=0;if(['upgrade','loadout','resetSkills'].includes(act?.action))n.training=false;if(act?.action==='inventory')n.gearPending=false;if(['pause','resume'].includes(act?.action))n.pausePending=0;applySnapshot(s,n.seen,n.seen-sent);if(treeOpen&&['upgrade','loadout','resetSkills'].includes(act?.action))renderTree();}
  }catch(e){
   if(net===n&&e.status===401){return stopOnline(false,'Соединение завершено. Подключись снова.');}
   n.failures=(n.failures||0)+1;
   if(net===n&&performance.now()-n.seen>1200)hint('Восстанавливаем связь с городом…',2);
- }finally{n.busy=false;if(act?.action==='inventory'&&n.gearPending){n.gearPending=false;if(inventoryOpen)renderInventory()}if(['upgrade','loadout'].includes(act?.action)&&n.training){n.training=false;if(treeOpen)renderTree()}schedulePoll(n,n.failures?Math.min(450,100*n.failures):Math.max(0,95-(performance.now()-sent)))}
+ }finally{n.busy=false;if(act?.action==='inventory'&&n.gearPending){n.gearPending=false;if(inventoryOpen)renderInventory()}if(['upgrade','loadout','resetSkills'].includes(act?.action)&&n.training){n.training=false;if(treeOpen)renderTree()}schedulePoll(n,n.failures?Math.min(450,100*n.failures):Math.max(0,95-(performance.now()-sent)))}
 }
 async function stopOnline(send=true,msg=''){
  closeInventory();if(treeOpen)closeTree();
@@ -3021,7 +3057,7 @@ function networkAction(action,args={}){
  if(!net)return false;
  if(net.q&&action!=='exit')return false;
  if(net.q?.action==='inventory')net.gearPending=false;
- if(net.q&&['upgrade','loadout'].includes(net.q.action))net.training=false;
+ if(net.q&&['upgrade','loadout','resetSkills'].includes(net.q.action))net.training=false;
  net.q={action,room:net.room,...args};
  return true;
 }
@@ -3079,6 +3115,7 @@ function applySnapshot(s,received=performance.now(),rtt=0){
  const here=new Set(s.players.map(p=>p.id));
  for(const id of n.peers.keys())if(!here.has(id))n.peers.delete(id);
  for(const p of s.players)trackRemote(n,p,sec,received/1000);
+ if(s.message==='save_failed'&&treeOpen){$('treeResetError').hidden=false;}
  if(s.message==='save_failed')hint('Не удалось сохранить изменение. Попробуй ещё раз.',3);
  if(s.message==='trainingDenied')hint('Этот навык пока недоступен',1.4);
   if(s.message==='outside')hint('Зайди чуть глубже в круг',1.4);
