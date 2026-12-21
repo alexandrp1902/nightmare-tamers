@@ -350,6 +350,9 @@ main.focus-game #inventoryToggle{top:126px}
 <script src="./ward-unique-map.js?v=7" defer></script>
 <script src="./gear-image-art.js?v=12" defer></script>
 <script src="./town-rig.js" defer></script>
+<script src="./town-layout.js?v=1" defer></script>
+<script src="./holiday-town-assets.js?v=1" defer></script>
+<script src="./holiday-town-art.js?v=1" defer></script>
 <script>
 'use strict';
 const gameRoot=document.querySelector('main');
@@ -1816,6 +1819,20 @@ function dreamInfo(){return dreamSites.find(d=>d.id===activeDream?.id)||firstDre
 const fallbackSchool={"bounds":{"l":-270,"r":630,"u":-440,"d":395},"spawn":{"x":170,"y":78},"solid":[[-270,-440,900,10],[-270,385,900,10],[-270,-440,10,835],[620,-440,10,835],[90,-430,10,98],[90,-246,10,132],[90,-32,10,134],[234,-430,10,105],[234,-239,10,137],[234,-16,10,118],[-260,-210,350,10],[244,-210,376,10],[-260,102,371,10],[225,102,395,10],[-153,-420,118,10],[-155,-187,120,10],[-140,-383,86,25],[-142,-145,86,23],[-219,-335,40,16],[-139,-335,40,16],[-58,-335,40,16],[-219,-285,40,16],[-139,-285,40,16],[-58,-285,40,16],[-219,-90,40,16],[-139,-90,40,16],[-58,-90,40,16],[-219,-35,40,16],[-139,-35,40,16],[-58,-35,40,16],[-219,27,40,16],[-139,27,40,16],[-58,27,40,16],[277,-372,97,15],[451,-372,112,15],[277,-301,97,15],[451,-301,112,15],[366,-254,80,24],[443,-178,155,18],[279,-114,34,19],[375,-114,34,19],[476,-114,34,19],[559,-114,34,19],[279,-57,34,19],[375,-57,34,19],[476,-57,34,19],[559,-57,34,19],[279,12,34,19],[375,12,34,19],[476,12,34,19],[559,12,34,19],[-214,202,35,16],[-214,252,35,16],[-214,303,35,16],[-156,202,35,16],[-156,252,35,16],[-156,303,35,16],[-98,202,35,16],[-98,252,35,16],[-98,303,35,16],[422,202,35,16],[422,252,35,16],[422,303,35,16],[480,202,35,16],[480,252,35,16],[480,303,35,16],[538,202,35,16],[538,252,35,16],[538,303,35,16],[-42,329,451,33]]};
 const inSchool=()=>twilight&&activeDream?.id==='school-dream';
 const schoolLayout=()=>globalThis.NightmareSchool?.layout||fallbackSchool;
+const holidayTownLayout=()=>globalThis.NightmareTownLayout?.version===1?globalThis.NightmareTownLayout:null;
+const inHolidayTown=()=>!twilight&&!!holidayTownLayout()&&(!net||net.s?.townLayout===1);
+function paintHolidayTown(){
+ if(globalThis.NightmareHolidayTown?.paint(ctx,{cam,now:t,player}))return;
+ // Keep collision and scenery coherent even if optional art did not load.
+ const town=holidayTownLayout(),b=town.bounds;
+ ctx.fillStyle='#c0dde5';ctx.fillRect(b.l,b.u,b.r-b.l,b.d-b.u);
+ ctx.strokeStyle='#98bdc8';ctx.lineCap='round';ctx.lineJoin='round';
+ for(const {width,points} of town.roads){
+  ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(...points[0]);for(const point of points.slice(1))ctx.lineTo(...point);ctx.stroke();
+ }
+ for(const {x,y,w,h} of town.homes){ctx.fillStyle='#ddebf0';ctx.fillRect(x,y,w,h);}
+ ctx.fillStyle='#778a9b';for(const r of town.solid)ctx.fillRect(...r);
+}
 function dreamOpen(d){if(net)return true;return total===45?d.i===quickDreamIndex:d.i===0||dreamWins.has(dreamSites[d.i-1].id)}
 function nextDream(){return dreamSites.find(d=>dreamOpen(d)&&!dreamWins.has(d.id))??null}
 function nearDream(x=player.x,y=player.y){return dreamSites.find(d=>dreamOpen(d)&&dist(x,y,d.x,d.y)<=d.r)??null}
@@ -1878,6 +1895,7 @@ function startNightmare(){
  localDropLayers.dream=[];localSwingAt=0;localGearNext={};localGearHealAt=0;
  stopContacts();resetDreamCombat();twilight=1;
  if(inSchool()){const p=schoolLayout().spawn;player.x=p.x;player.y=p.y;}
+ else if(blocked(player.x,player.y,10)){player.x=d.x;player.y=d.y;}
  hint(d.trial+' · '+(total===45?'45 секунд до босса':'5 минут до босса, собирай опыт'),4);return true;
 }
 function leaveNightmare(completed=false){
@@ -1986,7 +2004,9 @@ for(const o of interiors){
 interiors[2].furniture=interiors[2].furniture.filter(o=>o.kind!=='wardrobe');
 interiors[2].furniture.push(box(interiors[2].x+156,interiors[2].y+31,38,41,'sleeper'));
 const solid=cover.filter(o=>o.kind!=='house'&&!o.doorClear).concat(interiors.flatMap(o=>[...o.shell,...o.partition,...o.furniture]));
-function buildingAt(x,y){if(inSchool())return null;return interiors.find(o=>x>o.x+WALL*.52&&x<o.x+o.w-WALL*.52&&y>o.y+WALL*.52&&y<o.y+o.h-WALL*.52)??null}
+function buildingAt(x,y){if(inSchool())return null;
+ if(inHolidayTown())return holidayTownLayout().homes.find(o=>x>o.x+5&&x<o.x+o.w-5&&y>o.y+5&&y<o.y+o.h-5)??null;
+ return interiors.find(o=>x>o.x+WALL*.52&&x<o.x+o.w-WALL*.52&&y>o.y+WALL*.52&&y<o.y+o.h-WALL*.52)??null}
 function threshold(o){
  for(const [which,cx] of Object.entries(o.doors)){
   const cy=which==='south'?o.y+o.h-4:o.y+4;
@@ -2026,6 +2046,7 @@ function schoolBlocked(g,x,y,r){
 }
 function blocked(x,y,r=8){
  if(inSchool())return schoolBlocked(schoolLayout(),x,y,r);
+ if(inHolidayTown())return schoolBlocked(holidayTownLayout(),x,y,r);
  if(x<bounds.l+r||x>bounds.r-r||y<bounds.u+r||y>bounds.d-r)return true;
  return solid.some(o=>{const a=clamp(x,o.x,o.x+o.w),b=clamp(y,o.y,o.y+o.h);return (x-a)**2+(y-b)**2<r*r})
 }
@@ -2358,7 +2379,8 @@ function draw(){const r=viewSize||(viewSize=c.getBoundingClientRect()),dpr=Math.
     ctx.fillStyle='#a28488';ctx.fillRect(x+1,y+1,w-2,Math.max(2,Math.min(5,h-3)));
    }
   }
- }else roomArt();
+ }else if(inHolidayTown()){ctx.save();paintHolidayTown();ctx.restore();}
+ else roomArt();
 if(!school&&twilight&&dreamLook()!=='city'){ctx.fillStyle=dreamInfo().wash;ctx.fillRect(cam.x,cam.y,cam.span,cam.high);if(dreamInfo().i!==0)paintDreamWorld(dreamInfo());else for(const [x,y,flip] of [[-148,-192,1],[450,-178,-1],[-151,316,1],[433,330,-1],[-139,529,1],[512,553,-1]]){const a=[0,.35,.70,1.08,1.48];for(const z of a)line(x,y,x+flip*Math.cos(z)*49,y+Math.sin(z)*49,'#bdc5ed90',1);for(const r of [14,26,37])for(let j=1;j<a.length;j++)line(x+flip*Math.cos(a[j-1])*r,y+Math.sin(a[j-1])*r,x+flip*Math.cos(a[j])*r,y+Math.sin(a[j])*r,'#bdc5edaa',1)}}
 if(!school)paintGraves();
 if(pending)for(const side of pending){const a=[[player.x,cam.y+40],[cam.x+cam.span-75,player.y],[player.x,cam.y+cam.high-38],[cam.x+45,player.y]][side];const k=13+Math.sin(t*24)*3;oval(...a,k,k,'#7d466f');ring(...a,k,'#f8c288',2);ctx.fillStyle='#fff1ca';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText('!',a[0],a[1]+5)}
@@ -2997,7 +3019,7 @@ async function onlineJoin(hero=null,resume=false){
  report('Подключаемся к городу…');
  const api=apiRoot(), side=hero?.school||mageSide(), look=characterLook(hero?.look||creation);
  try{
-  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1,gearV2Ui:1}:{school:side,look,progression:true,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1,gearV2Ui:1,slots:sets[side].filter(k=>!catalog[k].mode)};
+  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1,townUi:Number(!!holidayTownLayout()),gearV2Ui:1}:{school:side,look,progression:true,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1,townUi:Number(!!holidayTownLayout()),gearV2Ui:1,slots:sets[side].filter(k=>!catalog[k].mode)};
   const s=await apiPost(api,'join',body);
   if(mode!==expected){
    await apiPost(api,'step',{token:s.token,seq:1,mx:0,my:0,action:'disconnect'},true).catch(()=>{});

@@ -137,6 +137,7 @@ class Inventory:
     def __init__(self, profiles):
         self.conn = profiles.conn if profiles else None
         self.ground_city = []
+        self.ground_winter_town = []
         if self.conn is not None:
             with self.conn:
                 self.conn.execute("""CREATE TABLE IF NOT EXISTS character_inventory (
@@ -185,18 +186,20 @@ class Inventory:
         return {s: item['kind'] if item and item['kind'] in catalog else None
                 for s in SLOTS for item in (inv['equipped'].get(s),)}
 
-    def ground(self, room):
-        return self.ground_city if room is None else room.setdefault('item_ground', [])
+    def ground(self, room, winter=False):
+        if room is not None:
+            return room.setdefault('item_ground', [])
+        return self.ground_winter_town if winter else self.ground_city
 
-    def prune(self, now, room=None):
-        ground = self.ground(room)
+    def prune(self, now, room=None, winter=False):
+        ground = self.ground(room,winter)
         ground[:] = [obj for obj in ground if obj['end'] > now]
         return ground
 
     def snapshot(self, p, room, now):
         if not p.get('inventory_ui') or not p.get('item_inventory'):
             return {}
-        ground = self.prune(now, room)
+        ground = self.prune(now, room, p.get('town_ui',False))
         catalog=gear_catalog(p.get('loot_ui'),p.get('expansion_ui'),p.get('school_ui'),p.get('gear_v2_ui'))
         return {'inventory': _view(p['item_inventory'],catalog), 'stashPosition': STASH_POSITION.copy(),
             'groundItems': [dict(id=d['id'],kind=d['kind'],x=d['x'],y=d['y'],remaining=max(0,d['end']-now)) for d in ground if d['kind'] in catalog],
@@ -221,7 +224,7 @@ class Inventory:
         bag, stash = list(current['bag']), list(current['stash'])
         equip = current['equipped'].copy()
         state = {'bag':bag,'stash':stash,'equipped':equip}
-        ground = self.prune(now,room)
+        ground = self.prune(now,room,p.get('town_ui',False))
         catalog=gear_catalog(p.get('loot_ui'),p.get('expansion_ui'),p.get('school_ui'),p.get('gear_v2_ui'))
         if any(x and x['id']==item_id and x['kind'] not in catalog
                 for x in (*bag,*stash,*equip.values(),*ground)):
