@@ -291,13 +291,42 @@ function homeId(o){
 }
 // These are the centers of the painted doors, measured on the actual tight-cropped house images.
 const doorInk=[.50,.50,.50,.51,.51,.26,.74,.50,.50];
-// The side leaf is seen edge-on, mirrored at the west wall.
+// Each door is set into a material-matched, foreshortened return off the house wall.
+const portalMaterials=[2,1,3,1,0,4,3,5,2];
+const wallTones=[
+ ['#687765','#b6b6a2','#554942'],['#79493d','#b49c8b','#503733'],
+ ['#694831','#a18467','#493929'],['#ae8764','#d8c2a6','#665147'],
+ ['#546c7b','#b3b8b5','#4b4140'],['#79746d','#b5aa95','#58483a']
+];
+
 function sideDoor(g,d,o){
- const x=d.x+d.w/2,y=d.y+d.h/2,dir=d.side==='east'?1:-1;
- const w=Math.min(15,Math.max(11,d.h*.25)),h=Math.max(43,Math.min(57,o.h*.29)),i=img('door',0);
- g.save();g.translate(x,y+1);if(dir<0)g.scale(-1,1);
- if(i)g.drawImage(i,-3,-h,w,h);
- else rect(g,-1,-h,3,h,'#79563e');
+ const tx=d.x+d.w/2,ty=d.y+d.h/2,dir=d.side==='east'?1:-1,wallX=dir===1?o.x+o.w:o.x;
+ const index=homeId(o),material=portalMaterials[index]??0,c=wallTones[material],i=img('side-entry',material);
+ const w=Math.min(34,Math.max(27,d.h*.53)),h=Math.min(62,Math.max(53,o.h*.365));
+ const offset=dir*(tx-wallX)+13,skew=.66,l=offset-w*.53,r=l+w;
+ const center=[.53,.515,.51,.535,.52,.515][material];
+ const roof=['#4d6872','#3c625b','#506374','#3b5c64','#505a67','#424960','#794949','#89533e','#426a63'][index];
+ g.save();g.translate(wallX,ty+3+skew*offset);g.scale(dir,1);
+ g.fillStyle='#48576739';g.beginPath();g.ellipse(offset+6,-skew*offset+3,14,5,0,0,Math.PI*2);g.fill();
+ g.transform(1,-skew,0,1,0,0);
+ const path=(points,color)=>{g.fillStyle=color;g.beginPath();for(let j=0;j<points.length;j++)(j?g.lineTo:g.moveTo).apply(g,points[j]);g.closePath();g.fill();};
+ // Stone foundation and snowy ground tread are continuous with the side return and the actual doorway.
+ path([[l,-2],[r,-2],[r+1,1],[r,5],[l,5]],c[2]);
+ path([[offset-8,0],[offset+10,0],[offset+14,5],[offset+13,9],[offset-3,9],[offset-8,5]],'#87847d');
+ path([[offset-8,0],[offset+10,0],[offset+14,5],[offset-3,5]],'#c7cdcb');
+ path([[offset+6,1],[offset+10,1],[offset+13,5],[offset+9,5]],'#eef4f4');
+ if(i)g.drawImage(i,offset-center*w,-h,w,h);
+ else{
+  rect(g,l,-h,w,h,c[0]);
+  for(let y=-h+5;y<0;y+=6)rect(g,l,y,w,1,c[2]);
+  rect(g,offset-w*.225,-h*.73,w*.45,h*.73,c[1]);
+  rect(g,offset-w*.158,-h*.67,w*.325,h*.67,'#46332a');
+  rect(g,offset-w*.12,-h*.658,w*.195,h*.658,c[2]);
+ }
+ // Short snow-capped return ties into the house eave, rather than outlining a floating portal.
+ path([[l-1,-h+3],[r+1.5,-h+3],[r+2,-h-1],[r-1,-h-5],[l-2,-h-3]],roof);
+ path([[l-2,-h-3],[r-1,-h-5],[r+1.5,-h-2.7],[r+1,-h-1],[r-2,-h-2.8],[l-2,-h]],'#dde9ee');
+ rect(g,r-.3,-h+3,1.4,h-4,c[2]);
  g.restore();
 }
 function rearDoorOutline(g,o,p){
@@ -391,6 +420,7 @@ function roofPart(g,f){
 function house(g,o,sortedRoof=false,player){
  const f=facadeLayer(o),{x,y,w,h,index,doors,south,asset,source}=f,base=o.y+o.h;
  ellipse(g,x+w*.5+5,base-3,w*.55,Math.max(8,o.h*.11),'#65758a39');
+ for(const d of doors)if(d.side==='west'||d.side==='east')sideDoor(g,d,o);
  if(asset){
   if(sortedRoof){g.save();g.beginPath();g.rect(x,o.y,w,base-o.y);g.clip();}
   g.drawImage(asset,x,y,w,h);
@@ -401,7 +431,7 @@ function house(g,o,sortedRoof=false,player){
   rect(g,o.x,o.y,o.w,o.h,'#9aabba63');
   g.strokeStyle='#eef3f3';g.lineWidth=2;g.strokeRect(o.x,o.y,o.w,o.h);
  }
- for(const d of doors)if(d.side!=='north')doorFrame(g,d,o,true);
+ for(const d of doors)if(!d.side||d.side==='south')doorFrame(g,d,o,true);
  if(!sortedRoof)rearDoorOutline(g,o,player);
 }
 function barrier(g,o){

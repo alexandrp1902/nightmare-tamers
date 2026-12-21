@@ -32,12 +32,18 @@ assert.ok(image&&image.w/bakery.w>1.29);
 assert.ok(Math.abs(image.x+image.w*.127-bakery.x)<1e-6);
 assert.ok(Math.abs(image.x+image.w*.885-(bakery.x+bakery.w))<1e-6);
 calls.length=0;api.paint(ctx,{cam,layout:{...L,homes:[h],barriers:[],props:[],festivalProps:[],roads:[],river:null,rink:null,yards:[]},sortTrees:true});
-const profileCalls=calls.filter(([fn,a])=>fn==='drawImage'&&a.path.endsWith('door-side.svg'));
-assert.equal(profileCalls.length,2);
-assert.ok(profileCalls.every(([,a,x,y,w,height])=>w<=15&&height>=43&&height+y===0));
+const sideCalls=calls.filter(([fn,a])=>fn==='drawImage'&&/side-entry-[0-5]\.webp$/.test(a.path));
+assert.equal(sideCalls.length,2,'one inset material panel per side entrance');
+assert.equal(sideCalls[0][1].path,sideCalls[1][1].path,'matching wall materials');
+assert.ok(sideCalls.every(([,a,x,y,w,height])=>w>=27&&w<=34&&height>=53&&y+height===0));
+assert.equal(calls.filter(([fn,a,b])=>fn==='transform'&&a===1&&b===-.66).length,2);
 assert.ok(calls.some(([fn,x,y])=>fn==='scale'&&x===-1&&y===1));
+assert.ok(calls.some(([fn,x,y])=>fn==='scale'&&x===1&&y===1));
 assert.ok(!calls.some(([fn])=>fn==='rotate'));
-for(const d of h.doors)assert.ok(calls.some(([fn,x,y])=>fn==='translate'&&x===d.x+d.w/2&&y===d.y+d.h/2+1));
+for(const d of h.doors){
+ const dir=d.side==='east'?1:-1,x=dir===1?h.x+h.w:h.x,off=dir*(d.x+d.w/2-x)+13;
+ assert.ok(calls.some(([fn,xx,y])=>fn==='translate'&&xx===x&&Math.abs(y-.66*off-d.y-d.h/2-3)<1e-6));
+}
 const rear=L.homes.find(h=>h.id==='a13'),d=rear.doors[0],x=d.x+d.w/2,y=d.y+d.h/2;
 const back={...L,homes:[rear],props:[],barriers:[],yards:[],roads:[],festivalProps:[],rink:null,river:null};
 const rc={x:x-180,y:y-190,span:360,high:440};
@@ -48,4 +54,4 @@ for(const p of [{x,y:y-44},{x,y:y-120},{x,y:y+200}]){
  api.treeSprites(ctx,{cam:rc,player:p,layout:back}).forEach(([,draw])=>draw());
  assert.equal(calls.filter(outline).length,p.y===y-44?1:0);
 }
-console.log('PASS calibrated bakery, narrow mirrored side sprites at real thresholds, and rear outline only from nearby behind');
+console.log('PASS calibrated bakery, foreshortened material-specific doors on the actual walls, and rear outline only from nearby behind');
