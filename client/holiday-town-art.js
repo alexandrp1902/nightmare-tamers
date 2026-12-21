@@ -294,9 +294,9 @@ const doorInk=[.50,.50,.50,.51,.51,.26,.74,.50,.50];
 // The leaf is already drawn in strict profile; only mirror for the other wall.
 function sideDoor(g,d,o){
  const dir=d.side==='east'?1:-1,wallX=dir===1?o.x+o.w:o.x;
- const y=d.y+d.h/2,h=Math.min(67,Math.max(58,o.h*.39));
+ const y=o.y+o.h,h=Math.min(67,Math.max(58,o.h*.39));
  const i=img('side-profile',0);
- // Pin the hinge-side jamb to the wall and its foot to the walkable threshold.
+ // Pin the jamb to the side wall and its foot to the painted ground line.
  g.save();g.translate(wallX,y);g.scale(dir,1);
  ellipse(g,4,1.5,10,3,'#48576736');
  if(i){

@@ -39,8 +39,8 @@ assert.ok(!calls.some(([fn])=>fn==='transform'||fn==='rotate'),'do not skew the 
 assert.ok(calls.some(([fn,x,y])=>fn==='scale'&&x===-1&&y===1));
 assert.ok(calls.some(([fn,x,y])=>fn==='scale'&&x===1&&y===1));
 for(const d of h.doors){
- const x=d.side==='east'?h.x+h.w:h.x,y=d.y+d.h/2;
- assert.ok(calls.some(([fn,xx,yy])=>fn==='translate'&&xx===x&&yy===y),'jamb aligns with the wall at its physical opening');
+ const x=d.side==='east'?h.x+h.w:h.x,y=h.y+h.h;
+ assert.ok(calls.some(([fn,xx,yy])=>fn==='translate'&&xx===x&&yy===y),'side-door sill is flush with the facade ground line');
 }
 const houseDraw=calls.findIndex(([fn,a])=>fn==='drawImage'&&/house-\d+\.webp$/.test(a.path));
 assert.ok(houseDraw>=0&&sideCalls.every(call=>calls.indexOf(call)>houseDraw),'facade must not cover the jamb or handle');
