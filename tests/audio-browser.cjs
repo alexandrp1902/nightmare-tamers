@@ -5,7 +5,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),tmp=fs.mkdtempSync(path.join(os.
 const root=path.resolve('client'),srv=http.createServer((req,res)=>{
  let f=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(f===root)f=path.join(root,'index.html');
  if(!f.startsWith(root+path.sep)||!fs.existsSync(f)){res.writeHead(404);res.end();return;}
- const typ={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp'}[path.extname(f)];
+ const typ={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg'}[path.extname(f)];
  if(typ)res.setHeader('content-type',typ);fs.createReadStream(f).pipe(res);
 });
 let edge,ws;
@@ -27,8 +27,35 @@ let edge,ws;
  if(!desktop)await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`
  {
-  const Base=window.AudioContext;window.audioTelemetry={events:[],meter:null,created:0};
+  const Base=window.AudioContext;window.audioTelemetry={events:[],meter:null,created:0,tracks:[],active:new Set()};
+  const names=new WeakMap(), bytesToTrack=new WeakMap(), responseToTrack=new WeakMap();
+  const originalFetch=window.fetch, readBytes=Response.prototype.arrayBuffer;
+  window.fetch=async (url,...args)=>{
+   const response=await originalFetch(url,...args);const file=String(url).startsWith('./audio/')?String(url).split('/').pop():null;
+   if(file)responseToTrack.set(response,file);return response;
+  };
+  Response.prototype.arrayBuffer=async function(){
+   const bytes=await readBytes.call(this);const file=responseToTrack.get(this);
+   if(file)bytesToTrack.set(bytes,file);return bytes;
+  };
   window.AudioContext=class extends Base{
+   async decodeAudioData(bytes){
+    const buffer=await super.decodeAudioData(bytes);
+    if(bytesToTrack.has(bytes))names.set(buffer,bytesToTrack.get(bytes));
+    return buffer;
+   }
+   createBufferSource(){
+    const source=super.createBufferSource(),start=source.start.bind(source);
+    source.start=(...args)=>{
+     const name=names.get(source.buffer);
+     if(name){
+      audioTelemetry.tracks.push({name,loop:source.loop,duration:source.buffer.duration});
+      audioTelemetry.active.add(source);source.addEventListener('ended',()=>audioTelemetry.active.delete(source),{once:true});
+     }
+     return start(...args);
+    };
+    return source;
+   }
    constructor(){
     super();audioTelemetry.created++;
     const meter=this.createAnalyser();
@@ -70,9 +97,12 @@ let edge,ws;
  await tap('#homePlay');await until("mode==='creator'&&NightmareAudio.ready()");
  await ev('launchCreator(45)');
  await until('audioWorld==="city"&&audioRms()>.003');
+ const track=async name=>await until('audioTelemetry.tracks.at(-1)?.name==='+JSON.stringify(name)+'&&audioRms()>.003',16000);
+ await track('city.mp3');
  assert.equal(await ev("document.querySelector('header').scrollWidth<=window.innerWidth&&$('sound').getBoundingClientRect().right<=window.innerWidth"),true);
  await ev('player.x=firstDream.x+5;player.y=firstDream.y;startNightmare()');
  await until('audioWorld==="dream"&&audioTelemetry.events.some(e=>e.event==="enter")');
+ await track('battle-1.mp3');
  await ev("mobs=[{id:555,x:player.x+66,y:player.y,hp:500,s:22,theme:'spider',phase:0}];spawnAt=t+40");
  await until('audioTelemetry.events.some(e=>e.event==="monster-move")&&audioTelemetry.events.some(e=>e.event==="monster-voice")');
  await ev("for(const k of ['fire','frostline','voltline','shield'])fire(k,{x:player.x+53,y:player.y});const a=audioTelemetry.events.length;fire('fire',{x:player.x+53,y:player.y});if(audioTelemetry.events.length!==a)throw Error('cooldown made noise');");
@@ -81,9 +111,12 @@ let edge,ws;
  await until(`audioTelemetry.events.some(e=>e.event==='boss-attack'&&e.phase==='warning')&&audioTelemetry.events.some(e=>e.event==='boss-attack'&&!e.phase)`);
  await ev("const FX={spell:'thunder',at:t,ox:player.x+42,oy:player.y,x:player.x+65,y:player.y};showOnlineSpell(FX);showOnlineSpell({...FX,spell:'glacier',at:t-2});");
  assert.deepEqual(await ev("audioTelemetry.events.filter(e=>e.k==='thunder'||e.k==='glacier').map(e=>e.k)"),['thunder']);
- await ev('leaveNightmare()');await until('audioWorld==="city"&&audioTelemetry.events.some(e=>e.event==="exit")');
+ await ev('activeDream.id="bat-dream"');await track('battle-2.mp3');
+ await ev('activeDream.id="snake-dream"');await track('battle-3.mp3');
+ assert.equal(await ev('audioTelemetry.tracks.every(x=>x.loop&&x.duration>3)'),true);
+ await ev('leaveNightmare()');await until('audioWorld==="city"&&audioTelemetry.events.some(e=>e.event==="exit")');await track('city.mp3');
  await tap('#pause');await until('mode==="paused"');
- await wait(850);assert.ok(await ev('audioRms()<.001'),'paused audio fades out');
+ await wait(850);assert.ok(await ev('audioRms()<.001&&audioTelemetry.active.size===0'),'pause fades out and releases the active recording');
  await tap('#start');await until('mode==="play"&&audioRms()>.003');
  await tap('#sound');await until("!$('soundMixer').hidden && $('sound').dataset.state==='on'");
  await tap('#musicLevel',.32);

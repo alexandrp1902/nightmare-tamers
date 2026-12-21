@@ -379,7 +379,7 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <script src="./holiday-town-art.js?v=8" defer></script>
 <script src="./nightmare-music.js?v=1" defer></script>
 <script src="./nightmare-sfx.js?v=1" defer></script>
-<script src="./nightmare-audio.js?v=2" defer></script>
+<script src="./nightmare-audio.js?v=3" defer></script>
 <script>
 'use strict';
 const gameRoot=document.querySelector('main');
@@ -807,7 +807,7 @@ function gameplayAudio(now){
   if(audioWorld==='dream'&&world==='city')audio.play('exit',{energy:.75});
   audioWorld=world;foleyAt=0;foleyStepAt=now;foleyVoiceAt=now+1200;foleyPositions.clear();audioBossCues.clear();
  }
- audio.frame(active?world:null);
+ audio.frame(active?world:null,world==='dream'?dreamInfo().id:null);
  if(!active||world!=='dream'||rewardPhase()||!audio.ready()||now<foleyAt)return;
  foleyAt=now+115;
  let moving=null,voiced=null,moveD=155,voiceD=205;

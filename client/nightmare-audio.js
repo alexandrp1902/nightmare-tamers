@@ -1,4 +1,4 @@
-/* A small, local Web Audio mixer. No network audio, timers while stopped, or autoplay on load. */
+/* A small, local Web Audio mixer. Same-origin music assets; no autoplay on load. */
 (()=>{
 'use strict';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -104,22 +104,58 @@ function musicNote(track,when,seconds,midi,velocity,patch){
  else if(patch==='hat'){n(5800,.051,Math.min(.102,seconds),'highpass');}
  else if(patch==='timpani'){t(hz,.168,seconds,'sine',.008,{endFrequency:hz*.93});t(hz*1.51,.059,seconds*.63,'triangle');n(480,.031,Math.min(.17,seconds));}
 }
+// The three battle recordings rotate by map; world/foley state stays independent.
+const recordings={
+ city:'city.mp3',battle1:'battle-1.mp3',battle2:'battle-2.mp3',battle3:'battle-3.mp3'
+};
+const battleTrack={
+ 'spider-dream':'battle1','bat-dream':'battle2','snake-dream':'battle3',
+ 'bone-dream':'battle1','alien-dream':'battle2','mirror-dream':'battle3','school-dream':'battle1'
+};
+const buffers=new Map();
+function recording(key){
+ if(!recordings[key])return null;
+ let state=buffers.get(key);
+ if(!state){
+  state={buffer:null,failed:false};buffers.set(key,state);
+  // Keep the original synthesized score if a file is unavailable or cannot decode.
+  fetch('./audio/'+recordings[key],{signal:globalThis.AbortSignal?.timeout?.(8000)})
+   .then(r=>{if(!r.ok)throw Error('Music unavailable');return r.arrayBuffer();})
+   .then(bytes=>ctx.decodeAudioData(bytes))
+   .then(buffer=>{state.buffer=buffer;})
+   .catch(()=>{state.failed=true;});
+ }
+ return state;
+}
 function endScore(){
  if(!score)return;
  const old=score,t=ctx.currentTime,p=old.out.gain;
  p.cancelScheduledValues(t);p.setTargetAtTime(0,t,.10);
- setTimeout(()=>old.out.disconnect(),540);
+ if(old.source)old.source.stop(t+.54);
+ setTimeout(()=>old.out.disconnect(),560);
  score=null;
 }
 function music(){
  if(!current()||!wanted){endScore();return;}
- const data=globalThis.NightmareMusic?.[wanted];if(!data?.notes?.length)return;
+ const file=recording(wanted),buffer=file?.buffer,mode=buffer?'recording':'synth';
+ if(file&&!buffer&&!file.failed){endScore();return;}
+ const fallback=wanted==='city'?'city':'dream';
+ const data=globalThis.NightmareMusic?.[fallback];if(!buffer&&!data?.notes?.length)return;
  const now=ctx.currentTime;
- if(score?.key!==wanted){
+ if(score?.key!==wanted||score.mode!==mode){
   endScore();
-  const out=ctx.createGain();out.gain.setValueAtTime(0,now);out.gain.linearRampToValueAtTime(wanted==='city'?.54:.49,now+.57);out.connect(musicBus);
-  score={key:wanted,base:now+.034,out,index:0};
+  const out=ctx.createGain();out.gain.setValueAtTime(0,now);
+  out.gain.linearRampToValueAtTime(buffer ? .53 : (fallback==='city' ? .54 : .49),now+.57);
+  out.connect(musicBus);
+  score={key:wanted,mode,base:now+.034,out,index:0};
+  if(buffer){
+   const source=ctx.createBufferSource();
+   source.buffer=buffer;source.loop=true;source.connect(out);
+   source.onended=()=>source.disconnect();source.start(score.base);
+   score.source=source;
+  }
  }
+ if(buffer)return;
  const a=score,beat=60/data.bpm,len=data.beats*beat,notes=data.notes;
  if(a.base+len<now-.2){a.base+=Math.floor((now-a.base)/len)*len;a.index=0;}
  for(let n=0;n<128;n++){
@@ -130,8 +166,9 @@ function music(){
   musicNote(a.out,Math.max(now+.004,next),length*beat,midi,v,patch);
  }
 }
-function frame(scene){
- wanted=scene;music();
+function frame(scene,dreamId){
+ wanted=scene==='dream'?(battleTrack[dreamId]||'battle1'):scene;
+ music();
 }
 function play(event,details={}){
  const cap=event.startsWith('monster-')?7:event==='impact'?12:19;
