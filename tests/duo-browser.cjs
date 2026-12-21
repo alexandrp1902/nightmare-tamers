@@ -124,7 +124,7 @@ async function uiOnlineSlots(t){
 }
 
 async function uiAccount(t){
- await t.ev("$('homeOnline').click()");
+ await t.ev('openRoster()');
  await awaitFor(()=>t.ev("mode==='roster' && !profileBusy && !!savedProfile"));
  const id=await createThroughUI(t,aLook,'Сохранённый герой');
  const name='Workshop'+Date.now().toString(36), pass='test-only-SpellBook!42';
@@ -140,9 +140,8 @@ async function uiAccount(t){
  await awaitFor(()=>t.ev("!profileBusy&&!savedProfile&&!savedProfileKey()"));
  await t.cmd('Page.reload');
  await awaitFor(()=>t.ev("document.readyState==='complete'&&!$('home').hidden"));
- await t.ev("$('homeOnline').click()");
- await awaitFor(()=>t.ev("!profileBusy&&savedProfile?.characters.length===0"));
- await t.ev("$('accountToggle').click()");
+ await t.ev("$('homeCreate').click()");
+ await awaitFor(()=>t.ev("!profileBusy&&!savedProfile&&accountMode==='login'"));
  await put('not-the-test-password');
  await awaitFor(()=>t.ev("!profileBusy&&$('rosterStatus').textContent.startsWith('Неверный')"));
  await put(pass);
@@ -172,12 +171,12 @@ async function runGearUi(t){
  await t.ev("for(const it of localGear.bag.slice())if(['star-hat','mist-cape','pillow-armor'].includes(it.kind))itemAction('equip',it.id);closeInventory()");
  const plain=await t.cmd('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(os.tmpdir(),'nightmare-gear-city.png'),Buffer.from(plain.data,'base64'));
  await awaitFor(()=>t.ev("!$('veil').hidden"));
- await tapReal(t,'#veil');await awaitFor(()=>t.ev('!!twilight'));
+ await tapReal(t,'#veil');await tapReal(t,'#dreamConfirmApply');await awaitFor(()=>t.ev('!!twilight'));
  const dream=await t.cmd('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(os.tmpdir(),'nightmare-gear-dream.png'),Buffer.from(dream.data,'base64'));
  assert.equal(await t.ev("localGear.equipped.hand.kind==='twig-sword' && gearName(localGear.equipped.hand)==='Лунный меч'"),true);
  assert.ok(await t.ev("startBoss();boss.hp=0;tickBoss(0);rewardPhase()&&twilight&&groundGear().length===1"));
  await awaitFor(()=>t.ev("!$('veil').hidden&&$('veil').textContent.includes('Вернуться')"));
- await tapReal(t,'#veil');
+ await tapReal(t,'#veil');await tapReal(t,'#dreamConfirmApply');
  assert.ok(await t.ev("!twilight&&!rewardPhase()&&groundGear().length===0"));
  await t.ev("begin(300);player.x=firstDream.x;player.y=firstDream.y;resetProgress('light');startNightmare();skillPoints=1;openTree()");
  const a=await t.ev('t');
@@ -220,7 +219,9 @@ async function enter(t,look,extra=false){
   return await awaitFor(()=>t.ev("net && net.s?.me.id"));
  }
  await t.ev("document.querySelector('#homeOnline').click()");
- await awaitFor(()=>t.ev("mode==='roster' && !profileBusy && !!savedProfile"));
+ await awaitFor(()=>t.ev("mode==='roster' && !profileBusy && accountMode==='register'"));
+ await t.ev("$('accountUser').value="+JSON.stringify('Duo'+Date.now().toString(36)+Math.random().toString(36).slice(2,7))+";$('accountPass').value='test-only-SpellBook!42';$('accountForm').requestSubmit()");
+ await awaitFor(()=>t.ev("!profileBusy&&!!savedProfile?.username"));
  const first=await createThroughUI(t,look,'Тест Первый');
  if(extra){
   const sec=await createThroughUI(t,bLook,'Тест Второй','dark');
@@ -240,7 +241,7 @@ async function enter(t,look,extra=false){
 
 async function uiElements(t){
  await t.ev("$('homePlay').click();sets.light=['stormCharge','fireOrbit','fireTrail','fireWall'];$('quickChoices').children[2].click();$('launchQuick').click()");
- await awaitFor(()=>t.ev("!$('veil').hidden"));await tapReal(t,'#veil');
+ await awaitFor(()=>t.ev("!$('veil').hidden"));await tapReal(t,'#veil');await tapReal(t,'#dreamConfirmApply');
  await awaitFor(()=>t.ev("!!twilight"));
  await t.ev("player.x=180;player.y=245;spawnAt=40;for(const it of localGear.bag.slice())if(['t3-hand','t3-cloak','t3-body'].includes(it.kind))itemAction('equip',it.id);");
  await tapReal(t,'.spell[data-spell=stormCharge]');
@@ -296,7 +297,7 @@ async function uiSharedPause(a,b){
   await t.ev("delete key.KeyA;true");
   await awaitFor(()=>t.ev("!!nearDream()&&!$('veil').hidden"));
  }));
- await tapReal(a,'#veil');
+ await tapReal(a,'#veil');await tapReal(a,'#dreamConfirmApply');
  const room=await awaitFor(()=>a.ev('net?.s?.room?.id'));
  await awaitFor(()=>b.ev('net?.s?.room?.id==='+room+'&&!!net.s.room.pauseSupported'));
  // B is not the person who created the dream.
@@ -314,13 +315,43 @@ async function uiSharedPause(a,b){
  await tapReal(b,'#pause');
  await Promise.all([a,b].map(t=>awaitFor(()=>t.ev("roomPaused()&&!$('sharedPause').hidden"))));
  assert.equal(await b.ev("$('leavePausedDream').textContent.trim()"),'Выйти');
- await tapReal(b,'#leavePausedDream');
+ await tapReal(b,'#leavePausedDream');await tapReal(b,'#dreamConfirmApply');
  await awaitFor(()=>b.ev("net?.s?.room===null&&$('sharedPause').hidden"));
  assert.equal(await a.ev('roomPaused()&&net.s.room.id==='+room),true);
  await tapReal(a,'#resumeDream');
  await awaitFor(()=>a.ev('net?.s?.room&&!roomPaused()'));
  assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
  console.log('PASS two touch clients: non-host pauses, all room clocks/input freeze, teammate resumes, personal exit while paused');
+}
+async function uiReconnect(t){
+ const seed=await t.ev(`(async()=>{
+  const api=apiRoot(),p=await apiPost(api,'register',{username:'Reload'+Date.now(),password:'Temporary-Local-Test!50'});
+  refreshProfileState(p);
+  return (await apiPost(api,'character',{profileKey:p.profileKey,name:'Reload Hero',school:'light',look:characterLook(creation)})).character.id;
+ })()`);
+ const roster=async()=>{
+  await t.ev("$('homeOnline').click()");
+  await awaitFor(()=>t.ev("mode==='roster'&&!profileBusy&&savedProfile?.characters.length===1"));
+  await t.ev("document.querySelector('[data-character-id='+JSON.stringify("+JSON.stringify(seed)+")+']').click()");
+ };
+ await roster();
+ const id=await awaitFor(()=>t.ev("net?.live&&net.s?.me.id"));
+ await t.ev("key.KeyA=true");
+ await awaitFor(()=>t.ev("net?.s?.me.x<17"));
+ await t.ev("delete key.KeyA;true");
+ await awaitFor(()=>t.ev("nearDream()&&!$('veil').hidden"));
+ await tapReal(t,'#veil');await tapReal(t,'#dreamConfirmApply');
+ const room=await awaitFor(()=>t.ev("net?.s?.room?.id"));
+ await t.cmd('Page.reload',{ignoreCache:true});
+ await awaitFor(()=>t.ev("document.readyState==='complete'&&typeof openRoster==='function'&&!$('home').hidden"));
+ await roster();
+ await awaitFor(()=>t.ev("!$('switchDevice').hidden&&!$('switchDevice').disabled"));
+ assert.match(await t.ev("$('switchDevice').textContent"),/тот же бой/i);
+ await t.ev("$('switchDevice').click()");
+ await awaitFor(()=>t.ev('net?.s?.room?.id==='+room));
+ assert.equal(await t.ev("net.s.me.id"),id);
+ assert.deepEqual(t.errors,[]);
+ console.log('PASS browser reload keeps a signed-in hero in the same live battle and offers a clear resume button');
 }
 async function uiFlipbook(t){
  const types=['spider','bat','hand','vampire','snake','bone','zombie','mirror','alien','book','ghost'];
@@ -476,6 +507,7 @@ function assertMotion(data,sign){
  const url=process.argv[2]||await localPage();
  const port=await awaitFor(()=>{try{return fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}});
  const debug='http://127.0.0.1:'+port;
+ if(process.env.NIGHTMARE_TEST_RECONNECT==='1'){await uiReconnect(await tab(debug,url,40));return;}
  if(process.env.NIGHTMARE_TEST_EMBER==='1'){const page=await tab(debug,url,25);await uiEmber(page);return;}
  if(process.env.NIGHTMARE_TEST_CHARACTER_PARTS==='1'){await uiCharacterParts(debug,url);return;}
  if(process.env.NIGHTMARE_TEST_FLIPBOOK==='1'){const page=await tab(debug,url,22);await uiFlipbook(page);return;}

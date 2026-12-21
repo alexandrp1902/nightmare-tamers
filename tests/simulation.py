@@ -4,7 +4,7 @@ import random
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
-from game import Game,DREAMS,LEASE,DURATION,blocked
+from game import Game,DREAMS,LEASE,DURATION,SPAWN_WARNING_TIME,blocked
 stamp=[100.]
 g=Game(clock=lambda:stamp[0],rng=random.Random(17))
 with g.cond:
@@ -20,7 +20,10 @@ with g.cond:
     q.update(x=p['x']+12,y=p['y'])
     g.enter(p,stamp[0]);r=g.rooms[p['room']]
     assert q['room']==r['id']
-    stamp[0]+=3
+    stamp[0]=r['spawn']-SPAWN_WARNING_TIME+.001
+    g.advance()
+    assert r['spawn_warnings'] and not r['mobs']
+    stamp[0]=r['spawn']+.001
     g.advance()
     assert len(r['mobs'])>0
     stamp[0]=r['start']+DURATION
@@ -56,16 +59,22 @@ for group,early,cap,boss_hp in [(1,3,24,36),(2,4,30,43),(5,7,48,65),(9,11,72,94)
         game.enter(leader,now[0])
         room=game.rooms[leader['room']]
         assert len(game.members(room))==group
-        now[0]=room['spawn']
+        now[0]=room['spawn']-SPAWN_WARNING_TIME+.001
+        game.combat(room,now[0],0)
+        assert len(room['spawn_warnings'])==early
+        now[0]=room['spawn']+.001
         game.combat(room,now[0],0)
         assert len(room['mobs'])==early,(group,'first spawn')
         assert all(m['hp']==2 for m in room['mobs'])
         # Seed the live mob list one under the limit and let the next
         # spawn respect that limit. The extra members still enter and fight.
         room['mobs']=[game.make_mob(room,leader,False,1,now[0]) for _ in range(cap-1)]
-        now[0]=room['spawn']
+        now[0]=room['spawn']-SPAWN_WARNING_TIME+.001
         for _,player in peers:
             player['seen']=now[0]
+        game.combat(room,now[0],0)
+        assert len(room['spawn_warnings'])==1
+        now[0]=room['spawn']+.001
         game.combat(room,now[0],0)
         assert len(room['mobs'])==cap,(group,'concurrent cap')
         now[0]=room['start']+DURATION

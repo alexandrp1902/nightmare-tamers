@@ -190,16 +190,19 @@ function play(event,details={}){
  try{globalThis.NightmareSfx.play({tone:s=>make(s,false),noise:s=>make(s,true)},event,details);}
  finally{setTimeout(()=>{gain.disconnect();pan?.disconnect();emitters--;},(life+.11)*1000);}
 }
-function attach(button){
- if(!button)return;
+function attach(...buttons){
+ buttons=buttons.filter(Boolean);if(!buttons.length)return;
+ let trigger=buttons[0];
  const panel=document.getElementById('soundMixer'),music=document.getElementById('musicLevel'),effects=document.getElementById('effectsLevel');
  const musicValue=document.getElementById('musicValue'),effectsValue=document.getElementById('effectsValue');
  const status=document.getElementById('soundState'),mute=document.getElementById('muteGameSound'),test=document.getElementById('testGameSound');
  const available=!!(globalThis.AudioContext||globalThis.webkitAudioContext);
  const update=()=>{
   const ready=current();
-  button.dataset.state=muted?'muted':ready?'on':'waiting';
-  button.title=muted?'Настройки звука · выключен':ready?'Настройки звука':'Настройки звука · ожидает запуска';
+  for(const button of buttons){
+   button.dataset.state=muted?'muted':ready?'on':'waiting';
+   button.title=muted?'Настройки звука · выключен':ready?'Настройки звука':'Настройки звука · ожидает запуска';
+  }
   status.textContent=!available?'В этом браузере игровой звук недоступен.':muted?'Звук выключен в игре.':ready?'Браузер запустил звук.':'Звук ещё не запущен. Нажми «Проверить звук».';
   mute.textContent=muted?'Включить звук':'Выключить звук';
   mute.setAttribute('aria-pressed',String(muted));
@@ -213,9 +216,9 @@ function attach(button){
   syncMaster();update();
  };
  function display(open,focus=false){
-  panel.hidden=!open;button.setAttribute('aria-expanded',String(open));
+  panel.hidden=!open;for(const button of buttons)button.setAttribute('aria-expanded',String(open&&button===trigger));
   if(open){unlock();update();if(focus)music.focus({preventScroll:true});}
-  else if(focus)button.focus({preventScroll:true});
+  else if(focus)trigger.focus({preventScroll:true});
  }
  function levels(save=false){
   if(save){
@@ -226,7 +229,7 @@ function attach(button){
   musicValue.textContent=musicLevel+'%';effectsValue.textContent=effectsLevel+'%';
  }
  levels();update();
- button.addEventListener('click',e=>display(panel.hidden,e.detail===0));
+ for(const button of buttons)button.addEventListener('click',e=>{const open=panel.hidden||trigger!==button;trigger=button;display(open,e.detail===0);});
  document.getElementById('closeSoundMixer').addEventListener('click',()=>display(false,true));
  for(const input of [music,effects])input.addEventListener('input',()=>{levels(true);unlock();});
  mute.addEventListener('click',()=>setMuted(!muted));
@@ -244,11 +247,11 @@ function attach(button){
   if(!preview())setTimeout(()=>{if(!preview()&&id===previewId)status.textContent='Браузер не запустил звук. Проверь разрешение звука для сайта.';},420);
  });
  document.addEventListener('pointerdown',e=>{
-  if(!panel.hidden&&!panel.contains(e.target)&&!button.contains(e.target))display(false);
+  if(!panel.hidden&&!panel.contains(e.target)&&!buttons.some(button=>button.contains(e.target)))display(false);
  },{capture:true,passive:true});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.stopImmediatePropagation();display(false,true);}},{capture:true});
  for(const type of ['pointerup','touchend','click','keydown']){
-  document.addEventListener(type,e=>{if(e.isTrusted&&!button.contains(e.target)&&!panel.contains(e.target))unlock();},{capture:true,passive:true});
+  document.addEventListener(type,e=>{if(e.isTrusted&&!buttons.some(button=>button.contains(e.target))&&!panel.contains(e.target))unlock();},{capture:true,passive:true});
  }
  document.addEventListener('visibilitychange',()=>{
   syncMaster();update();

@@ -59,6 +59,32 @@ with g.cond:
     clock[0]+=1.;g.combat(ri,clock[0],0)
     assert p['hp']==100,'stone wall added after the telegraph still protects'
 
+    # The warning reopens to permanent cover if a temporary wall disappears.
+    p.update(hp=100,inv=0,seen=clock[0])
+    ri['walls']=[dict(rect=(hx-12,hy-12,24,24),end=clock[0]+.1)]
+    ri['warnings']=[]
+    g.add_warnings(ri,dict(b,cycle=0),aim,clock[0])
+    ray=ri['warnings'][1]
+    assert ray['size']<180 and ray['maxSize']>380
+    ri['warnings']=[ray]
+    clock[0]=ray['at'];p['seen']=clock[0]
+    g.combat(ri,clock[0],0)
+    assert p['hp']==84,'expired wall does not truncate the beam forever'
+
+    # An actual AI turn can telegraph the triple from farther than its old 216 cutoff.
+    m=g.make_mob(ri,p,True,1,clock[0])
+    m.update(x=x,y=y,theme='spider',variant='spider',cycle=0,next=clock[0])
+    ri.update(warnings=[],walls=[],mobs=[m],med=clock[0]+100,spawn=clock[0]+100,boss=True)
+    p.update(**near,hp=100,inv=0,seen=clock[0])
+    g.combat(ri,clock[0],0)
+    assert len(ri['warnings'])==3 and all(w['kind']=='strip' for w in ri['warnings'])
+    assert ri['warnings'][1]['size']>380
+    # The same long shot is not armed through an intervening solid barrier.
+    ri.update(warnings=[],walls=[dict(id=991,x=hx,y=hy,rect=(hx-12,hy-12,24,24),end=clock[0]+10)])
+    m.update(cycle=0,next=clock[0])
+    g.combat(ri,clock[0],0)
+    assert not ri['warnings']
+
     school=json.loads((ROOT/'server/school.json').read_text(encoding='utf-8'))
     fixtures=[]
     for config in (WORLD,school):
@@ -84,6 +110,25 @@ for (const [bounds,solid,rects,x,y,a,expected] of JSON.parse(fs.readFileSync(0,'
  }
 }
 """
+    paint=r"""
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const s=fs.readFileSync('client/index.html','utf8');
+const body=s.slice(s.indexOf('function bossChargeRadius('),s.indexOf('function paintSashaWarning('));
+const fills=[],arcs=[],strokes=[],ctx={fillRect:(...a)=>fills.push(a),strokeRect:(...a)=>strokes.push(a),arc:(...a)=>arcs.push(a),beginPath(){},save(){},restore(){},fill(){},globalAlpha:1};
+const box={ctx,ring(){},clamp:(v,a,b)=>Math.max(a,Math.min(v,b))};
+vm.runInNewContext(body+`
+ const z={r:50};
+ for(const p of [0,.5,1])paintBossCircleCharge(z,p);
+ paintBossLineGround({r:18,size:590},false,.12);
+ paintBossLineGround({r:18,size:590},true,1);
+`,box);
+assert.deepEqual(arcs.map(a=>Math.round(a[2]*10)),[70,285,500]);
+assert.ok(strokes.every(a=>a[2]===590),'outline and impact reach the full lane');
+assert.ok(fills.some(a=>a[2]===590&&a[3]===36),'full strike continues to the end of the lane');
+const boss=s.slice(s.indexOf('function paintBossAttacks('),s.indexOf('function paintAmbientWarning('));
+assert.ok(!boss.includes("fillText('!'"),'boss circles are not fixed exclamation marks');
+"""
+    assert subprocess.run(['node','-e',paint],cwd=ROOT).returncode==0
     ret=subprocess.run(['node','-e',js],cwd=ROOT,input=json.dumps(fixtures),text=True)
     assert ret.returncode==0
-print('PASS: every boss band reaches cover or the map edge; long hits, late stone-wall protection, solo/server exact endpoints on city and school')
+print('PASS: distant boss acquisition, wall-aware live and expired cover, long hits, matching city/school ray endpoints, expanding circles and full visual bands')

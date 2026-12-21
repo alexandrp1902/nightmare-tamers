@@ -42,13 +42,22 @@ AMBIENT_WARNINGS = ('meteor','puddle')
 BOSS_STRIPS = ('strip','dragonBreath','iceShard','stormBolt','teacherBeam')
 MOB_ANIMATION_SWING = .36
 GRAVE_EMERGENCE = .85
+SPAWN_WARNING_TIME = 1.5
+SPAWN_INITIAL_CLEARANCE = 120
+SPAWN_FINAL_CLEARANCE = 80
+SPAWN_SPACING = 28
 GRAVE_SPACING = 156
 DRAGON_WARNINGS = ('dragonBreath','dragonWind','dragonMeteor')
 ELEMENTAL_BOSS_WARNINGS = (*DRAGON_WARNINGS,'iceFreeze','iceShard','stormBolt','stormBurst')
 UPGRADED_BOSSES = ('spider','vampire','dragon','iceking','mirror','alien')
 DEFAULT_BOSS_VARIANTS = dict(spider='spider',bat='vampire',snake='dragon',bone='iceking',mirror='mirror',alien='alien')
-ELEMENTAL_ATTACK_RANGES = {'dragon':(216,116,225),'iceking':(113,185,124),'mirror':(208,190,208)}
+# Target-acquisition distances, not the length of a fired ray.
+BOSS_LINE_ENGAGE = 420
+ELEMENTAL_ATTACK_RANGES = {'dragon':(440,116,225),'iceking':(113,400,124),
+                           'mirror':(420,420,208),'teacher':(385,385,385)}
+ELEMENTAL_LINE_CYCLES = {'dragon':(0,), 'iceking':(1,), 'mirror':(0,1), 'teacher':(0,1,2)}
 LEASE = 30
+BATTLE_RECONNECT_LEASE = 150
 STALE_INPUT = .55
 MAX_USERS = 40
 MAX_SCALING_PLAYERS = 10
@@ -404,6 +413,7 @@ class Profiles:
                 ranks TEXT NOT NULL,
                 slots TEXT NOT NULL,
                 starter_choice INTEGER NOT NULL DEFAULT 0,
+                dream_wins TEXT NOT NULL DEFAULT '[]',
                 UNIQUE(owner_hash,name_key)
             );
             CREATE TABLE IF NOT EXISTS accounts (
@@ -419,8 +429,11 @@ class Profiles:
             );
             CREATE INDEX IF NOT EXISTS account_sessions_owner ON account_sessions(owner_hash);
         """)
-        if not any(c['name']=='starter_choice' for c in self.conn.execute('PRAGMA table_info(characters)')):
+        columns={c['name'] for c in self.conn.execute('PRAGMA table_info(characters)')}
+        if 'starter_choice' not in columns:
             self.conn.execute('ALTER TABLE characters ADD COLUMN starter_choice INTEGER NOT NULL DEFAULT 0')
+        if 'dream_wins' not in columns:
+            self.conn.execute("ALTER TABLE characters ADD COLUMN dream_wins TEXT NOT NULL DEFAULT '[]'")
         self.conn.commit()
 
     @staticmethod
@@ -503,7 +516,7 @@ class Profiles:
     def view(row):
         return dict(id=row['id'],name=row['name'],school=row['school'],look=json.loads(row['look']),
                     xp=row['xp'],level=row['level'],skillPoints=row['skill_points'],starterChoice=bool(row['starter_choice']),
-                    ranks=json.loads(row['ranks']),slots=json.loads(row['slots']))
+                    ranks=json.loads(row['ranks']),slots=json.loads(row['slots']),dreamWins=json.loads(row['dream_wins']))
 
     def list(self,owner):
         return [self.view(c) for c in self.conn.execute('SELECT * FROM characters WHERE owner_hash=? ORDER BY rowid',(owner,))]
@@ -529,12 +542,20 @@ class Profiles:
                 (cid,owner,name,name_key,school,json.dumps(look),json.dumps(ranks),json.dumps(deck),3 if starter_choice else 0,int(starter_choice)))
         return 201,{'character':self.read(owner,cid)}
 
-    def progress(self,p,xp,level,points,ranks,deck):
+    def progress(self,p,xp,level,points,ranks,deck,dream_wins):
         with self.conn:
-            cursor=self.conn.execute('UPDATE characters SET xp=?,level=?,skill_points=?,ranks=?,slots=? WHERE id=? AND owner_hash=?',
-                (xp,level,points,json.dumps(ranks),json.dumps(deck),p['character_id'],p['owner_hash']))
+            cursor=self.conn.execute('UPDATE characters SET xp=?,level=?,skill_points=?,ranks=?,slots=?,dream_wins=? WHERE id=? AND owner_hash=?',
+                (xp,level,points,json.dumps(ranks),json.dumps(deck),json.dumps(dream_wins),p['character_id'],p['owner_hash']))
             if cursor.rowcount!=1:
                 raise sqlite3.OperationalError('character does not exist')
+
+    def xp_batch(self, changes):
+        with self.conn:
+            for p, xp, level, points in changes:
+                cursor=self.conn.execute('UPDATE characters SET xp=?,level=?,skill_points=? WHERE id=? AND owner_hash=?',
+                    (xp,level,points,p['character_id'],p['owner_hash']))
+                if cursor.rowcount!=1:
+                    raise sqlite3.OperationalError('character does not exist')
 
 class Game:
     def __init__(self, clock=time.monotonic, rng=None, db_path=None):
@@ -566,13 +587,15 @@ class Game:
         if room is None:
             return real_now
         paused_at=room['paused_at']
+        if paused_at is None:
+            paused_at=room.get('offline_at')
         return (real_now if paused_at is None else paused_at)-room['paused_total']
 
     @staticmethod
     def room_delta(room, real_now, dt):
         if room is None:
             return dt
-        if room['paused_at'] is not None:
+        if room['paused_at'] is not None or room.get('offline_at') is not None:
             return 0.
         return min(dt,max(0.,real_now-room['resumed_at']))
 
@@ -592,10 +615,21 @@ class Game:
         for player in self.members(room):
             player.update(mx=0,my=0,vx=0,vy=0)
 
+    @staticmethod
+    def wake_battle(room,now):
+        offline_at=room.pop('offline_at',None)
+        if offline_at is not None:
+            room['paused_total']+=max(0.,now-offline_at)
+            room['resumed_at']=now
+
+    def resumable_battle(self,p,now):
+        return (p.get('reconnect_ui') and p.get('character_id') and p['room'] in self.rooms
+                and p['hp']>0 and not p.get('battle_downed') and now-p['seen']<=BATTLE_RECONNECT_LEASE)
+
     def advance(self):
         now=self.now()
         for token,p in list(self.players.items()):
-            if now-p['seen']>LEASE:
+            if now-p['seen']>LEASE and not self.resumable_battle(p,now):
                 self.disconnect(token,p)
         dt=min(.10,max(0,now-self.last))
         self.last=now
@@ -728,11 +762,22 @@ class Game:
                 return 404,{'error':'character'}
             prior=next(((token,q) for token,q in self.players.items() if q.get('character_id')==character['id']),None)
             if prior:
+                old_token,p=prior
+                now=self.now()
+                battle_resume=data.get('reconnectUi')==1 and self.resumable_battle(p,now)
                 if data.get('resume') is not True:
-                    return 409,{'error':'character_active'}
-                # Owner-authorized takeover releases only this guest; a
-                # current group continues without an artificial group exit.
-                self.disconnect(*prior)
+                    return 409,{'error':'battle_reconnect' if battle_resume else 'character_active'}
+                if battle_resume:
+                    token=secrets.token_urlsafe(24)
+                    del self.players[old_token]
+                    self.players[token]=p
+                    p.update(session_hash=self.profiles.key_hash(data['profileKey']),seen=now,input_at=now,
+                             seq=0,mx=0,my=0,vx=0,vy=0,message='reconnected')
+                    self.wake_battle(self.rooms[p['room']],now)
+                    self.cond.notify_all()
+                    return 200,dict(self.state(p),token=token)
+                # Takeover of town, a dead hero, or an expired lease starts in town.
+                self.disconnect(old_token,p)
         if len(self.players)>=MAX_USERS:
             return 503, {'error':'full'}
         now=self.now()
@@ -753,12 +798,12 @@ class Game:
         elif not deck:
             deck=['shadow','mist','veil','ice'] if shade else ['ray','wave','shield','ice']
         p=dict(id=self.next_id(),x=SPAWN[0],y=SPAWN[1],hp=100,face=1,color=self.rng.randrange(6),mx=0,my=0,seen=now,input_at=now,seq=0,room=None,origin=SPAWN,deck=deck,cd={},inv=0,shield=0,message=None,kills=0,side='dark' if shade else 'light',progression=progression,xp=0,level=1,points=0,ranks={starter:{'power':1,'haste':0}} if progression else {})
-        p.update(vx=0,vy=0,look=sanitize_look(data.get('look')),
+        p.update(vx=0,vy=0,dream_wins=[],look=sanitize_look(data.get('look')),
                  hazard_ui=type(data.get('hazardUi')) is int and data['hazardUi']==1)
         if character is not None:
             p.update(character_id=character['id'],owner_hash=owner,character_name=character['name'],session_hash=self.profiles.key_hash(data['profileKey']),
                      side=character['school'],look=character['look'],progression=True,xp=character['xp'],
-                     level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'],starter_choice=character['starterChoice'])
+                     level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'],starter_choice=character['starterChoice'],dream_wins=character['dreamWins'])
         p['reward_ui']=type(data.get('rewardUi')) is int and data['rewardUi']==1
         p['loot_ui']=type(data.get('lootUi')) is int and data['lootUi']==1
         p['gear_fx_ui']=type(data.get('gearFxUi')) is int and data['gearFxUi']==1
@@ -770,7 +815,9 @@ class Game:
         town_ui=data.get('townUi')
         p['town_ui']=town_ui if type(town_ui) is int and town_ui in TOWN_ARENAS else 0
         p['pause_ui']=type(data.get('pauseUi')) is int and data['pauseUi']==1
+        p['ranged_ui']=type(data.get('rangedUi')) is int and data['rangedUi']==1
         p['inventory_ui']=bool(character is not None and type(data.get('inventoryUi')) is int and data['inventoryUi']==1)
+        p['reconnect_ui']=bool(character is not None and type(data.get('reconnectUi')) is int and data['reconnectUi']==1)
         if p['inventory_ui']:
             try:
                 self.inventory.load(p)
@@ -804,7 +851,7 @@ class Game:
 
     def save_progress(self,p,**changes):
         if p.get('character_id'):
-            snapshot={k:changes.get(k,p[k]) for k in ('xp','level','points','ranks','deck')}
+            snapshot={k:changes.get(k,p[k]) for k in ('xp','level','points','ranks','deck','dream_wins')}
             try:
                 self.profiles.progress(p,**snapshot)
             except sqlite3.Error:
@@ -823,6 +870,8 @@ class Game:
         if not p['progression'] or p['points']<1 or not isinstance(k,str) or not self.spell_allowed(p,k) or stat not in ('power','haste'):
             return
         ranks=p['ranks']
+        if p['level']<BOOK.get(k,{}).get('minLevel',1):
+            return
         if self.starter_pending(p) and (k in ranks or BOOK.get(k,{}).get('requires')):
             return
         if any(ranks.get(req,{}).get('power',0)<1 for req in BOOK.get(k,{}).get('requires',[])):
@@ -837,6 +886,19 @@ class Game:
             if None in deck:
                 deck[deck.index(None)]=k
         self.save_progress(p,points=p['points']-1,ranks={**ranks,k:r},deck=deck)
+
+    def select_starter_skills(self,p,picks):
+        if not p['progression'] or p['hp']<=0 or not self.starter_pending(p):
+            return
+        roots={'shadow' if p['side']=='dark' else 'ray','firefly','fire','ice','earth','thorn','spark','staticTap'}
+        if not isinstance(picks,list) or len(picks)!=3 or any(not isinstance(k,str) or k not in roots for k in picks) or len(set(picks))!=3:
+            return
+        # Older clients saved each pick immediately. Credit those already spent
+        # ranks so a partially created hero can revise all three picks once.
+        cost=3-len(p['ranks'])
+        if p['points']<cost:
+            return
+        self.save_progress(p,points=p['points']-cost,ranks={k:{'power':1,'haste':0} for k in picks},deck=[*picks,None])
 
     def reset_skills(self,p):
         if not p['progression'] or p['hp']<=0:
@@ -867,23 +929,55 @@ class Game:
         if (len(new)==4 or any(new)) and new!=p['deck']:
             self.save_progress(p,deck=new)
 
-    def award_xp(self,p,amount):
+    @staticmethod
+    def xp_result(p, amount):
         xp=p['xp']+amount
         level=p['level']
         points=p['points']
         needed=4+(level-1)*3
-        while xp>=needed:
-            xp-=needed
+        while xp+1e-8>=needed:
+            xp=max(0,xp-needed)
             level+=1
             points+=1
             needed=4+(level-1)*3
-        return self.save_progress(p,xp=xp,level=level,points=points)
+        whole=round(xp)
+        return (whole if abs(xp-whole)<1e-8 else xp),level,points
+
+    def award_xp(self,p,amount,dream_id=None):
+        xp,level,points=self.xp_result(p,amount)
+        wins=p.get('dream_wins',[])
+        if dream_id is not None and dream_id not in wins:
+            wins=[*wins,dream_id]
+        return self.save_progress(p,xp=xp,level=level,points=points,dream_wins=wins)
+
+    def share_orb_xp(self, peers):
+        team=[p for p in peers if p['progression']]
+        if not team:
+            return False
+        share=1/len(team)
+        changes=[(p,*self.xp_result(p,share)) for p in team]
+        saved=[change for change in changes if change[0].get('character_id')]
+        if saved:
+            try:
+                # Persist the whole payout once. A failed write must not
+                # consume the orb or give a partial team a repeat reward.
+                self.profiles.xp_batch(saved)
+            except sqlite3.Error:
+                for p,_,_,_ in saved:
+                    p['message']='save_failed'
+                return False
+        for p,xp,level,points in changes:
+            p.update(xp=xp,level=level,points=points)
+        return True
 
     def step(self,data,*,snapshot=True,min_interval=.065):
         now=self.now()
         token=data.get('token')
         p=self.players.get(token) if isinstance(token,str) else None
         if not p:
+            return 401, {'error':'expired'}
+        if p.get('reconnect_ui') and now-p['seen']>LEASE and not self.resumable_battle(p,now):
+            self.disconnect(token,p)
             return 401, {'error':'expired'}
         seq=data.get('seq',0)
         # A timeout can leave an arbitrary gap in the client's increasing
@@ -894,6 +988,8 @@ class Game:
             return 429, {'error':'rate'}
         p.update(seen=now,seq=seq,input_at=now)
         room=self.rooms.get(p['room'])
+        if room is not None and p['hp']>0:
+            self.wake_battle(room,now)
         paused=room is not None and room['paused_at'] is not None
         mx,my=(0.,0.) if paused else (number(data,'mx',-1,1),number(data,'my',-1,1))
         d=max(1,math.hypot(mx,my))
@@ -916,6 +1012,8 @@ class Game:
         elif p['room'] is None and data.get('room') is None:
             if action=='upgrade':
                 self.train(p,data)
+            elif action=='starterSkills':
+                self.select_starter_skills(p,data.get('picks'))
             elif action=='loadout':
                 self.loadout(p,data.get('slots'))
             elif action=='resetSkills':
@@ -931,6 +1029,8 @@ class Game:
                     self.cast(p,r,data,self.room_now(r,now))
                 elif action=='upgrade':
                     self.train(p,data)
+                elif action=='starterSkills':
+                    self.select_starter_skills(p,data.get('picks'))
                 elif action=='loadout':
                     self.loadout(p,data.get('slots'))
                 elif action=='resetSkills':
@@ -959,7 +1059,7 @@ class Game:
         rid=self.next_id()
         r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0,walls=[],orbs=[],hazards=[],hazard_index=0,hazard_at=0,
                hazard_ui=all(q['hazard_ui'] for q in peers),reward_ui=all(q['reward_ui'] for q in peers),completed=False,
-               pause_ui=all(q['pause_ui'] for q in peers),paused_at=None,paused_total=0.,resumed_at=now,
+               pause_ui=all(q['pause_ui'] for q in peers),ranged_ui=all(q.get('ranged_ui') for q in peers),paused_at=None,paused_total=0.,resumed_at=now,
                loot_tier=DREAM_TIERS.get(d['id'],0) if all(q['loot_ui'] for q in peers) else 0,
                gear_v2_ui=all(q['gear_v2_ui'] and q['loot_ui'] for q in peers),
                expansion_ui=all(q['expansion_ui'] for q in peers),
@@ -969,7 +1069,7 @@ class Game:
             r['arena']=SCHOOL_ARENA
         self.rooms[rid]=r
         for q in peers:
-            q.update(origin=(q['x'],q['y']),room=rid,hp=100,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,slow_until=0,grave_layout_packets=0,message='entered',kills=0)
+            q.update(origin=(q['x'],q['y']),room=rid,hp=100,battle_downed=False,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,slow_until=0,grave_layout_packets=0,message='entered',kills=0)
             if r.get('arena'):
                 q.update(r['arena'].spawn)
             elif q.get('town_ui') and blocked(q['x'],q['y'],10):
@@ -996,11 +1096,11 @@ class Game:
         peers=self.members(r)
         for peer in peers:
             if peer['progression']:
-                self.award_xp(peer,6)
+                self.award_xp(peer,6,r['dream']['id'] if peer['hp']>0 else None)
         if not r['reward_ui']:
             self.finish(r,'win')
             return
-        r.update(mobs=[],warnings=[],hazards=[],walls=[],drops=[],orbs=[],magic=[])
+        r.update(mobs=[],warnings=[],hazards=[],walls=[],drops=[],orbs=[],magic=[],shots=[])
         if any(p.get('item_inventory') for p in peers):
             blocked,line_of_sight=arena_block(r),arena_sight(r)
             # Keep the actual drop on the boss if a living player can approach
@@ -1012,17 +1112,24 @@ class Game:
                 x,y=near['x'],near['y']
             self.inventory.boss_reward(r,x,y,now,self.rng)
         for p in peers:
+            p['battle_downed']=p.get('battle_downed',False) or p['hp']<=0
             p['hp']=max(1,p['hp'])
             p['message']='win'
 
     def mob_snapshot(self,r,m,now):
         snapshot={k:m[k] for k in ('id','x','y','theme','hp','max','boss','phase')}
+        if m.get('slow',0)>now:
+            snapshot['slow']=round(m['slow']-now,4)
         if m.get('variant'):
             snapshot['bossKind']=m['variant']
             if r['dream'].get('bossName'):
                 snapshot['bossName']=r['dream']['bossName']
         if m.get('grave') and m['emerge_until']>now:
             snapshot.update(grave=m['grave'],emerge=max(0.,min(1.,1-(m['emerge_until']-now)/GRAVE_EMERGENCE)))
+        if m.get('ranged'):
+            snapshot['ranged']=True
+            if (aim:=m.get('ranged_aim')) is not None:
+                snapshot['rangedAim']=[round(aim[0],1),round(aim[1],1),round(max(0,aim[2]-now),3)]
         swing=m.get('swing')
         if swing and swing[2]>now:
             snapshot['swing']=[round(swing[0],1),round(swing[1],1),round(swing[2]-now,4)]
@@ -1040,6 +1147,7 @@ class Game:
         if p.get('town_ui'):
             snap['townLayout']=p['town_ui']
         snap['starterChoice']=bool(p.get('starter_choice'))
+        snap['dreamWins']=p.get('dream_wins',[])[:]
         p['message']=None
         if p.get('character_id'):
             snap['me'].update(characterId=p['character_id'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui'],p['expansion_ui'],p['school_ui'],p['gear_v2_ui']))
@@ -1055,13 +1163,17 @@ class Game:
             snap['room']=dict(id=r['id'],dream=r['dream']['id'],elapsed=now-r['start'],remaining=0 if r['completed'] else max(0,DURATION-(now-r['start'])),kills=r['kills'],completed=r['completed'],paused=r['paused_at'] is not None,pauseSupported=r['pause_ui'] and not r['completed'],
               mobs=[self.mob_snapshot(r,m,now) for m in r['mobs']],
               warnings=[{**z,'at':z['at']-r['start'],'start':z['start']-r['start']} for z in r['warnings']],
+              spawnWarnings=[dict(x=z['x'],y=z['y'],at=z['at']-r['start'],start=z['start']-r['start'],
+                                  grave=bool(z.get('grave'))) for z in r.get('spawn_warnings') or []],
               effects=[f for f in r['fx'] if (f.get('gear') not in ALIEN_GEAR or (p['expansion_ui'] and p['loot_ui']))
                        and (f.get('gear') not in SCHOOL_GEAR or (p['school_ui'] and p['loot_ui']))
                        and (f.get('gear') not in V2_ITEMS or (p['gear_v2_ui'] and p['loot_ui']))],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
-              walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now)) for w in r['walls'] if w['end']>now],
+              walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now),kind=w.get('kind','stoneWall')) for w in r['walls'] if w['end']>now],
               orbs=[{k:o[k] for k in ('id','x','y')} for o in r['orbs']],
               hazards=[dict(id=h['id'],x=h['x'],y=h['y'],r=h['r'],kind=h['kind'],start=h['start']-r['start'],end=h['end']-r['start']) for h in r['hazards'] if h['end']>now],
               magicZones=sustained.zones(r,now))
+            if r.get('shots'):
+                snap['room']['enemyShots']=[[round(o['x'],1),round(o['y'],1),round(o['vx'],1),round(o['vy'],1),o['theme']] for o in r['shots']]
             if r.get('arena'):
                 snap['room']['arena']='school'
             if self.graves_enabled(r):
@@ -1075,7 +1187,7 @@ class Game:
     def graves_enabled(r):
         return r['dream']['theme']=='bone' and r.get('boss_ui')
 
-    def choose_grave(self,r,p,now):
+    def choose_grave(self,r,p,now,clearance=90):
         ready=r.setdefault('grave_ready',{})
         players=[q for q in self.members(r) if q['hp']>0]
         nearby=[]
@@ -1083,7 +1195,7 @@ class Game:
         for grave in BONE_GRAVES:
             d=distance(grave,p)
             if (not 90<d<=550 or ready.get(grave['id'],0)>now
-                    or any(distance(grave,q)<=90 for q in players)
+                    or any(distance(grave,q)<=clearance for q in players)
                     or any(distance(grave,m)<19 for m in r['mobs'])
                     or blocked(grave['x'],grave['y'],12,r['walls'])):
                 continue
@@ -1094,10 +1206,60 @@ class Game:
         ready[chosen['id']]=now+3.2
         return chosen
 
-    def make_mob(self,r,p,is_boss,wave,now):
+    def prepare_spawn_wave(self,r,live,party_size,wave,now):
+        planned=[]
+        collider=arena_block(r)
+        arena=r.get('arena')
+        count=min(wave+1+party_size,max(0,18+party_size*6-len(r['mobs'])))
+        def suitable(x,y,p,flow=None):
+            if collider(x,y,13,r['walls']):
+                return False
+            if (any(math.hypot(x-q['x'],y-q['y'])<SPAWN_INITIAL_CLEARANCE for q in live)
+                    or any(math.hypot(x-q['x'],y-q['y'])<SPAWN_SPACING for q in planned)
+                    or any(math.hypot(x-q['x'],y-q['y'])<SPAWN_SPACING for q in r['mobs'])):
+                return False
+            if arena:
+                key=(int((x-arena.bounds['l'])//arena.STEP),int((y-arena.bounds['u'])//arena.STEP))
+                if key not in flow or not arena.sight(x,y,*arena._point(key),r['walls'],8):
+                    return False
+            return True
+
+        at=max(r['spawn'],now+SPAWN_WARNING_TIME)
+        for i in range(count):
+            p=live[i%len(live)]
+            grave=self.choose_grave(r,p,now,SPAWN_INITIAL_CLEARANCE) if self.graves_enabled(r) else None
+            if grave and not suitable(grave['x'],grave['y'],p):
+                grave=None
+            if grave:
+                x,y=grave['x'],grave['y']
+            else:
+                origin=arena._snap(p) if arena else None
+                flow=arena._distances(origin) if origin is not None else set()
+                x,y=free_near(p['x'],p['y'],self.rng,140,285,tries=48,
+                              collider=lambda x,y:not suitable(x,y,p,flow))
+                if (x,y)==(p['x'],p['y']):
+                    continue
+            planned.append(dict(x=x,y=y,start=now,at=at,grave=grave,wave=wave))
+        r['spawn_warnings']=planned
+        r['spawn']=at
+
+    def release_spawn_wave(self,r,live,wave,now):
+        collider=arena_block(r)
+        for z in r.pop('spawn_warnings',[]) or []:
+            x,y=z['x'],z['y']
+            # No instant replacement beside a hero who moved into the warning.
+            if collider(x,y,13,r['walls']) or any(math.hypot(x-p['x'],y-p['y'])<SPAWN_FINAL_CLEARANCE for p in live):
+                continue
+            p=min(live,key=lambda q:distance(q,z))
+            r['mobs'].append(self.make_mob(r,p,False,z['wave'],now,placement=z))
+        r['spawn']=now+max(2.15,5.6-wave*.58)
+
+    def make_mob(self,r,p,is_boss,wave,now,placement=None):
         d=r['dream']
-        grave=self.choose_grave(r,p,now) if not is_boss and self.graves_enabled(r) else None
-        if grave:
+        grave=placement.get('grave') if placement is not None else self.choose_grave(r,p,now) if not is_boss and self.graves_enabled(r) else None
+        if placement is not None:
+            x,y=placement['x'],placement['y']
+        elif grave:
             x,y=grave['x'],grave['y']
         elif r.get('arena'):
             peers=[q for q in self.members(r) if q['hp']>0] or [p]
@@ -1129,11 +1291,64 @@ class Game:
         elif th=='ghost':
             speed*=1.08
         mob=dict(id=self.next_id(),x=x,y=y,theme=th,hp=hp,max=hp,s=speed,phase=self.rng.random()*9,boss=is_boss,variant=variant,next=now+1.2,cycle=0,slow=0)
+        if not is_boss and r.get('ranged_ui'):
+            count=r.get('ranged_cursor',0)
+            r['ranged_cursor']=count+1
+            if count%5==0:
+                mob.update(ranged=True,ranged_ready=now+0.9)
         if grave:
             mob.update(grave=grave['id'],emerge_until=now+GRAVE_EMERGENCE)
         return mob
 
-    def boss_line(self,r,x,y,a):
+    def ranged_turn(self,r,m,p,d,seeing,now,wave):
+        aim=m.get('ranged_aim')
+        if aim:
+            if now>=aim[2]:
+                m.pop('ranged_aim')
+                m['ranged_ready']=now+2.35+(m['id']%5)*.11
+                dx,dy=direction(aim[0]-m['x'],aim[1]-m['y'])
+                if dx or dy:
+                    shots=r.setdefault('shots',[])
+                    if len(shots)<24:
+                        shots.append(dict(x=m['x'],y=m['y'],vx=dx*168,vy=dy*168,ticks=1.48,
+                                          theme=r['dream']['theme'],damage=5+wave))
+            return True
+        if seeing and 48<=d<=167:
+            if now>=m['ranged_ready']:
+                # Aim once, behind cover or to either side the player can evade.
+                m['ranged_aim']=(p['x'],p['y'],now+.66)
+            return True
+        return False
+
+    def ranged_shots(self,r,live,now,dt,collider):
+        if not r.get('shots'):
+            return
+        waiting=[]
+        for o in r['shots']:
+            age=min(dt,o['ticks'])
+            o['ticks']-=dt
+            dx,dy=o['vx']*age,o['vy']*age
+            n=max(1,math.ceil(math.hypot(dx,dy)/3))
+            stopped=False
+            for _ in range(n):
+                o['x']+=dx/n
+                o['y']+=dy/n
+                if collider(o['x'],o['y'],4,r['walls']):
+                    stopped=True
+                    break
+                chosen=next((p for p in live if p['hp']>0 and distance(o,p)<=13),None)
+                if chosen is not None:
+                    if chosen['inv']<=now and chosen['shield']<=now:
+                        chosen.update(hp=hurt_player(chosen,o['damage']),inv=now+.65)
+                        if o['theme']=='spider':
+                            chosen['slow_until']=max(chosen.get('slow_until',0),now+1.1)
+                    stopped=True
+                    break
+            if not stopped and o['ticks']>0:
+                waiting.append(o)
+        r['shots']=waiting
+
+    def boss_line(self,r,x,y,a,*,temporary=True):
         # Ray-to-rect slab test: no stepping across thin cover or corners.
         dx,dy=math.cos(a),math.sin(a)
         bounds=arena_bounds(r)
@@ -1145,7 +1360,8 @@ class Game:
             end=min(end,((bounds['d'] if dy>0 else bounds['u'])-y)/dy)
         arena=r.get('arena')
         solid=arena.solid if arena else WORLD['solid']
-        for left,top,w,h in (*solid,*(z['rect'] for z in r['walls'])):
+        cover=(*solid,*(z['rect'] for z in r['walls'])) if temporary else solid
+        for left,top,w,h in cover:
             near,far=0.,end
             for p,v,low,high in ((x,dx,left,left+w),(y,dy,top,top+h)):
                 if abs(v)<=eps:
@@ -1160,6 +1376,10 @@ class Game:
                 end=min(end,near)
         return max(0.,end)
 
+    def boss_band(self,r,x,y,a):
+        maximum=self.boss_line(r,x,y,a,temporary=False)
+        return dict(size=self.boss_line(r,x,y,a) if r['walls'] else maximum,maxSize=maximum)
+
     def elemental_warnings(self,r,m,p,now):
         mx,my=m['x'],m['y']
         px,py=p['x'],p['y']
@@ -1169,7 +1389,7 @@ class Game:
         def zone(kind,x,y,radius,delay,damage,**shape):
             r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=damage,**shape))
         def beam(kind,q,radius,delay,damage):
-            zone(kind,mx,my,radius,delay,damage,a=q,size=self.boss_line(r,mx,my,q))
+            zone(kind,mx,my,radius,delay,damage,a=q,**self.boss_band(r,mx,my,q))
         if m['variant']=='iceking':
             if cycle==1:
                 for offset in (-.27,0.,.27):
@@ -1199,7 +1419,7 @@ class Game:
         def warning(kind,x,y,radius,delay,damage,**shape):
             r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=damage,**shape))
         if cycle==0:
-            warning('dragonBreath',mx,my,25,1.65,18,a=a,size=self.boss_line(r,mx,my,a))
+            warning('dragonBreath',mx,my,25,1.65,18,a=a,**self.boss_band(r,mx,my,a))
         elif cycle==1:
             warning('dragonWind',mx,my,110,1.45,15,inner=55)
         else:
@@ -1247,9 +1467,8 @@ class Game:
             if blocked(x,y,4,r['walls']):
                 x,y=m['x'],m['y']
             q=a+off
-            size=self.boss_line(r,x,y,q)
-            r['warnings'].append(dict(kind='teacherBeam',x=x,y=y,a=q,size=size,r=9,damage=17,
-                                      start=now,at=now+delay,eye=eye))
+            r['warnings'].append(dict(kind='teacherBeam',x=x,y=y,a=q,r=9,damage=17,
+                                      start=now,at=now+delay,eye=eye,**self.boss_band(r,x,y,q)))
         m['next']=max(z['at'] for z in r['warnings'] if z['kind']=='teacherBeam')+1.14
 
     def add_warnings(self,r,m,p,now):
@@ -1272,8 +1491,8 @@ class Game:
             patterns={'spider':(-.30,0,.30),'bat':(-.38,.38),'snake':(0,.31),'bone':(0,math.pi/2,math.pi,-math.pi/2),'mirror':(-.46,0,.46),'alien':(-.36,0,.36)}
             for offset in patterns[th]:
                 q=a+offset
-                L=self.boss_line(r,m['x'],m['y'],q)
-                r['warnings'].append(dict(x=m['x'],y=m['y'],r=18,at=now+1.43,start=now,kind='strip',a=q,size=L,damage=16))
+                r['warnings'].append(dict(x=m['x'],y=m['y'],r=18,at=now+1.43,start=now,kind='strip',a=q,
+                                          damage=16,**self.boss_band(r,m['x'],m['y'],q)))
         elif cycle==1:
             circle(p['x'],p['y'],48,1.55,'web' if th=='spider' else th)
         elif cycle==2:
@@ -1336,6 +1555,12 @@ class Game:
         if r['paused_at'] is not None:
             return
         real_now=now
+        live=[p for p in peers if p['hp']>0 and real_now-p['seen']<8]
+        if not live and not r['completed'] and any(self.resumable_battle(p,real_now) for p in peers):
+            if r.get('offline_at') is None:
+                r['offline_at']=real_now
+            return
+        self.wake_battle(r,real_now)
         dt=self.room_delta(r,real_now,dt)
         now=self.room_now(r,real_now)
         if r['completed']:
@@ -1343,7 +1568,6 @@ class Game:
             r['fx']=[f for f in r['fx'] if f['at']+.85>now-r['start']]
             return
         blocked,line_of_sight=arena_block(r),arena_sight(r)
-        live=[p for p in peers if p['hp']>0 and real_now-p['seen']<8]
         if not live:
             if all(p['hp']<=0 for p in peers):
                 self.finish(r,'lose')
@@ -1352,7 +1576,7 @@ class Game:
         r['orbs']=[o for o in r['orbs'] if o['end']>now]
         for o in r['orbs'][:]:
             collector=min((p for p in live if p['progression'] and distance(p,o)<20 and line_of_sight(p['x'],p['y'],o['x'],o['y'])),key=lambda p:distance(p,o),default=None)
-            if collector and self.award_xp(collector,1):
+            if collector and self.share_orb_xp(peers):
                 r['orbs'].remove(o)
         elapsed=now-r['start']
         wave=min(5,1+int(elapsed/(DURATION/5)))
@@ -1362,12 +1586,14 @@ class Game:
             # An additive fifth of base HP per extra player, rounded to
             # whole HP; snapshot the multiplier once when the boss spawns.
             m['hp']=m['max']=(m['max']*(4+party_size)+2)//5
-            r.update(boss=True,mobs=[m])
-        elif not r['boss'] and now>=r['spawn']:
-            cap=18+party_size*6
-            for i in range(min(wave+1+party_size,max(0,cap-len(r['mobs'])))):
-                r['mobs'].append(self.make_mob(r,live[i%len(live)],False,wave,now))
-            r['spawn']=now+max(2.15,5.6-wave*.58)
+            r.pop('spawn_warnings',None)
+            r.update(boss=True,mobs=[m],shots=[])
+        elif not r['boss']:
+            if 'spawn_warnings' not in r and now>=r['spawn']-SPAWN_WARNING_TIME:
+                if elapsed+SPAWN_WARNING_TIME<DURATION:
+                    self.prepare_spawn_wave(r,live,party_size,wave,now)
+            if 'spawn_warnings' in r and now>=r['spawn']:
+                self.release_spawn_wave(r,live,wave,now)
         if now>=r['med']:
             p=self.rng.choice(live)
             x,y=free_near(p['x'],p['y'],self.rng,48,115,collider=blocked,
@@ -1388,14 +1614,17 @@ class Game:
                                          start=z['at'],end=z['at']+4.,ready={}))
                 r['warnings'].remove(z)
                 continue
+            strip=z['kind'] in BOSS_STRIPS
+            if strip:
+                u,v=math.cos(z['a']),math.sin(z['a'])
+                reach=z.get('maxSize',z['size'])
+                if r['walls']:
+                    reach=min(reach,self.boss_line(r,z['x'],z['y'],z['a']))
             for p in live:
                 x,y=p['x']-z['x'],p['y']-z['y']
-                strip=z['kind'] in BOSS_STRIPS
                 if strip:
-                    u,v=math.cos(z['a']),math.sin(z['a']); off=x*u+y*v
-                    hit=0<=off<=z['size'] and abs(-x*v+y*u)<=z['r']
-                    if hit and r['walls']:
-                        hit=off<=self.boss_line(r,z['x'],z['y'],z['a'])
+                    off=x*u+y*v
+                    hit=0<=off<=reach and abs(-x*v+y*u)<=z['r']
                 elif z['kind']=='dragonWind':
                     hit=z['inner']<=math.hypot(x,y)<=z['r']
                 else:
@@ -1420,6 +1649,10 @@ class Game:
         melee(self,r,live,now,line_of_sight)
         if r['completed'] or r['id'] not in self.rooms:
             return
+        self.ranged_shots(r,live,now,dt,blocked)
+        live=[p for p in live if p['hp']>0]
+        if not live:
+            return
         for m in r['mobs']:
             if now<m.get('emerge_until',0):
                 continue
@@ -1429,12 +1662,20 @@ class Game:
             if m['boss']:
                 if any(z['kind'] not in AMBIENT_WARNINGS for z in r['warnings']):
                     continue
-                custom=(174,165,165) if m.get('variant')=='teacher' else ELEMENTAL_ATTACK_RANGES.get(m.get('variant'))
-                attack_range=custom[m['cycle']%3] if custom else (66 if m['cycle']%4==2 else 216)
-                if not r['warnings'] and now>=m['next'] and seeing and d<=attack_range:
-                    self.add_warnings(r,m,p,now)
-                    continue
-            speed=m['s']*dt*(.5 if m['slow']>now else 1)
+                variant=m.get('variant')
+                custom=ELEMENTAL_ATTACK_RANGES.get(variant)
+                cycle=m['cycle']%(3 if custom else 4)
+                line_attack=cycle in ELEMENTAL_LINE_CYCLES[variant] if custom else cycle==0
+                attack_range=custom[cycle] if custom else (BOSS_LINE_ENGAGE if line_attack else 66 if cycle==2 else 216)
+                if not r['warnings'] and now>=m['next'] and d<=attack_range:
+                    clear=(d<=self.boss_line(r,m['x'],m['y'],math.atan2(p['y']-m['y'],p['x']-m['x']))+1e-8
+                           if line_attack else seeing)
+                    if clear:
+                        self.add_warnings(r,m,p,now)
+                        continue
+            if m.get('ranged') and self.ranged_turn(r,m,p,d,seeing,now,wave):
+                continue
+            speed=m['s']*dt*((.65 if m['boss'] else .5) if m['slow']>now else 1)
             if m['theme']=='book':
                 speed*=.31+1.17*max(0,math.sin(elapsed*9.5+m['phase']))
             if d>(33 if m['boss'] else 11):
@@ -1497,7 +1738,7 @@ class Game:
             targets=[target]
             if k=='chain':
                 targets+=sorted((m for m in choices if m is not target and distance(m,target)<76),key=lambda m:distance(m,target))[:3]
-            dmg=3
+            dmg=4.5 if k=='spark' else 3
         elif k in ('shield','veil'):
             p['shield']=now+3.5*bonus
         elif k=='heal':
@@ -1512,7 +1753,8 @@ class Game:
             move(p,dx*92,dy*92,collider=arena_block(r))
             p['inv']=now+.32
         p['cd'][k]=now+SPELLS[k][2]*haste
-        self.damage_mobs(p,r,targets,lambda i:(1 if i and k=='chain' else dmg)*bonus,2.6 if k in ('ice','earth','frostline','shards') else 0,now)
+        slow={'ice':2.6,'earth':2.6,'frostline':3.2,'shards':2.4}.get(k,0)
+        self.damage_mobs(p,r,targets,lambda i:(1 if i and k=='chain' else dmg)*bonus,slow*bonus,now)
 
     def damage_mobs(self,p,r,targets,amount,slow,now,*,life_fraction=0,life_cap=0):
         if r['completed'] or r['id'] not in self.rooms:
@@ -1543,7 +1785,9 @@ class Game:
         r['mobs']=[m for m in r['mobs'] if m['hp']>0]
         return recovered
 
-    def put_wall(self,r,p,x,y,spec,now,bonus):
+    def put_wall(self,r,p,x,y,spec,now,bonus,kind="stoneWall"):
+        if math.hypot(x-p["x"],y-p["y"])<22 or not arena_sight(r)(p["x"],p["y"],x,y,r["walls"]):
+            return False
         l=spec.get('length',96)
         t=spec.get('thickness',spec.get('width',14))
         # Perpendicular to the cast direction. A caster can still pass through
@@ -1558,11 +1802,14 @@ class Game:
             return False
         if any(hit_rect(m['x'],m['y'],9,rect) for m in r['mobs']):
             return False
-        r['walls'].append(dict(id=self.next_id(),x=x,y=y,rect=rect,end=now+spec.get('duration',5)*bonus))
+        r['walls'].append(dict(id=self.next_id(),x=x,y=y,rect=rect,end=now+spec.get('duration',5)*bonus,kind=kind))
         return True
 
     def cast_book(self,p,r,k,spec,data,now,bonus,haste):
         mode=spec['mode']
+        if mode=='reviveTarget':
+            self.revive_ally(p,r,k,spec,data,now,bonus,haste)
+            return
         ox,oy=p['x'],p['y']
         bounds=arena_bounds(r)
         blocked,line_of_sight=arena_block(r),arena_sight(r)
@@ -1578,7 +1825,7 @@ class Game:
         width=spec.get('width',21)
         healing=spec.get('heal',0)*bonus
         life_fraction=spec.get('lifesteal',0)
-        sight_walls=r['walls'] if life_fraction or k=='darkMercy' else ()
+        sight_walls=r['walls'] if life_fraction or k in ('darkMercy','stormBurst') else ()
         if mode in ('point','healPoint','wall','blink') and (d>L or not line_of_sight(ox,oy,x,y)):
             return
         targets=[]
@@ -1598,7 +1845,8 @@ class Game:
                 x,y=ox,oy
             targets=[m for m in r['mobs'] if math.hypot(x-m['x'],y-m['y'])<rad and line_of_sight(x,y,m['x'],m['y'],sight_walls)]
         elif mode=='target':
-            available=[m for m in r['mobs'] if distance(m,p)<=L and line_of_sight(ox,oy,m['x'],m['y'],sight_walls)]
+            available=[m for m in r['mobs'] if m['hp']>0 and (not life_fraction or now>=m.get('emerge_until',0))
+                       and distance(m,p)<=L and line_of_sight(ox,oy,m['x'],m['y'],sight_walls)]
             if not available:
                 return
             wanted=data.get('target')
@@ -1612,6 +1860,11 @@ class Game:
             targets=[m]
             if healing:
                 healed=[p]
+        elif mode=='healSelf':
+            if not 0<p['hp']<100:
+                return
+            x,y=ox,oy
+            healed=[p]
         elif mode=='healTarget':
             available=[q for q in self.members(r) if q['hp']>0 and distance(q,p)<=L and line_of_sight(ox,oy,q['x'],q['y'],sight_walls)]
             ally=data.get('ally')
@@ -1625,7 +1878,7 @@ class Game:
                 x,y=ox,oy
             healed=[q for q in self.members(r) if q['hp']>0 and math.hypot(x-q['x'],y-q['y'])<=rad and line_of_sight(x,y,q['x'],q['y'])]
         elif mode=='wall':
-            if not self.put_wall(r,p,x,y,spec,now,bonus):
+            if not self.put_wall(r,p,x,y,spec,now,bonus,k):
                 return
         elif mode=='blink':
             if d<8 or blocked(x,y,10):
@@ -1641,6 +1894,8 @@ class Game:
             end_x,end_y=x,y
         healed_ids=[]
         for q in healed:
+            if q['hp']<=0:  # Ordinary healing may not revive a downed hero.
+                continue
             before=q['hp']
             q['hp']=min(100,before+healing)
             if q['hp']>before:
@@ -1652,12 +1907,39 @@ class Game:
             r['fx'].append(effect)
         p['cd'][k]=now+spec['cd']*haste
         if targets:
-            recovered=self.damage_mobs(p,r,targets,lambda i:spec.get('damage',0)*bonus,spec.get('slow',0),now,
+            recovered=self.damage_mobs(p,r,targets,lambda i:spec.get('damage',0)*bonus,spec.get('slow',0)*bonus,now,
                                        life_fraction=life_fraction,life_cap=spec.get('lifestealCap',0)*bonus)
             if effect is not None and recovered>0:
                 effect['lifesteal']=recovered
                 if p['id'] not in healed_ids:
                     healed_ids.append(p['id'])
+
+    def revive_ally(self,p,r,k,spec,data,now,bonus,haste):
+        if p['hp']<=0 or p['room']!=r['id'] or r['completed'] or r['paused_at'] is not None or p['level']<spec['minLevel']:
+            return
+        ally=data.get('ally')
+        real_now=self.now()
+        q=next((q for q in self.members(r) if type(ally) is int and q['id']==ally and q is not p
+                and q['hp']<=0 and real_now-q['seen']<8),None)
+        if q is None or distance(p,q)>spec['range'] or not arena_sight(r)(p['x'],p['y'],q['x'],q['y'],r['walls']):
+            p['message']='revive_invalid'
+            return
+        locks=r.setdefault('revive_lock',{})
+        if locks.get(q['id'],0)>now:
+            p['message']='revive_wait'
+            return
+        cost=spec.get('healthCost',0)
+        if p['hp']<=cost:
+            p['message']='revive_cost'
+            return
+        restored=min(spec['reviveMax'],round(spec['reviveHp']*(1+(bonus-1)*.32)))
+        p['hp']-=cost
+        p['cd'][k]=now+max(spec['minCooldown'],spec['cd']*haste)
+        locks[q['id']]=now+38
+        q.update(hp=restored,battle_downed=False,inv=now+2,shield=0,slow_until=0,mx=0,my=0,vx=0,vy=0,input_at=0.,message='revived')
+        if len(r['fx'])<80:
+            r['fx'].append(dict(id=self.next_id(),spell=k,x=q['x'],y=q['y'],ox=p['x'],oy=p['y'],at=now-r['start'],
+                                caster=p['id'],targets=[q['id']],healedIds=[q['id']],revived=q['id'],reviveHp=restored))
 
 class LiveClosed(Exception):
     def __init__(self,code):

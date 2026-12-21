@@ -29,6 +29,9 @@ def backend(path,pipe):
             p=g.players[token]
             if command=='portal':
                 p.update(x=DREAMS[0]['x'],y=DREAMS[0]['y'])
+            elif command=='victory':
+                room=g.rooms[p['room']]
+                g.defeat_boss(room,p,g.now())
             elif command=='orbs':
                 r=g.rooms[p['room']]
                 for _ in range(5):
@@ -115,6 +118,10 @@ def main(path):
 
     with closing(sqlite3.connect(path)) as con:
         assert all(a not in key and b not in key for key, in con.execute('SELECT key_hash FROM profiles'))
+        # Simulate the released pre-campaign schema; startup must add the new
+        # column without changing ranks, experience, appearance or ownership.
+        con.execute('ALTER TABLE characters DROP COLUMN dream_wins')
+        con.commit()
 
     second=Running(path)
     try:
@@ -177,14 +184,31 @@ def main(path):
         partial=second.api('join',profileKey=b,characterId=fresh['id'])
         assert partial['skillPoints']==2 and partial['slots']==['fire',None,None,None]
         nt=partial['token']
-        assert second.step(nt,1,action='upgrade',spell='ice',upgrade='power')['skillPoints']==1
-        done=second.step(nt,2,action='upgrade',spell='shadow',upgrade='power')
-        assert done['slots']==['fire','ice','shadow',None] and done['skillPoints']==0
+        for seq,invalid in enumerate((['fire','ice'],['fire','ice','ice'],['ice','ray','fire'],['ice','ember','fire'],['ice',{'invalid':0},'fire']),1):
+            unchanged=second.step(nt,seq,action='starterSkills',picks=invalid)
+            assert unchanged['skillPoints']==2 and unchanged['slots']==['fire',None,None,None]
+        done=second.step(nt,6,action='starterSkills',picks=['ice','shadow','spark'])
+        assert done['slots']==['ice','shadow','spark',None] and done['skillPoints']==0
+        assert set(done['ranks'])=={'ice','shadow','spark'} and all(r=={'power':1,'haste':0} for r in done['ranks'].values())
+        duplicate=second.step(nt,7,action='starterSkills',picks=['fire','ice','shadow'])
+        assert duplicate['ranks']==done['ranks'] and duplicate['slots']==done['slots'] and duplicate['skillPoints']==0
+        assert second.step(nt,8,action='disconnect')['ok']
+        restored=second.api('join',profileKey=b,characterId=fresh['id'])
+        assert restored['ranks']==done['ranks'] and restored['slots']==done['slots'] and restored['skillPoints']==0
+        nt=restored['token']
         second.fixture('portal',nt)
-        room=second.step(nt,3,action='enter')['room']['id']
-        reset=second.step(nt,4,action='resetSkills',room=room)
+        room=second.step(nt,1,action='enter')['room']['id']
+        reset=second.step(nt,2,action='resetSkills',room=room)
         assert reset['skillPoints']==3 and reset['slots']==[None]*4 and not reset['ranks']
-        assert second.step(nt,5,action='disconnect')['ok']
+        second.fixture('victory',nt)
+        after_boss=second.step(nt,3)
+        assert after_boss['dreamWins']==[DREAMS[0]['id']]
+        assert second.step(nt,4,action='disconnect')['ok']
+        one_more=second.api('join',profileKey=b,characterId=fresh['id'])
+        assert one_more['dreamWins']==after_boss['dreamWins']
+        assert second.step(one_more['token'],1,action='disconnect')['ok']
+        other_saved=second.api('profile',profileKey=b)['characters']
+        assert all(not c['dreamWins'] for c in other_saved if c['id']!=fresh['id'])
         legacy=second.api('join',school='dark')
         assert len(legacy['players'])==1 and legacy['players'][0]['name']=='Dawn'
         peers=second.step(alternative['token'],1)['players']
@@ -193,8 +217,15 @@ def main(path):
     finally:
         second.close()
 
+    third=Running(path)
+    try:
+        reloaded=third.api('join',profileKey=b,characterId=fresh['id'])
+        assert reloaded['dreamWins']==[DREAMS[0]['id']]
+    finally:
+        third.close()
+
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='nightmare-profile-test-') as tmp:
         main(str(Path(tmp)/'profiles.sqlite3'))
-    print('PASS: profile isolation, disputed name, cap, explicit takeover, distinct roster, persisted XP/points/skills/deck after backend termination, legacy guests')
+    print('PASS: profile isolation, disputed name, cap, explicit takeover, distinct roster, persisted XP/points/skills/deck/dreams after backend termination, legacy schema migration, legacy guests')
 

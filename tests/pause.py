@@ -86,7 +86,9 @@ def run(path):
         assert step(d)['me']['x']<city0
         other_state=step(c)
         assert not other_state['room']['paused'] and other_state['room']['remaining']<other0
-        assert other_state['room']['mobs']  # Its scheduled wave still ran.
+        assert other_state['room']['spawnWarnings']  # The independent wave is warning.
+        tick(1.55)
+        assert step(c)['room']['mobs']  # Then the wave spawns while the first room is paused.
         a1=step(a)
         assert a1['simTime']>a0['simTime'] and brief(a1)==m0
         # The gameplay timer is still frozen while stale real-time leases expire.

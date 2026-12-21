@@ -69,6 +69,10 @@ try:
     q.update(x=193,y=245)
     r['spawn']=g.room_now(r,clock[0])
     advance(.05)
+    warned=step(a)['room']
+    assert len(warned['spawnWarnings'])>=2 and not warned['mobs']
+    assert all(z['grave'] and 1.49<=z['at']-z['start']<=1.51 for z in warned['spawnWarnings'])
+    advance(r['spawn']-g.room_now(r,clock[0])+.001)
     snap=step(a)['room']
     assert len(snap['mobs'])>=2
     created={m['grave']:m for m in snap['mobs']}

@@ -74,9 +74,9 @@ try:
     one=mob(208,245,1)
     r['mobs']=[one]
     got=step(td,'cast',spell='siphon',target=one['id'])
-    assert math.isclose(got['me']['hp'],50.55)
+    assert math.isclose(got['me']['hp'],50.9)
     cast=got['room']['effects'][-1]
-    assert cast['caster']==p['id'] and cast['healedIds']==[p['id']] and math.isclose(cast['lifesteal'],.55)
+    assert cast['caster']==p['id'] and cast['healedIds']==[p['id']] and math.isclose(cast['lifesteal'],.9)
     assert got['room']['mobs']==[] and len(got['room']['orbs'])==1
     assert q['hp']==40
 
@@ -90,9 +90,12 @@ try:
     assert blocked_cast['me']['hp']==hp and good['hp']==behind['hp']==8
     ally_cast=step(td,'cast',spell='siphon',target=q['id'])
     assert ally_cast['me']['hp']==hp and q['hp']==40 and good['hp']==8
+    rising=mob(181,245,8)
+    rising['emerge_until']=clock[0]+2
+    r['mobs'].append(rising)
     automatic=step(td,'cast',spell='siphon')
-    assert math.isclose(automatic['me']['hp'],hp+2.5*.55)
-    assert good['hp']==5.5 and behind['hp']==8
+    assert math.isclose(automatic['me']['hp'],hp+6*.9)
+    assert good['hp']==2 and behind['hp']==8 and rising['hp']==8
 
     r['walls']=[]
     a,b=cover_pair()
@@ -109,7 +112,7 @@ try:
     q.update(x=187,y=245,hp=40)
     r['mobs']=[mob(177,245,8),mob(208,245,1)]
     got=step(td,'cast',spell='bloodRing')
-    assert math.isclose(got['me']['hp'],52+(2.2+1)*.33)
+    assert math.isclose(got['me']['hp'],52+(2.2+1)*.65)
     assert q['hp']==40
     move_time(10)
     p['hp']=52
@@ -118,12 +121,33 @@ try:
     assert math.isclose(capped['me']['hp'],65)
     assert all(math.isclose(m['hp'],5.8) for m in capped['room']['mobs'])
 
+    move_time(6)
+    p['hp']=99.25
+    full=mob(199,245,9)
+    r['mobs']=[full]
+    topped=step(td,'cast',spell='siphon',target=full['id'])
+    assert topped['me']['hp']==100 and full['hp']==3
+    assert math.isclose(topped['room']['effects'][-1]['lifesteal'],.75)
+    p['hp']=65
     direct=step(td,'cast',spell='darkMercy',ally=q['id'])
-    assert math.isclose(direct['me']['hp'],65) and q['hp']==52
+    assert math.isclose(direct['me']['hp'],77) and q['hp']==40
     cast=direct['room']['effects'][-1]
-    assert cast['healedIds']==[q['id']] and 'lifesteal' not in cast
+    assert cast['healedIds']==[p['id']] and 'lifesteal' not in cast
     assert BOOK['darkMercy']['heal']<BOOK['dawn']['heal']
-    assert step(tl,'cast',spell='darkMercy',ally=p['id'])['me']['hp']==52
+    assert step(tl,'cast',spell='darkMercy',ally=p['id'])['me']['hp']==40
+
+    # Spark is deliberately a true single-target hard hit; the first
+    # Chain Lightning hit is weaker in exchange for another nearby hit.
+    for k in ('spark','chain'):
+        assert step(tl,'upgrade',spell=k,upgrade='power')['ranks'][k]['power']==1
+    assert step(tl,'loadout',slots=['spark','chain'])['slots']==['spark','chain']
+    first,second=mob(211,245,12),mob(224,245,12)
+    r['mobs']=[first,second]
+    step(tl,'cast',spell='spark',target=first['id'])
+    assert first['hp']==7.5 and second['hp']==12
+    first['hp']=12
+    step(tl,'cast',spell='chain',target=first['id'])
+    assert first['hp']==9 and second['hp']==11
 finally:
     http.shutdown()
     http.server_close()

@@ -6,7 +6,7 @@ MAX_TRAIL_DOTS=5
 _ZONE_KEYS=('id','kind','owner','x','y','radius','start','end')
 
 def activates(kind):
-    return kind in ('stormCharge','fireOrbit','fireTrail','fireWall')
+    return kind in ('stormCharge','fireOrbit','fireTrail','fireWall','stormCloud')
 
 def segment_contact(x,y,x0,y0,x1,y1):
     dx,dy=x1-x0,y1-y0
@@ -58,12 +58,17 @@ def activate(g,r,p,kind,spec,x,y,now,bonus,blocked,sight):
         if not ends:
             return False
         (xx,yy),(wx,wy)=ends
+    elif kind=='stormCloud':
+        if (math.hypot(x-p['x'],y-p['y'])>spec['range'] or blocked(x,y,5,r['walls'])
+                or (math.hypot(x-p['x'],y-p['y'])>1 and not sight(p['x'],p['y'],x,y,r['walls']))):
+            return False
+        xx,yy=x,y
     else:
         x,y=p['x'],p['y']
         xx,yy=x,y
     s=dict(id=g.next_id(),kind=kind,owner=p['id'],x=xx,y=yy,cx=x,cy=y,start=now,end=now+duration,
            radius=spec['radius'],damage=spec['damage']*bonus,interval=spec['pulseInterval'],
-           next=now+spec['pulseInterval'],ready={})
+           next=now+(.45 if kind=='stormCloud' else spec['pulseInterval']),ready={})
     if is_wall:
         s.update(wx=wx,wy=wy)
     if kind=='fireTrail':
@@ -122,9 +127,10 @@ def update(g,r,live,now,blocked,sight):
         ready=s['ready']
         radius=s['radius']
         x,y=s['cx'],s['cy']
-        if kind in ('stormCharge','fireOrbit'):
-            x,y=p['x'],p['y']
-            s.update(x=x,y=y,cx=x,cy=y)
+        if kind in ('stormCharge','fireOrbit','stormCloud'):
+            if kind!='stormCloud':
+                x,y=p['x'],p['y']
+                s.update(x=x,y=y,cx=x,cy=y)
             if now<s['next']:
                 continue
             s['next']=now+s['interval']

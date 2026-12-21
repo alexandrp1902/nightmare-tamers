@@ -95,7 +95,7 @@
     "school": "fire",
     "mode": "target",
     "cd": 1,
-    "damage": 1,
+    "damage": 1.6,
     "range": 165,
     "radius": 0,
     "width": 0,
@@ -152,7 +152,7 @@
     "range": 0,
     "radius": 81,
     "width": 0,
-    "slow": 2.3,
+    "slow": 2.8,
     "duration": 0,
     "heal": 0,
     "requires": [
@@ -170,7 +170,7 @@
     "range": 245,
     "radius": 0,
     "width": 26,
-    "slow": 3.2,
+    "slow": 3.6,
     "duration": 0,
     "heal": 0,
     "requires": [
@@ -206,7 +206,7 @@
     "range": 155,
     "radius": 70,
     "width": 0,
-    "slow": 1.9,
+    "slow": 2.2,
     "duration": 0,
     "heal": 0,
     "requires": [
@@ -220,11 +220,11 @@
     "school": "earth",
     "mode": "target",
     "cd": 1.7,
-    "damage": 1.2,
+    "damage": 2.2,
     "range": 155,
     "radius": 0,
     "width": 0,
-    "slow": 1.2,
+    "slow": 1.5,
     "duration": 0,
     "heal": 0,
     "requires": [],
@@ -236,7 +236,7 @@
     "school": "storm",
     "mode": "target",
     "cd": 1.1,
-    "damage": 1,
+    "damage": 1.7,
     "range": 170,
     "radius": 0,
     "width": 0,
@@ -396,7 +396,7 @@
     "school": "dark",
     "mode": "target",
     "cd": 5.8,
-    "damage": 2.5,
+    "damage": 6,
     "range": 173,
     "radius": 0,
     "width": 0,
@@ -407,7 +407,7 @@
       "veil"
     ],
     "note": "Возвращает 55% фактически снятого ХП. Без попадания не лечит.",
-    "lifesteal": 0.55,
+    "lifesteal": 0.9,
     "lifestealCap": 10
   },
   "eclipse": {
@@ -432,10 +432,10 @@
     "icon": "◈",
     "label": "Тихое лечение",
     "school": "dark",
-    "mode": "healTarget",
+    "mode": "healSelf",
     "cd": 8.5,
     "damage": 0,
-    "range": 140,
+    "range": 0,
     "radius": 0,
     "width": 0,
     "slow": 0,
@@ -459,7 +459,7 @@
     "slow": 0,
     "duration": 0,
     "heal": 0,
-    "lifesteal": 0.33,
+    "lifesteal": 0.65,
     "lifestealCap": 13,
     "requires": [
       "siphon"
@@ -534,5 +534,84 @@
     "range": 145,
     "length": 98,
     "note": "Стена огня на 5 секунд обжигает проходящих врагов, но не мешает идти."
+  },
+  "rebirth": {
+    "school": "light",
+    "mode": "reviveTarget",
+    "cd": 45,
+    "minCooldown": 30,
+    "damage": 0,
+    "range": 115,
+    "minLevel": 8,
+    "reviveHp": 40,
+    "reviveMax": 50,
+    "requires": [
+      "renewal",
+      "sanctuary"
+    ]
+  },
+  "soulRecall": {
+    "school": "dark",
+    "mode": "reviveTarget",
+    "cd": 55,
+    "minCooldown": 38,
+    "damage": 0,
+    "range": 104,
+    "minLevel": 8,
+    "reviveHp": 30,
+    "reviveMax": 39,
+    "healthCost": 12,
+    "requires": [
+      "bloodRing",
+      "eclipse"
+    ]
+  },
+  "thornWall": {
+    "icon": "🌿",
+    "label": "Колючая изгородь",
+    "school": "earth",
+    "mode": "wall",
+    "cd": 11,
+    "damage": 0,
+    "range": 130,
+    "radius": 0,
+    "width": 12,
+    "length": 104,
+    "duration": 6,
+    "requires": [
+      "thorn"
+    ],
+    "note": "Перегораживает путь на 6 секунд. Враги обходят кусты, а герои могут пройти. Не наносит урон."
+  },
+  "stormBurst": {
+    "icon": "ϟ",
+    "label": "Круговой разряд",
+    "school": "storm",
+    "mode": "selfArea",
+    "cd": 5.2,
+    "damage": 2.4,
+    "range": 0,
+    "radius": 77,
+    "requires": [
+      "staticTap"
+    ],
+    "note": "Разряд расходится во все стороны и задевает каждого врага в круге."
+  },
+  "stormCloud": {
+    "icon": "☁",
+    "label": "Грозовое облако",
+    "school": "storm",
+    "mode": "point",
+    "sustain": true,
+    "cd": 15,
+    "damage": 1.55,
+    "range": 165,
+    "radius": 65,
+    "duration": 6,
+    "pulseInterval": 1,
+    "requires": [
+      "stormBurst"
+    ],
+    "note": "Гроза 6 секунд висит над отмеченной точкой. Раз в секунду молнии бьют всех врагов внутри, в том числе тех, кто вошёл позже."
   }
 }

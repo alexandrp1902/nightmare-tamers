@@ -72,6 +72,9 @@ def run(path):
             mate=step(b)
             assert mate['room']['id']==win['room']['id'] and mate['groundItems'][0]['id']==reward['id']
             assert (win['me']['hp'],mate['me']['hp'])==(100,1)
+            assert d['id'] in win['dreamWins']
+            assert mate['dreamWins']==[] and g.state(old)['dreamWins']==[]
+            assert g.profiles.read(p['owner_hash'],p['character_id'])['dreamWins']==win['dreamWins']
             xp_after=[(u['level'],u['xp']) for u in (p,q)]
             assert all(x!=y for x,y in zip(xp_before,xp_after))
             g.damage_mobs(p,r,[m],lambda _:1,0,now[0])

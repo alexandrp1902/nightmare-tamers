@@ -111,9 +111,9 @@ try:
         r['walls'].clear()
         p.update(x=172,y=245,hp=100)
         q.update(x=150,y=245,hp=100)
-        r['orbs']=[dict(id=g.next_id(),x=p['x'],y=p['y'],end=clock[0]+10) for _ in range(3)]
+        r['orbs']=[dict(id=g.next_id(),x=p['x'],y=p['y'],end=clock[0]+10) for _ in range(7)]
     hit=action(tl,'cast',spell='firefly')
-    assert len(hit['room']['orbs'])==4 and abs(hit['cooldowns']['firefly']-.8)<.001
+    assert len(hit['room']['orbs'])==8 and abs(hit['cooldowns']['firefly']-.8)<.001
     with g.cond:
         p.update(x=196,y=245)
         for o in r['orbs']:
@@ -123,6 +123,8 @@ try:
     leveled=action(tl,'ping')
     assert leveled['me']['level']==2 and leveled['me']['xp']==0 and not leveled['room']['orbs']
     assert leveled['skillPoints']==update['skillPoints']+1
+    shared=action(td,'ping')
+    assert shared['me']['level']==2 and shared['me']['xp']==0 and shared['skillPoints']==1
     assert action(tl,'exit')['room'] is None
     assert action(tl,'upgrade',room=rid,spell='ray',upgrade='power')['ranks']['ray']['power']==2
     assert action(td,'ping')['room']['id']==rid
