@@ -391,6 +391,7 @@ class Profiles:
                 skill_points INTEGER NOT NULL DEFAULT 0,
                 ranks TEXT NOT NULL,
                 slots TEXT NOT NULL,
+                starter_choice INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(owner_hash,name_key)
             );
             CREATE TABLE IF NOT EXISTS accounts (
@@ -406,6 +407,8 @@ class Profiles:
             );
             CREATE INDEX IF NOT EXISTS account_sessions_owner ON account_sessions(owner_hash);
         """)
+        if not any(c['name']=='starter_choice' for c in self.conn.execute('PRAGMA table_info(characters)')):
+            self.conn.execute('ALTER TABLE characters ADD COLUMN starter_choice INTEGER NOT NULL DEFAULT 0')
         self.conn.commit()
 
     @staticmethod
@@ -487,7 +490,7 @@ class Profiles:
     @staticmethod
     def view(row):
         return dict(id=row['id'],name=row['name'],school=row['school'],look=json.loads(row['look']),
-                    xp=row['xp'],level=row['level'],skillPoints=row['skill_points'],
+                    xp=row['xp'],level=row['level'],skillPoints=row['skill_points'],starterChoice=bool(row['starter_choice']),
                     ranks=json.loads(row['ranks']),slots=json.loads(row['slots']))
 
     def list(self,owner):
@@ -499,7 +502,7 @@ class Profiles:
         c=self.conn.execute('SELECT * FROM characters WHERE owner_hash=? AND id=?',(owner,character_id)).fetchone()
         return self.view(c) if c else None
 
-    def create(self,owner,name,school,look):
+    def create(self,owner,name,school,look,starter_choice=False):
         if self.conn.execute('SELECT count(*) FROM characters WHERE owner_hash=?',(owner,)).fetchone()[0]>=MAX_CHARACTERS:
             return 409,{'error':'character_limit'}
         name_key=unicodedata.normalize('NFKC',name.casefold())
@@ -507,10 +510,11 @@ class Profiles:
             return 409,{'error':'name_taken'}
         cid=secrets.token_urlsafe(12)
         initial='shadow' if school=='dark' else 'ray'
-        ranks={initial:{'power':1,'haste':0}}
+        ranks={} if starter_choice else {initial:{'power':1,'haste':0}}
+        deck=[None]*4 if starter_choice else [initial]
         with self.conn:
-            self.conn.execute('INSERT INTO characters(id,owner_hash,name,name_key,school,look,ranks,slots) VALUES (?,?,?,?,?,?,?,?)',
-                (cid,owner,name,name_key,school,json.dumps(look),json.dumps(ranks),json.dumps([initial])))
+            self.conn.execute('INSERT INTO characters(id,owner_hash,name,name_key,school,look,ranks,slots,skill_points,starter_choice) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                (cid,owner,name,name_key,school,json.dumps(look),json.dumps(ranks),json.dumps(deck),3 if starter_choice else 0,int(starter_choice)))
         return 201,{'character':self.read(owner,cid)}
 
     def progress(self,p,xp,level,points,ranks,deck):
@@ -695,7 +699,7 @@ class Game:
         if school not in ('light','dark'):
             return 400,{'error':'school'}
         look=sanitize_look(data.get('look'))
-        return self.profiles.create(owner,name,school,look if look is not None else dict.fromkeys(LOOK_OPTIONS,0))
+        return self.profiles.create(owner,name,school,look if look is not None else dict.fromkeys(LOOK_OPTIONS,0),data.get('starterUi')==1)
 
     def join(self,data):
         character=None
@@ -741,7 +745,7 @@ class Game:
         if character is not None:
             p.update(character_id=character['id'],owner_hash=owner,character_name=character['name'],session_hash=self.profiles.key_hash(data['profileKey']),
                      side=character['school'],look=character['look'],progression=True,xp=character['xp'],
-                     level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'])
+                     level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'],starter_choice=character['starterChoice'])
         p['reward_ui']=type(data.get('rewardUi')) is int and data['rewardUi']==1
         p['loot_ui']=type(data.get('lootUi')) is int and data['lootUi']==1
         p['gear_fx_ui']=type(data.get('gearFxUi')) is int and data['gearFxUi']==1
@@ -794,29 +798,42 @@ class Game:
         p.update(changes)
         return True
 
+    @staticmethod
+    def starter_pending(p):
+        return p.get('starter_choice') and p['level']==1 and len(p['ranks'])<3
+
     def train(self,p,data):
         k=data.get('spell')
         stat=data.get('upgrade')
         if not p['progression'] or p['points']<1 or not isinstance(k,str) or not self.spell_allowed(p,k) or stat not in ('power','haste'):
             return
         ranks=p['ranks']
+        if self.starter_pending(p) and (k in ranks or BOOK.get(k,{}).get('requires')):
+            return
         if any(ranks.get(req,{}).get('power',0)<1 for req in BOOK.get(k,{}).get('requires',[])):
             return
         r=ranks.get(k,{'power':0,'haste':0}).copy()
         if sum(r.values())>=5 or (stat=='haste' and r['power']==0):
             return
         r[stat]+=1
-        self.save_progress(p,points=p['points']-1,ranks={**ranks,k:r})
+        deck=p['deck']
+        if self.starter_pending(p):
+            deck=(deck+[None]*4)[:4]
+            if None in deck:
+                deck[deck.index(None)]=k
+        self.save_progress(p,points=p['points']-1,ranks={**ranks,k:r},deck=deck)
 
     def reset_skills(self,p):
         if not p['progression'] or p['hp']<=0:
             return
         starter='shadow' if p['side']=='dark' else 'ray'
         # The initial spell is free; all other power and haste ranks cost one point.
-        refund=sum(r['power']+r['haste'] for r in p['ranks'].values())-1
+        free=not p.get('starter_choice')
+        refund=sum(r['power']+r['haste'] for r in p['ranks'].values())-int(free)
         if refund>0:
             self.save_progress(p,points=p['points']+refund,
-                               ranks={starter:{'power':1,'haste':0}},deck=[starter,None,None,None])
+                               ranks={starter:{'power':1,'haste':0}} if free else {},
+                               deck=[starter if free else None,None,None,None])
 
     def loadout(self,p,slots):
         if not p['progression'] or not isinstance(slots,list) or not 1<=len(slots)<=4:
@@ -905,6 +922,8 @@ class Game:
 
     @staticmethod
     def can_enter(d,p):
+        if Game.starter_pending(p):
+            return False
         if d['id']=='alien-dream':
             return p.get('expansion_ui')
         if d['id']=='school-dream':
@@ -996,6 +1015,7 @@ class Game:
         players=[dict(player_snapshot(q,'color'),equipment=self.inventory.equipment(q,p['loot_ui'],p['expansion_ui'],p['school_ui'],p['gear_v2_ui']),
                       slow=max(0,q.get('slow_until',0)-now)) for q in peers if q is not p]
         snap=dict(me=dict(player_snapshot(p,'kills','xp','level'),slow=max(0,p.get('slow_until',0)-now)),players=players,room=None,simTime=round(real_now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
+        snap['starterChoice']=bool(p.get('starter_choice'))
         p['message']=None
         if p.get('character_id'):
             snap['me'].update(characterId=p['character_id'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui'],p['expansion_ui'],p['school_ui'],p['gear_v2_ui']))

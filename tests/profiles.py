@@ -162,6 +162,29 @@ def main(path):
         assert alternative['me']['school']=='light' and alternative['me']['xp']==0
         assert alternative['slots']==['ray'] and alternative['me']['look']['hair']==3
         assert alternative['me']['name']=='Dawn'
+        fresh=second.api('character',201,profileKey=b,name='First three',school='dark',starterUi=1)['character']
+        assert fresh['starterChoice'] and fresh['skillPoints']==3 and fresh['slots']==[None]*4 and not fresh['ranks']
+        new=second.api('join',profileKey=b,characterId=fresh['id'])
+        assert new['starterChoice'] and new['skillPoints']==3
+        nt=new['token']
+        second.fixture('portal',nt)
+        assert second.step(nt,1,action='enter')['room'] is None
+        assert second.step(nt,2,action='upgrade',spell='ray',upgrade='power')['skillPoints']==3
+        assert second.step(nt,3,action='upgrade',spell='fire',upgrade='power')['slots']==['fire',None,None,None]
+        assert second.step(nt,4,action='upgrade',spell='fire',upgrade='power')['skillPoints']==2
+        assert second.step(nt,5,action='upgrade',spell='ember',upgrade='power')['skillPoints']==2
+        assert second.step(nt,6,action='disconnect')['ok']
+        partial=second.api('join',profileKey=b,characterId=fresh['id'])
+        assert partial['skillPoints']==2 and partial['slots']==['fire',None,None,None]
+        nt=partial['token']
+        assert second.step(nt,1,action='upgrade',spell='ice',upgrade='power')['skillPoints']==1
+        done=second.step(nt,2,action='upgrade',spell='shadow',upgrade='power')
+        assert done['slots']==['fire','ice','shadow',None] and done['skillPoints']==0
+        second.fixture('portal',nt)
+        room=second.step(nt,3,action='enter')['room']['id']
+        reset=second.step(nt,4,action='resetSkills',room=room)
+        assert reset['skillPoints']==3 and reset['slots']==[None]*4 and not reset['ranks']
+        assert second.step(nt,5,action='disconnect')['ok']
         legacy=second.api('join',school='dark')
         assert len(legacy['players'])==1 and legacy['players'][0]['name']=='Dawn'
         peers=second.step(alternative['token'],1)['players']

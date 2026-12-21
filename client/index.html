@@ -209,6 +209,11 @@ main.focus-game #bossBar{top:104px}
 #treePanel .skill-card{background:radial-gradient(ellipse at 50% 15%,#25284e,#151a31 68%)}
 .tree-top>#learnedDeck{max-width:590px;margin:0 auto}
 #treeStatus{margin:4px 0}
+.starter-intro{margin:4px 0 8px;color:#eae4ff;font-size:13px}
+.starter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+.starter-grid .talent-tile{padding:8px 6px;min-height:76px;width:100%}
+.starter-grid .talent-tile[aria-pressed=true]{outline:2px solid #87dfb4;opacity:1}
+#treePanel.starter-pick :is(#treeTabs,#learnedLibrary,#treeReset){display:none}
 .tree-status-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 #treeReset{min-height:32px;color:#ffe1b3}
 #treeResetConfirm{padding:7px 9px;margin:6px 0;border:1px solid #bd9569;border-radius:10px;background:#30243c;font-size:12px}
@@ -1842,6 +1847,7 @@ function resetDreamCombat(){
 }
 function startNightmare(){
  if(mode!=='play'||twilight||treeOpen)return false;
+ if(starterPending()){openTree();return false;}
  const d=nearDream();if(!d)return false;
  warmStageArt(d.theme);
  if(net){networkAction('enter');return true;}
@@ -2491,9 +2497,9 @@ function openCreator(forProfile=false){
  $('heroProfileFields').hidden=!makingHero;$('saveHero').hidden=!makingHero;
  $('creatorBack').textContent=makingHero?'← Герои':'← Меню';syncProfileSchools();onlineLabels('');
 }
-function launchCreator(seconds){initLocalGear(seconds===45);if(seconds===300)resetProgress(mageSide());else{progression=false;essence=[]}activeLook={...creation};displayFront('play');begin(seconds)}
+function launchCreator(seconds,chooseSpells=false){initLocalGear(seconds===45);if(seconds===300)resetProgress(mageSide(),chooseSpells);else{progression=false;essence=[]}activeLook={...creation};displayFront('play');begin(seconds);if(starterPending())openTree()}
 $('homePlay').onclick=openCreator;$('homeCreate').onclick=openCreator;$('creatorBack').onclick=()=>{if(profileBusy)return;if(makingHero){openRoster();return}mode='menu';panel()};
-$('roll').onclick=()=>updateCreator(true);$('launch').onclick=()=>launchCreator(300);
+$('roll').onclick=()=>updateCreator(true);$('launch').onclick=()=>launchCreator(300,true);
 function launchPractice(preview=false){
  const j=Number($('quickDream').value)||0;launchCreator(45);quickDreamIndex=clamp(j,0,dreamSites.length-1);const d=dreamSites[quickDreamIndex];
  for(const slot in LOOT_WEIGHTS)localGear.bag.push(makeGear('t'+d.lootTier+'-'+slot));
@@ -2569,15 +2575,18 @@ const canStudy=k=>catalog[k]&&(!['light','dark'].includes(catalog[k].school)||ca
 const allocation=k=>ranks[k]||{power:0,haste:0};
 const cooldown=k=>sp[k][2]*(1-.10*allocation(k).haste);
 const rankScale=k=>1+.22*Math.max(0,allocation(k).power-1);
-function resetProgress(side){const start=side==='dark'?'shadow':'ray';progression=true;level=1;xp=0;skillPoints=0;branch=side;ranks={[start]:{power:1,haste:0}};learnedSlots=[start,null,null,null];essence=[]}
+let starterChoice=false,starterGuide=false;
+function starterPending(){return progression&&starterChoice&&level===1&&Object.keys(ranks).length<3;}
+function resetProgress(side,choose=false){const start=side==='dark'?'shadow':'ray';starterChoice=choose;starterGuide=false;progression=true;level=1;xp=0;skillPoints=choose?3:0;branch=side;ranks=choose?{}:{[start]:{power:1,haste:0}};learnedSlots=[choose?null:start,null,null,null];essence=[]}
 function xpStep(){if(!progression)return;essence=essence.filter(o=>{
  if(t<o.ready||dist(player.x,player.y,o.x,o.y)>16)return true;
  xp++;let ding=false;while(xp>=xpNeed()){xp-=xpNeed();level++;skillPoints++;ding=true}
- sparkBurst(o.x,o.y,'#9bebfa',8,18);hint(ding?'Уровень '+level+'! Очко навыка. Обучи мага в городе.':'+1 опыт',1.65);return false
+ sparkBurst(o.x,o.y,'#9bebfa',8,18);hint(ding?'Уровень '+level+'! +1 очко. Открой «Навыки».':'+1 опыт',1.65);return false
 })}
 function skillMenuAllowed(){return progression&&mode==='play'&&player.hp>0&&!roomPaused()}
 function purchase(k,field='power'){
  const a=allocation(k);
+ if(starterPending()&&(a.power||catalog[k]?.requires.length))return false;
  if(!skillMenuAllowed()||!treeOpen||skillPoints<1||!canStudy(k)||a.power+a.haste>=5||!['power','haste'].includes(field)||!a.power&&field==='haste'||!catalog[k].requires.every(p=>allocation(p).power))return false;
  if(net){if(net.q||net.training)return false;net.training=networkAction('upgrade',{spell:k,upgrade:field});return net.training;}
  ranks[k]={...a,[field]:a[field]+1};skillPoints--;
@@ -2601,7 +2610,7 @@ function clearLearned(k){
  equippedChoice=null;renderTree()
 }
 function refundableSkills(){
- return Math.max(0,Object.values(ranks).reduce((sum,r)=>sum+r.power+r.haste,0)-1);
+ return Math.max(0,Object.values(ranks).reduce((sum,r)=>sum+r.power+r.haste,0)-(starterChoice?0:1));
 }
 function showSkillReset(open){
  if(open)$('treeResetError').hidden=true;
@@ -2610,7 +2619,7 @@ function showSkillReset(open){
  refreshSkillResetInfo();
 }
 function refreshSkillResetInfo(){
- if(!$('treeResetConfirm').hidden)$('treeResetInfo').textContent='Вернётся очков: '+refundableSkills()+'. Останется только стартовый навык. Уровень и опыт сохранятся.';
+ if(!$('treeResetConfirm').hidden)$('treeResetInfo').textContent='Вернётся очков: '+refundableSkills()+'. '+(starterChoice?'Панель навыков очистится.':'Останется только стартовый навык.')+' Уровень и опыт сохранятся.';
 }
 function resetSkills(){
  const refund=refundableSkills();
@@ -2620,8 +2629,8 @@ function resetSkills(){
  if(net)net.training=networkAction('resetSkills');
  else{
   const start=mage==='dark'?'shadow':'ray';
-  skillPoints+=refund;ranks={[start]:{power:1,haste:0}};
-  learnedSlots=[start,null,null,null];slots=[...learnedSlots];bindSlots();
+  skillPoints+=refund;ranks=starterChoice?{}:{[start]:{power:1,haste:0}};
+  learnedSlots=[starterChoice?null:start,null,null,null];slots=[...learnedSlots];bindSlots();
  }
  renderTree();
 }
@@ -2632,6 +2641,12 @@ function renderTree(){
  if($('treeReset').disabled)showSkillReset(false);else refreshSkillResetInfo();
  const tabs=$('treeTabs'), deck=$('learnedDeck'), library=$('learnedLibrary');tabs.replaceChildren();
  const known=Object.keys(ranks).filter(k=>canStudy(k)&&allocation(k).power);
+ starterGuide=starterGuide||starterPending();
+ $('treePanel').classList.toggle('starter-pick',starterGuide);
+ $('treeTitle').textContent=starterGuide?'Первые три удара':'Дерево навыков';
+ $('treeClose').disabled=starterGuide&&(!twilight&&starterPending()||!!net?.training);
+ $('treeClose').textContent=starterGuide?(twilight?'К бою →':'В город →'):twilight?'← К бою':'← В город';
+ if(starterGuide){renderStarterSpells(known);return;}
  if(!known.includes(equippedChoice))equippedChoice=null;
  const choose=k=>{equippedChoice=k;renderTree()};
  deckUI(deck,learnedSlots,equippedChoice,choose,assignLearned,!!net?.training,clearLearned);
@@ -2679,9 +2694,25 @@ function renderTree(){
  if(a.power){const equip=tap('skill-node','На панель',()=>{choose(k);$('treeScroll').scrollTop=0});equip.disabled=!!net?.training;actions.append(equip)}
  detail.append(actions);area.append(detail)
 }
+function renderStarterSpells(known){
+ const count=Math.max(0,3-known.length),area=$('treeBranches');
+ deckUI($('learnedDeck'),learnedSlots,null,()=>{},()=>{},true,()=>{});
+ area.replaceChildren();
+ area.append(ui('p','starter-intro',count?'Выбери ещё '+count+' из доступных ударов. Они сразу появятся на панели.':'Три удара готовы. Позже их можно поменять в «Навыках».'));
+ const grid=ui('div','starter-grid');
+ for(const k of [mage==='dark'?'shadow':'ray','firefly','fire','ice','thorn','spark','staticTap']){
+  if(!canStudy(k)||catalog[k].requires.length)continue;
+  const already=known.includes(k),b=tap('talent-tile','',()=>{if(purchase(k))renderTree()});
+  b.dataset.starterSpell=k;b.disabled=already||count===0||!!net?.training;
+  b.setAttribute('aria-pressed',String(already));
+  b.append(spellGlyph(k),ui('strong','',sp[k][1]),ui('small','',already?'Выбран':spellFacts(k,true,!!net).text));
+  grid.append(b);
+ }
+ area.append(grid);
+}
 function openTree(){if(!skillMenuAllowed())return;closeInventory();stopContacts();$('treePanel').classList.toggle('during-fight',!!twilight);$('treeClose').textContent=twilight?'← К бою':'← В город';if(!trees[branch]||['light','dark'].includes(branch)&&branch!==mage)branch=mage;treeOpen=true;$('treePanel').hidden=false;$('treeScroll').scrollTop=0;renderTree()}
-function closeTree(){if(activeDeckGesture?.deck===$('learnedDeck'))activeDeckGesture.cancel();treeOpen=false;equippedChoice=null;treeDetail=null;showSkillReset(false);$('treeResetError').hidden=true;$('treePanel').hidden=true;last=0}
-$('skillsToggle').onclick=openTree;$('treeClose').onclick=closeTree;
+function closeTree(){if(activeDeckGesture?.deck===$('learnedDeck'))activeDeckGesture.cancel();treeOpen=false;starterGuide=false;equippedChoice=null;treeDetail=null;showSkillReset(false);$('treeResetError').hidden=true;$('treePanel').hidden=true;last=0}
+$('skillsToggle').onclick=openTree;$('treeClose').onclick=()=>{if(twilight||!starterPending())closeTree()};
 $('treeReset').onclick=()=>showSkillReset($('treeResetConfirm').hidden);
 $('treeResetCancel').onclick=()=>{showSkillReset(false);$('treeReset').focus()};
 $('treeResetApply').onclick=resetSkills;
@@ -2898,7 +2929,7 @@ async function saveHero(){
  if(!name||name.length>24){onlineLabels('Придумай псевдоним от 1 до 24 символов.');return}
  profileBusy=true;$('saveHero').disabled=true;onlineLabels('Сохраняем героя…');
  try{
-  await apiPost(apiRoot(),'character',{profileKey:savedProfile.profileKey,name,school:$('creatorSchool').value,look:characterLook(creation)});
+  await apiPost(apiRoot(),'character',{profileKey:savedProfile.profileKey,name,school:$('creatorSchool').value,look:characterLook(creation),starterUi:1});
   if(mode==='creator'&&makingHero)await openRoster('Герой сохранён. Нажми на его карточку, чтобы войти.');
  }catch(e){if(mode==='creator'&&makingHero)onlineLabels(profileError(e))}
  finally{profileBusy=false;$('saveHero').disabled=false;renderRoster()}
@@ -2952,7 +2983,7 @@ async function onlineJoin(hero=null,resume=false){
   if(s.ranks)resetProgress(side);else progression=false;essence=[];activeLook=look;displayFront('play');begin(300);mage=side;
   net={api,token:s.token,savedHero:hero,seq:0,s:null,peers:new Map(),q:null,busy:false,alive:true,timer:0,seen:performance.now(),fxId:0,room:null,avatar:decodedRig(look),actors:new Map(),inputs:[],offsets:[],correctX:0,correctY:0,failures:0,reopen:0,cameraX:player.x,cameraY:player.y};
   slots=[...s.slots];while(slots.length<4)slots.push(null);bindSlots();
-  applySnapshot(s);hint('Общий город · встань в круг и войди в сон.',4);
+  applySnapshot(s);if(starterPending())openTree();hint('Общий город · встань в круг и войди в сон.',4);
   quality=1.55;slowFrames=0;frameMs=16.7;
   if(!openLive(net))schedulePoll(net,95);
  }catch(e){if(hero&&(e.code==='character_active'||e.status===409)){changingHero=hero;report('Этот герой уже в игре. Нажми «Войти этим героем здесь», чтобы переключиться.');}else report(profileError(e));}
@@ -3085,7 +3116,7 @@ function applySnapshot(s,received=performance.now(),rtt=0){
  }
  applyInventorySnapshot(n,s);n.s=s;clock=room?room.remaining:300;sharedPauseControls();
   if(s.ranks){const changed=skillPoints!==s.skillPoints||level!==s.me.level||xp!==s.me.xp||JSON.stringify(ranks)!==JSON.stringify(s.ranks);
-   progression=true;ranks=s.ranks;skillPoints=s.skillPoints;level=s.me.level;xp=s.me.xp;
+   progression=true;starterChoice=!!s.starterChoice;ranks=s.ranks;skillPoints=s.skillPoints;level=s.me.level;xp=s.me.xp;
    const nextSlots=Array.from({length:4},(_,i)=>s.slots[i]??null);
    if(nextSlots.some((v,i)=>v!==slots[i])){slots=[...nextSlots];bindSlots()}
    const deckChanged=nextSlots.some((v,i)=>v!==learnedSlots[i]);learnedSlots=nextSlots;

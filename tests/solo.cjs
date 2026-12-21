@@ -381,6 +381,19 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
  cd={};spellCooldownHud(b,'shield');assert.equal(stat.cool,false);assert.equal(b.lastElementChild.hidden,true);
  player.hp=hp; cd=saved;
 }
+// New runs open a dedicated first selection and equip exactly three root attacks.
+{
+ $('mage').value='light';$('launch').onclick();
+ assert.equal(starterPending(),true);assert.equal(treeOpen,true);assert.equal(skillPoints,3);
+ assert.equal(purchase('ember'),false);assert.equal(purchase('shadow'),false);
+ assert.equal(purchase('firefly'),true);assert.equal(purchase('firefly'),false);
+ assert.equal(purchase('ice'),true);assert.equal(purchase('ray'),true);
+ assert.equal(slots.map(x=>x||'-').join('|'),'firefly|ice|ray|-');
+ assert.equal(starterPending(),false);assert.equal(skillPoints,0);$('treeClose').onclick();
+ assert.equal(treeOpen,false);openTree();showSkillReset(true);resetSkills();
+ assert.equal(skillPoints,3);assert.equal(Object.keys(ranks).length,0);assert.equal(slots.filter(Boolean).length,0);
+ closeTree();
+}
 const old=t; await toggleScreen();assert.equal(focusGame,true);assert.equal($('screenHelp').hidden,false);closeScreenHelp();await toggleScreen();assert.equal(focusGame,false);assert.equal(t,old);
 document.fullscreenEnabled=true;gameRoot.requestFullscreen=async()=>{document.fullscreenElement=gameRoot};document.exitFullscreen=async()=>{document.fullscreenElement=null};await toggleScreen();assert.equal(document.fullscreenElement,gameRoot);await toggleScreen();assert.equal(document.fullscreenElement,null);assert.equal(t,old)})();
 `,box);
