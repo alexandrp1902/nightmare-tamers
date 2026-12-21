@@ -25,3 +25,14 @@ calls.length=0;overhang[1]();assert.ok(calls.some(a=>a[0]==='clip')&&calls.some(
 const statue=api.treeSprites(ctx,{cam:{x:-80,y:70,span:520,high:370},layout:L}).find(([y,f,m])=>m?.asset?.path?.includes('prop-4.'));
 assert.ok(statue&&statue[2].w>0);assert.equal(statue[2].y+statue[2].h,statue[0]);
 console.log('PASS north overlap, exact metadata clip and cutaway, sorted statue footprint');
+
+const bakery=L.homes.find(h=>h.id==='a7'),bc={x:bakery.x-100,y:bakery.y-100,span:560,high:410};
+const image=api.treeSprites(ctx,{cam:bc,layout:L}).find(([y,draw,m])=>y===bakery.y&&m?.asset?.path?.includes('house-6.'))?.[2];
+assert.ok(image&&image.w/bakery.w>1.29);
+assert.ok(Math.abs(image.x+image.w*.127-bakery.x)<1e-6);
+assert.ok(Math.abs(image.x+image.w*.885-(bakery.x+bakery.w))<1e-6);
+calls.length=0;api.paint(ctx,{cam,layout:{...L,homes:[h],barriers:[],props:[],festivalProps:[],river:null,rink:null,yards:[]},sortTrees:true});
+const east=h.doors.find(d=>d.side==='east'),foot=east.y+east.h/2,actual=east.x+east.w/2;
+assert.ok(calls.some(([fn,x,y,w,height])=>fn==='roundRect'&&height>w&&height>43&&Math.abs(y+height-foot)<7&&Math.abs(x+w/2-actual)<20));
+assert.ok(!calls.some(([fn])=>fn==='rotate'));
+console.log('PASS bakery facade and floor-plan width agree, open side doorway is vertical and at the physical threshold');

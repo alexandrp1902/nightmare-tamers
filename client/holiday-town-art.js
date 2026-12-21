@@ -142,54 +142,47 @@ function homeId(o){
 }
 // These are the centers of the painted doors, measured on the actual tight-cropped house images.
 const doorInk=[.50,.50,.50,.51,.51,.26,.74,.50,.50];
-function remappedFacade(g,i,x,y,w,h,ink,desired){
- const u=i.naturalWidth,v=i.naturalHeight;
- if(Math.abs(ink-desired)<.018){g.drawImage(i,x,y,w,h);return}
- const left=Math.max(.045,ink-.13),right=Math.min(.955,ink+.13);
- const l=Math.max(.04,desired-.13),r=Math.min(.96,desired+.13);
- const source=[0,left,right,1], dest=[0,l,r,1];
- for(let k=0;k<3;k++)g.drawImage(i,u*source[k],0,u*(source[k+1]-source[k]),v,x+w*dest[k],y,w*(dest[k+1]-dest[k])+.2,h);
-}
+// The visible side/front aperture is fitted at the physical threshold, not rotated with the floor plan.
 function doorFrame(g,d,o,outside){
- const side=d.side||'south',vert=side==='east'||side==='west';
- const x=d.x+d.w/2,y=d.y+d.h/2,span=vert?d.h:d.w;
- const a=side==='north'?Math.PI:side==='east'?-Math.PI/2:side==='west'?Math.PI/2:0;
- g.save();g.translate(x,y);g.rotate(a);
- // Roofless interiors get an uninterrupted floor opening and small snow-tipped jambs.
+ const side=d.side||'south',vertical=side==='east'||side==='west';
+ const tx=d.x+d.w/2,ty=d.y+d.h/2,span=vertical?d.h:d.w;
+ g.save();
  if(!outside){
-  g.fillStyle='#d0ac85';g.fillRect(-span*.49,-4,span*.98,9);
-  g.fillStyle='#e8ded1';g.fillRect(-span*.46,4,span*.92,2);
-  g.fillStyle='#785c58';g.fillRect(-span*.5,-5,3,12);g.fillRect(span*.5-3,-5,3,12);
-  g.restore();return;
+  // On the floor plan, turn only the small threshold strip, never the pictured door.
+  g.translate(tx,ty);if(vertical)g.rotate(Math.PI/2);
+  rect(g,-span*.49,-4,span*.98,9,'#d0ac85');rect(g,-span*.46,4,span*.92,2,'#e8ded1');
+  rect(g,-span*.5,-5,3,12,'#785c58');rect(g,span*.5-3,-5,3,12,'#785c58');g.restore();return;
  }
- const index=homeId(o), art=img('house',index), wood=[0,1,4,8].includes(index);
- const depth=side==='south'?Math.max(55,o.h*.42):side==='north'?15:18;
- const half=span*.49,border=side==='south'?4:2,rock=wood?'#8a624b':'#b5a08a';
- // Recover a sliver of original trim/cladding on each jamb so snow and material match the facade.
- g.fillStyle='#8f8076';g.beginPath();g.moveTo(-half-2,2);g.lineTo(half+2,2);g.lineTo(half+5,6);g.lineTo(-half-5,6);g.fill();
- rect(g,-half-3,5,2*half+6,2,'#e3e6e8');
- g.fillStyle=rock;g.beginPath();g.moveTo(-half-1,1);g.lineTo(-half-1,-depth+9);
- g.quadraticCurveTo(-half,-depth-3,0,-depth-3);g.quadraticCurveTo(half,-depth-3,half+1,-depth+9);
- g.lineTo(half+1,1);g.closePath();g.fill();
- if(art && side==='south'){
-  const iw=art.naturalWidth,ih=art.naturalHeight;
-  g.save();g.globalAlpha=.48;
-  const dx=doorInk[index], sample=Math.max(.03,dx-.18);
-  g.drawImage(art,iw*sample,ih*.70,iw*.016,ih*.22,-half-1,-depth+9,border,depth-8);
-  g.drawImage(art,iw*sample,ih*.70,iw*.016,ih*.22,half-border+1,-depth+9,border,depth-8);
-  g.restore();
+ const index=homeId(o),art=img('house',index),wood=[0,1,4,8].includes(index);
+ const face=side==='east'?1:side==='west'?-1:0;
+ const w=span*(vertical?.69:.92),h=Math.max(48,Math.min(67,o.h*(vertical?.35:.38)));
+ // Side portals sit upright, sunk into the adjacent wall, with a threshold right at the walkable gap.
+ const jambX=tx-face*w*.27,l=jambX-w/2,r=jambX+w/2,b=ty+2,u=b-h;
+ const frame=wood?'#684532':'#846a55',highlight=wood?'#aa8055':'#c6aa87';
+ g.fillStyle='#22364640';g.beginPath();g.ellipse(tx,b+4,w*.59,6,0,0,Math.PI*2);g.fill();
+ rect(g,l-3,b-1,w+6,6,'#a69380');rect(g,l-3,b+4,w+6,2,'#fff0d340');
+ g.fillStyle=frame;g.beginPath();g.roundRect(l-3,u-3,w+6,h+4,[6,6,2,2]);g.fill();
+ if(art){
+  const iw=art.naturalWidth,ih=art.naturalHeight,sx=Math.max(.03,doorInk[index]-.185);
+  g.save();g.globalAlpha=.55;
+  g.drawImage(art,iw*sx,ih*.70,iw*.019,ih*.23,l-2,u+4,5,h-5);
+  g.drawImage(art,iw*sx,ih*.70,iw*.019,ih*.23,r-3,u+4,5,h-5);g.restore();
  }
- const light=g.createLinearGradient(0,-depth,0,6);
- light.addColorStop(0,'#322a2f');light.addColorStop(.65,'#57403c');light.addColorStop(1,'#edb985');
- const gap=half-border;
- g.fillStyle=light;g.beginPath();g.moveTo(-gap,1);g.lineTo(-gap,-depth+10);g.quadraticCurveTo(-gap,-depth+1,0,-depth+1);g.quadraticCurveTo(gap,-depth+1,gap,-depth+10);g.lineTo(gap,1);g.closePath();g.fill();
- for(let y=-8;y<0;y+=4)rect(g,-gap+1,y,2*gap-2,1,'#563b3638');
- if(side==='south'){
-  const grad=g.createLinearGradient(-half-3,0,-half+6,0);grad.addColorStop(0,wood?'#a27955':'#86684f');grad.addColorStop(1,'#533c39');
-  g.fillStyle=grad;g.beginPath();g.moveTo(-gap,1);g.lineTo(-gap,-depth+9);g.lineTo(-half-5,-depth+13);g.lineTo(-half-5,4);g.closePath();g.fill();
-  rect(g,-half-4,-depth*.38,2,2,'#d9b47b');
+ rect(g,l+1,u+1,w-2,3,highlight);rect(g,l+1,u+3,2,h-4,highlight);rect(g,r-3,u+3,2,h-4,'#47302b');
+ const light=g.createLinearGradient(0,u+3,0,b);
+ light.addColorStop(0,'#25232c');light.addColorStop(.73,'#593f37');light.addColorStop(1,'#d8a77b');
+ g.fillStyle=light;g.beginPath();g.roundRect(l+4,u+4,w-8,h-5,[3,3,1,1]);g.fill();
+ for(let n=1;n<4;n++){const yy=b-n*3;rect(g,l+4,yy,w-8,1,'#2e29352f');}
+ // The open leaf is a narrow perspective plane, with real wood panels, not a horizontal capsule.
+ const hinge=face>0?r-3:l+3,dir=face>0?1:-1,wing=Math.max(6,w*.24);
+ function panel(a0,b0,a1,b1,fill){
+  const xx=q=>hinge+dir*wing*q, yy=(u0,v)=>u+(b-u)*v+u0*4;
+  g.fillStyle=fill;g.beginPath();g.moveTo(xx(a0),yy(a0,b0));g.lineTo(xx(a1),yy(a1,b0));
+  g.lineTo(xx(a1),yy(a1,b1));g.lineTo(xx(a0),yy(a0,b1));g.closePath();g.fill();
  }
-
+ panel(0,.11,1,.98,wood?'#92633e':'#75513b');panel(.20,.21,.78,.48,'#3a2d2e65');
+ panel(.20,.56,.78,.84,'#3a2d2e65');panel(.03,.13,.13,.96,'#ddb07c8c');
+ rect(g,hinge+dir*wing*.66-1,u+h*.54,2,2,'#f4d48d');
  g.restore();
 }
 const windowInk=[
@@ -207,24 +200,15 @@ function hidePaintedDoor(g,i,index,o,left,top,w,h){
  rect(g,c-width*.53,b-9,width*1.06,2,'#c5b5a7');
  rect(g,c-width*.56,b-9,width*1.12,2,'#e7edf0');
 }
-const roofCache=new WeakMap();
+// Calibrate the visible wall edges, not the transparent crop or the tips of the eaves.
+// The bakery has a wide roof; scaling its body to the plan is about +30% versus the old sprite.
+const facadeWalls=[[.115,.885],[.055,.95],[.050,.968],[.048,.956],[.052,.949],[.065,.948],[.127,.885],[.033,.963],[.102,.912]];
 function facadeLayer(o){
  const index=homeId(o),doors=o.doors||[],south=doors.find(d=>d.side==='south'),source=img('house',index);
- const w=o.w*1.017,h=o.h*1.24,x=o.x+o.w/2-w/2,y=o.y+o.h-h;
- if(!source)return {x,y,w,h,index,doors,south,asset:null};
- const u=south?Math.max(.16,Math.min(.84,(south.x+south.w/2-x)/w)):doorInk[index];
- let asset=source;
- if(Math.abs(doorInk[index]-u)>=.018&&globalThis.document?.createElement){
-  asset=roofCache.get(o);
-  if(!asset){
-   asset=document.createElement('canvas');asset.width=source.naturalWidth;asset.height=source.naturalHeight;
-   const q=asset.getContext('2d');
-   if(q){remappedFacade(q,source,0,0,asset.width,asset.height,doorInk[index],u);roofCache.set(o,asset)}
-   else asset=source;
-  }
- }
+ const [l,r]=facadeWalls[index]||[.045,.955];
+ const w=o.w/(r-l),h=o.h*1.24,x=o.x-w*l,y=o.y+o.h-h;
  const clip={x,y,w,h:Math.max(0,o.y-y)};
- return {x,y,w,h,index,doors,south,asset,source,clip};
+ return {x,y,w,h,index,doors,south,asset:source,source,clip};
 }
 function roofPart(g,f){
  if(!f.asset||!f.clip?.h)return;
@@ -238,7 +222,8 @@ function house(g,o,sortedRoof=false){
   if(sortedRoof){g.save();g.beginPath();g.rect(x,o.y,w,base-o.y);g.clip();}
   g.drawImage(asset,x,y,w,h);
   if(sortedRoof)g.restore();
-  if(!south)hidePaintedDoor(g,source,index,o,x,y,w,h);
+  const aligned=south&&Math.abs((x+w*doorInk[index])-(south.x+south.w/2))<=Math.max(8,south.w*.18);
+  if(!aligned)hidePaintedDoor(g,source,index,o,x,y,w,h);
  }else{
   rect(g,o.x,o.y,o.w,o.h,'#9aabba63');
   g.strokeStyle='#eef3f3';g.lineWidth=2;g.strokeRect(o.x,o.y,o.w,o.h);
