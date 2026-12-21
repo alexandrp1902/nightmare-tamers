@@ -278,7 +278,31 @@ function homeId(o){
 }
 // These are the centers of the painted doors, measured on the actual tight-cropped house images.
 const doorInk=[.50,.50,.50,.51,.51,.26,.74,.50,.50];
-// The visible side/front aperture is fitted at the physical threshold, not rotated with the floor plan.
+// The side leaf is seen edge-on, mirrored at the west wall.
+function sideDoor(g,d,o){
+ const x=d.x+d.w/2,y=d.y+d.h/2,dir=d.side==='east'?1:-1;
+ const w=Math.min(15,Math.max(11,d.h*.25)),h=Math.max(43,Math.min(57,o.h*.29)),i=img('door',0);
+ g.save();g.translate(x,y+1);if(dir<0)g.scale(-1,1);
+ if(i)g.drawImage(i,-3,-h,w,h);
+ else rect(g,-1,-h,3,h,'#79563e');
+ g.restore();
+}
+function rearDoorOutline(g,o,p){
+ if(!p||p.y>o.y+2)return;
+ for(const d of o.doors||[]){
+  if(d.side!=='north')continue;
+  const x=d.x+d.w/2,y=d.y+d.h/2,dist=Math.hypot((p.x-x)*1.35,p.y-y);
+  if(dist>=104)continue;
+  const w=Math.min(34,d.w*.64),h=Math.min(49,o.h*.31),b=y+1,t=b-h;
+  g.save();g.globalAlpha=Math.min(1,(104-dist)/52);
+  g.beginPath();g.roundRect(x-w/2,t,w,h,2);
+  g.strokeStyle='#29374666';g.lineWidth=3;g.stroke();
+  g.strokeStyle='#fff0cab0';g.lineWidth=1.25;g.stroke();
+  ellipse(g,x+w*.32,b-h*.45,1.15,1.15,'#fff0ca90');
+  g.restore();
+ }
+}
+// Exterior side and rear art use separate projections from the front aperture.
 function doorFrame(g,d,o,outside){
  const side=d.side||'south',vertical=side==='east'||side==='west';
  const tx=d.x+d.w/2,ty=d.y+d.h/2,span=vertical?d.h:d.w;
@@ -289,11 +313,11 @@ function doorFrame(g,d,o,outside){
   rect(g,-span*.49,-4,span*.98,9,'#d0ac85');rect(g,-span*.46,4,span*.92,2,'#e8ded1');
   rect(g,-span*.5,-5,3,12,'#785c58');rect(g,span*.5-3,-5,3,12,'#785c58');g.restore();return;
  }
+ if(side==='north'){g.restore();return;}
+ if(vertical){g.restore();sideDoor(g,d,o);return;}
  const index=homeId(o),art=img('house',index),wood=[0,1,4,8].includes(index);
- const face=side==='east'?1:side==='west'?-1:0;
- const w=span*(vertical?.69:.92),h=Math.max(48,Math.min(67,o.h*(vertical?.35:.38)));
- // Side portals sit upright, sunk into the adjacent wall, with a threshold right at the walkable gap.
- const jambX=tx-face*w*.27,l=jambX-w/2,r=jambX+w/2,b=ty+2,u=b-h;
+ const w=span*.92,h=Math.max(48,Math.min(67,o.h*.38));
+ const l=tx-w/2,r=tx+w/2,b=ty+2,u=b-h;
  const frame=wood?'#684532':'#846a55',highlight=wood?'#aa8055':'#c6aa87';
  g.fillStyle='#22364640';g.beginPath();g.ellipse(tx,b+4,w*.59,6,0,0,Math.PI*2);g.fill();
  rect(g,l-3,b-1,w+6,6,'#a69380');rect(g,l-3,b+4,w+6,2,'#fff0d340');
@@ -310,7 +334,7 @@ function doorFrame(g,d,o,outside){
  g.fillStyle=light;g.beginPath();g.roundRect(l+4,u+4,w-8,h-5,[3,3,1,1]);g.fill();
  for(let n=1;n<4;n++){const yy=b-n*3;rect(g,l+4,yy,w-8,1,'#2e29352f');}
  // The open leaf is a narrow perspective plane, with real wood panels, not a horizontal capsule.
- const hinge=face>0?r-3:l+3,dir=face>0?1:-1,wing=Math.max(6,w*.24);
+ const hinge=l+3,dir=-1,wing=Math.max(6,w*.24);
  function panel(a0,b0,a1,b1,fill){
   const xx=q=>hinge+dir*wing*q, yy=(u0,v)=>u+(b-u)*v+u0*4;
   g.fillStyle=fill;g.beginPath();g.moveTo(xx(a0),yy(a0,b0));g.lineTo(xx(a1),yy(a1,b0));
@@ -351,7 +375,7 @@ function roofPart(g,f){
  g.save();g.beginPath();g.rect(f.clip.x,f.clip.y,f.clip.w,f.clip.h);g.clip();
  g.drawImage(f.asset,f.x,f.y,f.w,f.h);g.restore();
 }
-function house(g,o,sortedRoof=false){
+function house(g,o,sortedRoof=false,player){
  const f=facadeLayer(o),{x,y,w,h,index,doors,south,asset,source}=f,base=o.y+o.h;
  ellipse(g,x+w*.5+5,base-3,w*.55,Math.max(8,o.h*.11),'#65758a39');
  if(asset){
@@ -364,7 +388,8 @@ function house(g,o,sortedRoof=false){
   rect(g,o.x,o.y,o.w,o.h,'#9aabba63');
   g.strokeStyle='#eef3f3';g.lineWidth=2;g.strokeRect(o.x,o.y,o.w,o.h);
  }
- for(const d of doors)doorFrame(g,d,o,true);
+ for(const d of doors)if(d.side!=='north')doorFrame(g,d,o,true);
+ if(!sortedRoof)rearDoorOutline(g,o,player);
 }
 function barrier(g,o){
  const {x,y,w,h}=o,vertical=h>w, L=vertical?h:w;
@@ -492,7 +517,7 @@ function paint(g,{cam,now=0,player,sortTrees=false,layout=globalThis.NightmareTo
  const extras=festival(layout);
 
  for(const o of layout.barriers||[])if(visible(cam,o.x,o.y,o.w,o.h,18))scene.push([o.y+o.h,()=>barrier(g,o)]);
- for(const o of layout.homes||[])if(visible(cam,o.x,o.y,o.w,o.h))scene.push([o.y+o.h,()=>o===i?inside(g,o,layout):house(g,o,sortTrees)]);
+ for(const o of layout.homes||[])if(visible(cam,o.x,o.y,o.w,o.h))scene.push([o.y+o.h,()=>o===i?inside(g,o,layout):house(g,o,sortTrees,player)]);
  for(const p of [...yardProps(layout),...extras])if((!sortTrees||!tree(p))&&!p.homeId&&visible(cam,p.x,p.y,0,0,172))scene.push([p.y,()=>prop(g,p,now)]);
  scene.sort((a,b)=>a[0]-b[0]);for(const [,fn] of scene)fn();
  const plazas=layout.plaza?[...(layout.districts||[]),layout.plaza]:layout.districts||[];
@@ -518,7 +543,8 @@ function treeSprites(g,{cam,now=0,player,layout=globalThis.NightmareTownLayout})
  const i=openHome(layout,player),out=[];
  for(const o of layout.homes||[]){
   if(o===i||!visible(cam,o.x,o.y,o.w,o.h,98))continue;
-  const f=facadeLayer(o);if(f.asset&&f.clip?.h)out.push([o.y,()=>roofPart(g,f),f]);
+  const f=facadeLayer(o);if(f.asset&&f.clip?.h)out.push([o.y,()=>{roofPart(g,f);rearDoorOutline(g,o,player);},f]);
+  else if(player)out.push([o.y,()=>rearDoorOutline(g,o,player)]);
  }
  for(const p of [...yardProps(layout),...festival(layout)]){
   if(tree(p)&&!p.homeId&&visible(cam,p.x,p.y,0,0,172))out.push([p.y+(p.anchorY||0),()=>prop(g,p,now),spriteGeometry(p)]);

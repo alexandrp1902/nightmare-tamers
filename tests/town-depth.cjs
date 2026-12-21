@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const calls=[],requested=[];const c={globalThis:null,Image:class{constructor(){this.complete=true;this.naturalWidth=112;this.naturalHeight=112}set src(v){this.path=v;requested.push(v)}}};c.globalThis=c;c.window=c;
 const ctx=new Proxy({},{get(o,k){if(k in o)return o[k];return (...a)=>calls.push([k,...a]);}});
 ctx.measureText=t=>({width:t.length*8});ctx.createRadialGradient=ctx.createLinearGradient=()=>({addColorStop(){}});const load=f=>vm.runInNewContext(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''),c);
-load(process.argv[2]||path.join(__dirname,'../client/town-layout-v2.js'));load(path.join(__dirname,'../client/holiday-town-art.js'));
+load(process.argv[2]||path.join(__dirname,'../client/town-layout-v2.js'));load(path.join(__dirname,'../client/holiday-town-assets.js'));load(path.join(__dirname,'../client/holiday-town-art.js'));
 const L=c.NightmareTownLayout,api=c.NightmareHolidayTown;
 assert.ok(L.homes.some(h=>h.plan==='crossing'&&h.doors.length===2));assert.ok(L.barriers.length>=4);
 const h=L.homes.find(h=>h.id==='a10');const door=h.doors[0], cam={x:h.x-90,y:h.y-80,span:570,high:430};
@@ -32,7 +32,20 @@ assert.ok(image&&image.w/bakery.w>1.29);
 assert.ok(Math.abs(image.x+image.w*.127-bakery.x)<1e-6);
 assert.ok(Math.abs(image.x+image.w*.885-(bakery.x+bakery.w))<1e-6);
 calls.length=0;api.paint(ctx,{cam,layout:{...L,homes:[h],barriers:[],props:[],festivalProps:[],roads:[],river:null,rink:null,yards:[]},sortTrees:true});
-const east=h.doors.find(d=>d.side==='east'),foot=east.y+east.h/2,actual=east.x+east.w/2;
-assert.ok(calls.some(([fn,x,y,w,height])=>fn==='roundRect'&&height>w&&height>43&&Math.abs(y+height-foot)<7&&Math.abs(x+w/2-actual)<20));
+const profileCalls=calls.filter(([fn,a])=>fn==='drawImage'&&a.path.endsWith('door-side.svg'));
+assert.equal(profileCalls.length,2);
+assert.ok(profileCalls.every(([,a,x,y,w,height])=>w<=15&&height>=43&&height+y===0));
+assert.ok(calls.some(([fn,x,y])=>fn==='scale'&&x===-1&&y===1));
 assert.ok(!calls.some(([fn])=>fn==='rotate'));
-console.log('PASS bakery facade and floor-plan width agree, open side doorway is vertical and at the physical threshold');
+for(const d of h.doors)assert.ok(calls.some(([fn,x,y])=>fn==='translate'&&x===d.x+d.w/2&&y===d.y+d.h/2+1));
+const rear=L.homes.find(h=>h.id==='a13'),d=rear.doors[0],x=d.x+d.w/2,y=d.y+d.h/2;
+const back={...L,homes:[rear],props:[],barriers:[],yards:[],roads:[],festivalProps:[],rink:null,river:null};
+const rc={x:x-180,y:y-190,span:360,high:440};
+const outline=([fn,l,t,w,h])=>fn==='roundRect'&&Math.abs(l+w/2-x)<.1&&Math.abs(t+h-y-1)<.1&&w<=34&&h<50;
+for(const p of [{x,y:y-44},{x,y:y-120},{x,y:y+200}]){
+ calls.length=0;api.paint(ctx,{cam:rc,player:p,layout:back,sortTrees:true});
+ assert.ok(!calls.some(([k,l,t,w,h])=>k==='roundRect'&&Math.abs(l+w/2-x)<4&&Math.abs(t+h-y)<6));
+ api.treeSprites(ctx,{cam:rc,player:p,layout:back}).forEach(([,draw])=>draw());
+ assert.equal(calls.filter(outline).length,p.y===y-44?1:0);
+}
+console.log('PASS calibrated bakery, narrow mirrored side sprites at real thresholds, and rear outline only from nearby behind');
