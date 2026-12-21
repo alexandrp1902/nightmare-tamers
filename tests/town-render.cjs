@@ -15,5 +15,5 @@ assert.equal(c.NightmareHolidayTown.homeAt(layout,layout.spawn.x,layout.spawn.y)
 calls.length=0;c.NightmareHolidayTown.paint(ctx,{cam:{x:h.x-90,y:h.y-80,span:320,high:240},player:p});
 assert.ok(calls.filter(x=>x[0]==='drawImage'&&x[1].path.includes('interior-')).length>=8);
 assert.ok(!calls.some(x=>x[0]==='drawImage'&&x[2]===h.x+h.w/2-1.08*h.w/2&&x[3]===h.y+h.h-1.25*h.h));
-assert.ok(requested.length<layout.homes.length,'only a subset of atlases should warm in two viewports');
+assert.ok(requested.filter(url=>!url.includes('/road-')).length<layout.homes.length,'only a subset of atlases should warm in two viewports');
 console.log('PASS real layout, plaza figure asset dispatch, viewport culling, roof removed, furnished interior with actual doors, and lazy asset requests');

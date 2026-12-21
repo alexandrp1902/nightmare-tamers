@@ -31,7 +31,7 @@ const image=api.treeSprites(ctx,{cam:bc,layout:L}).find(([y,draw,m])=>y===bakery
 assert.ok(image&&image.w/bakery.w>1.29);
 assert.ok(Math.abs(image.x+image.w*.127-bakery.x)<1e-6);
 assert.ok(Math.abs(image.x+image.w*.885-(bakery.x+bakery.w))<1e-6);
-calls.length=0;api.paint(ctx,{cam,layout:{...L,homes:[h],barriers:[],props:[],festivalProps:[],river:null,rink:null,yards:[]},sortTrees:true});
+calls.length=0;api.paint(ctx,{cam,layout:{...L,homes:[h],barriers:[],props:[],festivalProps:[],roads:[],river:null,rink:null,yards:[]},sortTrees:true});
 const east=h.doors.find(d=>d.side==='east'),foot=east.y+east.h/2,actual=east.x+east.w/2;
 assert.ok(calls.some(([fn,x,y,w,height])=>fn==='roundRect'&&height>w&&height>43&&Math.abs(y+height-foot)<7&&Math.abs(x+w/2-actual)<20));
 assert.ok(!calls.some(([fn])=>fn==='rotate'));

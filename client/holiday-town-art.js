@@ -30,27 +30,157 @@ function approach(o,p){
  });
 }
 const visible=(cam,x,y,w=0,h=0,pad=80)=>x+w>=cam.x-pad&&x<=cam.x+cam.span+pad&&y+h>=cam.y-pad&&y<=cam.y+cam.high+pad;
-function street(g,road){
- const p=road.points;if(!p?.length)return;
- g.beginPath();g.moveTo(...p[0]);for(let i=1;i<p.length;i++)g.lineTo(...p[i]);
+const roadPlans=new WeakMap(),roadPatterns=new WeakMap();
+const mix=(a,b,u)=>a+(b-a)*u;
+const qlen=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+function roadLine(raw,limit,clearance=null){
+ const p=raw.map(q=>Array.isArray(q)?q:[q.x,q.y]).filter((q,i,all)=>!i||qlen(q,all[i-1])>.15);
+ if(p.length<2)return p;
+ const out=[p[0]];
+ const addLine=(a,b)=>{const n=Math.max(1,Math.ceil(qlen(a,b)/16));for(let k=1;k<=n;k++)out.push([mix(a[0],b[0],k/n),mix(a[1],b[1],k/n)]);};
+ for(let i=1;i<p.length-1;i++){
+  const a=p[i-1],b=p[i],c=p[i+1],ab=qlen(a,b),bc=qlen(b,c);
+  let r=Math.min(limit,ab*.43,bc*.43),e,f;
+  for(let j=0;j<6;j++){
+   e=[mix(b[0],a[0],r/ab),mix(b[1],a[1],r/ab)];f=[mix(b[0],c[0],r/bc),mix(b[1],c[1],r/bc)];
+   if(!clearance||[.25,.5,.75].every(t=>{const l=1-t;return clearance(l*l*e[0]+2*l*t*b[0]+t*t*f[0],l*l*e[1]+2*l*t*b[1]+t*t*f[1])>=Math.min(11,clearance(...b)*.75)}))break;
+   r*=.55;
+  }
+  addLine(out.at(-1),e);
+  const n=Math.max(4,Math.ceil(qlen(e,f)/8));
+  for(let j=1;j<=n;j++){const t=j/n,l=1-t;out.push([l*l*e[0]+2*l*t*b[0]+t*t*f[0],l*l*e[1]+2*l*t*b[1]+t*t*f[1]]);}
+ }
+ addLine(out.at(-1),p.at(-1));return out;
+}
+function pathWidth(w,x,y,n,path){
+ if(path)return Math.max(11,w*(.72+.16*Math.sin(n/64)+.07*Math.cos(n/25)));
+ const plaza=Math.exp(-((x-172)**2+(y-215)**2)/158000);
+ return Math.max(19,w*(.79+.28*plaza+.095*Math.sin(n/168+x/79)+.048*Math.sin(n/93+y/123)));
+}
+function mkRoad(raw,id,{path=false,width=32,slush=false,clearance}={}){
+ const pts=roadLine(raw,path?23:width+21,clearance);if(pts.length<2)return null;
+ let at=0,prev;
+ const nodes=pts.map(([x,y],i)=>{
+  if(prev)at+=Math.hypot(x-prev[0],y-prev[1]);prev=[x,y];
+  const a=pts[Math.max(i-1,0)],b=pts[Math.min(i+1,pts.length-1)],L=qlen(a,b)||1;
+  const wanted=pathWidth(width,x,y,at+id*79,path),space=clearance?.(x,y)??400;
+  return {x,y,a:Math.atan2(b[1]-a[1],b[0]-a[0]), nx:-(b[1]-a[1])/L,ny:(b[0]-a[0])/L,w:Math.min(wanted,Math.max(path?8:12,space*2-9)),space,at};
+ });
+ return {id,nodes,path,slush,width,box:[Math.min(...pts.map(z=>z[0]))-72,Math.min(...pts.map(z=>z[1]))-72,Math.max(...pts.map(z=>z[0]))+72,Math.max(...pts.map(z=>z[1]))+72]};
+}
+function terrainTrails(l,roads){
+ const nodes=[],rects=[...(l.homes||[]),...(l.barriers||[]),...(l.yards||[])];
+ const points=roads.flatMap(k=>k.nodes);
+ const clear=(x,y)=>!rects.some(o=>x>o.x-11&&x<o.x+o.w+11&&y>o.y-11&&y<o.y+o.h+11);
+ function join(q){
+  const candidates=points.filter(p=>Math.hypot(p.x-q[0],p.y-q[1])<112)
+   .sort((a,b)=>Math.hypot(a.x-q[0],a.y-q[1])-Math.hypot(b.x-q[0],b.y-q[1]));
+  for(const p of candidates){if([.15,.33,.5,.65,.84,1].every(f=>clear(mix(q[0],p.x,f),mix(q[1],p.y,f))))return [p.x,p.y];}
+  return null;
+ }
+ const b=l.bounds;
+ if(!b)return nodes;
+ const bands=[[b.l+85,b.u+120,b.u+480],[b.r-83,b.u+155,b.u+526],[b.l+86,b.d-460,b.d-205],[b.r-86,b.d-460,b.d-198]];
+ for(const [x,first,end] of bands){
+  let run=[];
+  const stop=()=>{if(run.length>=6){const from=join(run[0]),to=join(run.at(-1));if(from&&to&&qlen(from,to)>65)nodes.push([from,...run,to]);}run=[];};
+  for(let y=first;y<=end;y+=13){
+   const u=x+Math.sin(y/55)*20+Math.cos(y/111)*19;
+   if(clear(u,y))run.push([u,y]);else stop();
+  }
+  stop();
+ }
+ return nodes;
+}
+function plans(l){
+ if(roadPlans.has(l))return roadPlans.get(l);
+ const blockers=[...(l.homes||[]),...(l.barriers||[])].filter(o=>o.kind!=='wall'||o.w<60||o.h<60);
+ const clearance=(x,y)=>{
+  let min=250;
+  for(const o of blockers){
+   const dx=Math.max(0,o.x-x,x-o.x-o.w),dy=Math.max(0,o.y-y,y-o.y-o.h);
+   if(Math.max(dx,dy)<min)min=Math.min(min,Math.hypot(dx,dy));
+  }
+  return min;
+ };
+ const roads=(l.roads||[]).map((r,i)=>mkRoad(r.points,i,{path:r.width<=30,width:r.width||35,slush:r.width<=44,clearance})).filter(Boolean);
+ const extras=terrainTrails(l,roads).map((p,i)=>mkRoad(p,100+i,{path:true,width:17})).filter(Boolean);
+ const all=[...roads,...extras];
+ const visibleToPaint=(r,n)=>{
+  if(r.path||r.slush||r.width<52||n.at<25||Math.hypot(n.x-170,n.y-225)<161)return false;
+  return !roads.some(o=>o!==r&&o.nodes.some(m=>Math.hypot(m.x-n.x,m.y-n.y)<m.w*.55+18));
+ };
+ for(const r of roads){
+  r.details=[];r.mark=[];
+  let step=-90,last=-45;
+  for(const n of r.nodes){
+   if(n.at>=step+58){step=n.at;
+    for(const side of [-1,1]){
+     if(n.space<n.w*.5+10||rawSeed(n.x+side*13,n.y)>.66)continue;
+     const d=n.w*.5+(r.path?2:6);
+     const x=n.x+n.nx*d*side,y=n.y+n.ny*d*side;
+     if(roads.some(o=>o!==r&&o.nodes.some(m=>Math.hypot(m.x-x,m.y-y)<m.w*.47+6))||(l.homes||[]).some(o=>x>o.x-9&&x<o.x+o.w+9&&y>o.y-10&&y<o.y+o.h+10))continue;
+     r.details.push({x,y,a:n.a,art:r.path?3:n.w>46&&rawSeed(x,y)>.40?4:5,flip:side});
+    }
+   }
+   if(n.at>=last+37){last=n.at;if(visibleToPaint(r,n))r.mark.push(n);}
+  }
+ }
+ roadPlans.set(l,all);return all;
+}
+function surface(g,i,base){
+ const a=img('road',i);if(!a||!g.createPattern)return base;
+ let c=roadPatterns.get(g);if(!c)roadPatterns.set(g,c=new Map());
+ if(c.has(i))return c.get(i);
+ let tile=a;const cv=globalThis.document?.createElement?.('canvas');
+ if(cv){
+  cv.width=cv.height=256;const q=cv.getContext('2d');
+  if(q){q.fillStyle=base;q.fillRect(0,0,256,256);q.globalAlpha=i===0?.28:.34;
+   for(let y=0;y<2;y++)for(let x=0;x<2;x++){q.save();q.translate(x?256:0,y?256:0);q.scale(x?-1:1,y?-1:1);q.drawImage(a,0,0,128,128);q.restore();}
+   tile=cv;
+  }
+ }
+ const f=g.createPattern(tile,'repeat')||base;c.set(i,f);return f;
+}
+function appendRoad(g,r,factor,plus){
+ const v=r.nodes,n=v.length;
+ if(n<2)return;
+ const edge=(q,k)=>{const a=(q.w*factor+plus)*.5*k;return [q.x+q.nx*a,q.y+q.ny*a];};
+ g.moveTo(...edge(v[0],1));
+ for(let i=1;i<n;i++)g.lineTo(...edge(v[i],1));
+ const e=v[n-1];g.arc(e.x,e.y,(e.w*factor+plus)*.5,e.a+Math.PI/2,e.a-Math.PI/2,true);
+ for(let i=n-2;i>=0;i--)g.lineTo(...edge(v[i],-1));
+ const q=v[0];g.arc(q.x,q.y,(q.w*factor+plus)*.5,q.a-Math.PI/2,q.a+Math.PI/2,true);g.closePath();
+}
+function roadFill(g,list,factor,plus,color){
+ if(!list.length)return;g.beginPath();for(const r of list)appendRoad(g,r,factor,plus);g.fillStyle=color;g.fill('nonzero');
+}
+function roadLayer(g,c,l){
+ const batch=plans(l).filter(({box:b})=>b[0]<c.x+c.span&&b[1]<c.y+c.high&&b[2]>c.x&&b[3]>c.y);
+ const paths=batch.filter(r=>r.path),local=batch.filter(r=>!r.path&&r.slush),wide=batch.filter(r=>!r.path&&!r.slush),street=[...local,...wide];
+ roadFill(g,paths,.98,13,'#edf3f5');roadFill(g,paths,.94,4,'#dce4e7');roadFill(g,paths,.91,0,surface(g,1,'#d3dfe4'));
+ roadFill(g,street,1,19,'#eef3f4');roadFill(g,street,1,11,'#e0e4e1');
+ roadFill(g,street,1,6,'#c3cace');roadFill(g,street,1,1,'#adb9c0');
+ roadFill(g,local,1,0,surface(g,2,'#a7b4bc'));roadFill(g,wide,1,0,surface(g,0,'#99a7b0'));
+ g.lineCap='round';g.strokeStyle='#dbdfdfaa';g.lineWidth=1.5;
+ for(const r of wide)for(const n of r.mark){
+  if(!visible(c,n.x,n.y,0,0,10))continue;const dx=Math.cos(n.a)*5.5,dy=Math.sin(n.a)*5.5;
+  g.beginPath();g.moveTo(n.x-dx,n.y-dy);g.lineTo(n.x+dx,n.y+dy);g.stroke();
+ }
+ for(const r of batch)for(const o of r.details||[]){
+  if(!visible(c,o.x,o.y,0,0,28))continue;
+  const a=img('road',o.art);if(!a)continue;
+  const W=o.art===4?24:o.art===5?38:32,H=o.art===4?6:o.art===5?10:12;
+  g.save();g.translate(o.x,o.y);g.rotate(o.a);if(o.flip<0)g.scale(1,-1);
+  g.globalAlpha=o.art===4?.73:.77;g.drawImage(a,-W/2,-H/2,W,H);g.restore();
+ }
 }
 function ground(g,c,layout){
  rect(g,c.x-2,c.y-2,c.span+4,c.high+4,'#d6e4ec');
  for(let x=Math.floor(c.x/44)*44;x<c.x+c.span+44;x+=44)for(let y=Math.floor(c.y/42)*42;y<c.y+c.high+42;y+=42){
   const n=rawSeed(x,y),m=rawSeed(y,x+17);ellipse(g,x+n*40,y+m*38,8+n*17,2+m*5,n>.5?'#e6eef3':'#cddde6');
  }
- g.lineCap='round';g.lineJoin='round';
- for(const [plus,color] of [[27,'#f0f2ed'],[16,'#c9ccd0'],[8,'#f6e9de'],[0,'#8f9ea9'],[-8,'#a9b6bd']]){
-  for(const r of layout.roads||[]){
-   if((r.points||[]).length<2)continue;
-   street(g,r);g.strokeStyle=color;g.lineWidth=Math.max(5,(r.width??32)+plus);g.stroke();
-  }
- }
- for(const r of layout.roads||[]){
-  if((r.points||[]).length<2||(r.width||0)<48)continue;
-  street(g,r);g.strokeStyle='#d5d9d7';g.lineWidth=2;g.setLineDash([8,12]);g.stroke();
- }
- g.setLineDash([]);
+ roadLayer(g,c,layout);
  const p=layout.plaza;
  if(p&&p.w>0&&p.h>0&&visible(c,p.x,p.y,p.w,p.h)){
   rect(g,p.x-7,p.y-7,p.w+14,p.h+14,'#ecf0f0');
@@ -63,11 +193,17 @@ function ground(g,c,layout){
   g.restore();
  }
 }
+const loopPlans=new WeakMap();
 function walkLoop(g,r){
  if(!r.loop?.length)return;
- const get=q=>Array.isArray(q)?q:[q.x,q.y];
- g.beginPath();g.moveTo(...get(r.loop[0]));for(const q of r.loop.slice(1))g.lineTo(...get(q));g.closePath();
- for(const [w,c] of [[31,'#edf2f4'],[24,'#d7d0ca'],[20,'#ece2d7']]){g.lineWidth=w;g.strokeStyle=c;g.stroke();}
+ let l=loopPlans.get(r);
+ if(!l){const pts=r.loop, first=pts[0], last=pts.at(-1);
+  const f=Array.isArray(first)?first:[first.x,first.y],e=Array.isArray(last)?last:[last.x,last.y];
+  const mid=[(f[0]+e[0])*.5,(f[1]+e[1])*.5];
+  l=mkRoad([mid,...pts,mid],42,{path:true,width:23});loopPlans.set(r,l);
+ }
+ if(!l)return;
+ roadFill(g,[l],1,13,'#edf2f4');roadFill(g,[l],1,6,'#d7d0ca');roadFill(g,[l],1,1,surface(g,1,'#ece2d7'));
 }
 function terrain(g,c,l,now){
  const wet=l.river,r=l.rink;
@@ -389,5 +525,5 @@ function treeSprites(g,{cam,now=0,player,layout=globalThis.NightmareTownLayout})
  }
  return out;
 }
-globalThis.NightmareHolidayTown={paint,homeAt,treeSprites};
+globalThis.NightmareHolidayTown={paint,homeAt,treeSprites,roadLine,roadPlans:plans};
 })();
