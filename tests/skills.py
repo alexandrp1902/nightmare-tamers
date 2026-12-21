@@ -113,7 +113,7 @@ try:
         q.update(x=150,y=245,hp=100)
         r['orbs']=[dict(id=g.next_id(),x=p['x'],y=p['y'],end=clock[0]+10) for _ in range(7)]
     hit=action(tl,'cast',spell='firefly')
-    assert len(hit['room']['orbs'])==8 and abs(hit['cooldowns']['firefly']-.8)<.001
+    assert len(hit['room']['orbs'])==8 and abs(hit['cooldowns']['firefly']-1.52)<.001
     with g.cond:
         p.update(x=196,y=245)
         for o in r['orbs']:

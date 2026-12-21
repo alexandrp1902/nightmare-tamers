@@ -899,7 +899,7 @@ class Game:
     def select_starter_skills(self,p,picks):
         if not p['progression'] or p['hp']<=0 or not self.starter_pending(p):
             return
-        roots={'shadow' if p['side']=='dark' else 'ray','firefly','fire','ice','earth','thorn','spark','staticTap'}
+        roots={'shadow' if p['side']=='dark' else 'ray','firefly','fire','frostline','ice','earth','thorn','spark','staticTap'}
         if not isinstance(picks,list) or len(picks)!=3 or any(not isinstance(k,str) or k not in roots for k in picks) or len(set(picks))!=3:
             return
         # Older clients saved each pick immediately. Credit those already spent
@@ -1078,7 +1078,7 @@ class Game:
             r['arena']=SCHOOL_ARENA
         self.rooms[rid]=r
         for q in peers:
-            q.update(origin=(q['x'],q['y']),room=rid,hp=100,battle_downed=False,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,slow_until=0,grave_layout_packets=0,message='entered',kills=0)
+            q.update(origin=(q['x'],q['y']),room=rid,hp=100,battle_downed=False,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,frost_armor_until=0,frost_armor_ready=0,slow_until=0,grave_layout_packets=0,message='entered',kills=0)
             if r.get('arena'):
                 q.update(r['arena'].spawn)
             elif q.get('town_ui') and blocked(q['x'],q['y'],10):
@@ -1088,8 +1088,10 @@ class Game:
 
     def leave_dream(self,p,r,reason):
         sustained.drop_owner(r,p['id'])
+        if r.get('snowstorms'):
+            r['snowstorms']=[z for z in r['snowstorms'] if z['owner']!=p['id']]
         x,y=p['origin']
-        p.update(x=x,y=y,room=None,hp=100,mx=0,my=0,vx=0,vy=0,cd={},shield=0,inv=0,slow_until=0,message=reason)
+        p.update(x=x,y=y,room=None,hp=100,mx=0,my=0,vx=0,vy=0,cd={},shield=0,inv=0,frost_armor_until=0,frost_armor_ready=0,slow_until=0,message=reason)
         if not self.members(r):
             self.rooms.pop(r['id'],None)
 
@@ -1102,6 +1104,7 @@ class Game:
         if r['completed']:
             return
         r['completed']=True
+        r['snowstorms']=[]
         peers=self.members(r)
         for peer in peers:
             if peer['progression']:
@@ -1139,6 +1142,8 @@ class Game:
             snapshot['ranged']=True
             if (aim:=m.get('ranged_aim')) is not None:
                 snapshot['rangedAim']=[round(aim[0],1),round(aim[1],1),round(max(0,aim[2]-now),3)]
+        if m.get('frozen_until',0)>now:
+            snapshot['frozen']=round(m['frozen_until']-now,3)
         swing=m.get('swing')
         if swing and swing[2]>now:
             snapshot['swing']=[round(swing[0],1),round(swing[1],1),round(swing[2]-now,4)]
@@ -1155,11 +1160,15 @@ class Game:
         snap=dict(me=dict(player_snapshot(p,'kills','xp','level'),slow=max(0,p.get('slow_until',0)-now)),players=players,room=None,simTime=round(real_now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         if p.get('town_ui'):
             snap['townLayout']=p['town_ui']
+        snap['me']['frostArmor']=max(0,p.get('frost_armor_until',0)-now)
         snap['starterChoice']=bool(p.get('starter_choice'))
         snap['dreamWins']=p.get('dream_wins',[])[:]
         p['message']=None
         if p.get('character_id'):
             snap['me'].update(characterId=p['character_id'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui'],p['expansion_ui'],p['school_ui'],p['gear_v2_ui']))
+        if r:
+            for view,q in zip(players,(q for q in peers if q is not p)):
+                view['frostArmor']=max(0,q.get('frost_armor_until',0)-now)
         if p['gear_v2_ui']:
             snap['me']['auraBoost']=0.
         if p['gear_v2_ui'] and r and r.get('gear_v2_ui'):
@@ -1180,7 +1189,10 @@ class Game:
               walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now),kind=w.get('kind','stoneWall')) for w in r['walls'] if w['end']>now],
               orbs=[{k:o[k] for k in ('id','x','y')} for o in r['orbs']],
               hazards=[dict(id=h['id'],x=h['x'],y=h['y'],r=h['r'],kind=h['kind'],start=h['start']-r['start'],end=h['end']-r['start']) for h in r['hazards'] if h['end']>now],
-              magicZones=sustained.zones(r,now))
+              magicZones=sustained.zones(r,now)+[
+                  {**{k:z[k] for k in ('id','kind','owner','x','y','radius')},'start':z['start']-r['start'],'end':z['end']-r['start']}
+                  for z in r.get('snowstorms',()) if z['end']>now
+              ])
             if r.get('shots'):
                 snap['room']['enemyShots']=[[round(o['x'],1),round(o['y'],1),round(o['vx'],1),round(o['vy'],1),o['theme']] for o in r['shots']]
             if r.get('arena'):
@@ -1475,7 +1487,7 @@ class Game:
                         shots.append(dict(x=m['x'],y=m['y'],vx=dx*168,vy=dy*168,ticks=1.48,
                                           theme=r['dream']['theme'],damage=5+wave))
             return True
-        if seeing and 48<=d<=167:
+        if 48<=d<=167 and (seeing or arena_sight(r)(m['x'],m['y'],p['x'],p['y'],sustained.projectile_walls(r))):
             if now>=m['ranged_ready']:
                 # Aim once, behind cover or to either side the player can evade.
                 m['ranged_aim']=(p['x'],p['y'],now+.66)
@@ -1486,6 +1498,7 @@ class Game:
         if not r.get('shots'):
             return
         waiting=[]
+        bolt_cover=sustained.projectile_walls(r)
         for o in r['shots']:
             age=min(dt,o['ticks'])
             o['ticks']-=dt
@@ -1495,7 +1508,7 @@ class Game:
             for _ in range(n):
                 o['x']+=dx/n
                 o['y']+=dy/n
-                if collider(o['x'],o['y'],4,r['walls']):
+                if collider(o['x'],o['y'],4,bolt_cover):
                     stopped=True
                     break
                 chosen=next((p for p in live if p['hp']>0 and distance(o,p)<=13),None)
@@ -1522,7 +1535,7 @@ class Game:
             end=min(end,((bounds['d'] if dy>0 else bounds['u'])-y)/dy)
         arena=r.get('arena')
         solid=arena.solid if arena else WORLD['solid']
-        cover=(*solid,*(z['rect'] for z in r['walls'])) if temporary else solid
+        cover=(*solid,*(z['rect'] for z in sustained.projectile_walls(r))) if temporary else solid
         for left,top,w,h in cover:
             near,far=0.,end
             for p,v,low,high in ((x,dx,left,left+w),(y,dy,top,top+h)):
@@ -1806,7 +1819,11 @@ class Game:
                         p['slow_until']=max(p.get('slow_until',0),now+z['slow'])
             r['warnings'].remove(z)
         self.ambient_fields(r,live,now)
+        self.tick_thorn_walls(r,live,now)
+        if r['completed'] or r['id'] not in self.rooms:
+            return
         sustained.update(self,r,live,now,blocked,line_of_sight)
+        self.snowstorm_tick(r,live,now,line_of_sight)
         if r['completed'] or r['id'] not in self.rooms:
             return
         melee(self,r,live,now,line_of_sight)
@@ -1818,7 +1835,7 @@ class Game:
             return
         patrol_flow_budget=[2]
         for m in r['mobs']:
-            if now<m.get('emerge_until',0):
+            if now<max(m.get('emerge_until',0),m.get('frozen_until',0)):
                 continue
             p=self.pursuit_target(m,live)
             d=distance(p,m)
@@ -1878,6 +1895,7 @@ class Game:
         bounds=arena_bounds(r)
         line_of_sight=arena_sight(r)
         x,y=number(data,'x',bounds['l']-800,bounds['r']+800,p['x']),number(data,'y',bounds['u']-800,bounds['d']+800,p['y'])
+        bolt_cover=sustained.projectile_walls(r)
         d=math.hypot(x-p['x'],y-p['y'])
         if mode=='ground' and (d>162 or not line_of_sight(p['x'],p['y'],x,y)) or mode=='line' and d<8:
             return
@@ -1887,14 +1905,14 @@ class Game:
             dx,dy=direction(x-p['x'],y-p['y'])
             for m in r['mobs']:
                 xx,yy=m['x']-p['x'],m['y']-p['y']
-                if 0<=xx*dx+yy*dy<=(94 if k=='dash' else 250) and abs(yy*dx-xx*dy)<(34 if m['boss'] else 21) and line_of_sight(p['x'],p['y'],m['x'],m['y']):
+                if 0<=xx*dx+yy*dy<=(94 if k=='dash' else 250) and abs(yy*dx-xx*dy)<(34 if m['boss'] else 21) and line_of_sight(p['x'],p['y'],m['x'],m['y'],bolt_cover):
                     targets.append(m)
             dmg=2 if k in ('dash','shards','voltline','fire') else 1
         elif mode=='ground':
             targets=[m for m in r['mobs'] if math.hypot(x-m['x'],y-m['y'])<60 and line_of_sight(x,y,m['x'],m['y'])]
             dmg=2 if k=='ember' else 0 if k=='earth' else 1
         elif mode=='target':
-            choices=[m for m in r['mobs'] if distance(p,m)<=180 and line_of_sight(p['x'],p['y'],m['x'],m['y'])]
+            choices=[m for m in r['mobs'] if distance(p,m)<=180 and line_of_sight(p['x'],p['y'],m['x'],m['y'],bolt_cover)]
             if not choices:
                 return
             target_id=data.get('target')
@@ -1902,7 +1920,7 @@ class Game:
             x,y=target['x'],target['y']
             targets=[target]
             if k=='chain':
-                targets+=sorted((m for m in choices if m is not target and distance(m,target)<76),key=lambda m:distance(m,target))[:3]
+                targets+=sorted((m for m in choices if m is not target and distance(m,target)<76 and line_of_sight(target['x'],target['y'],m['x'],m['y'],bolt_cover)),key=lambda m:distance(m,target))[:3]
             dmg=4.5 if k=='spark' else 3
         elif k in ('shield','veil'):
             p['shield']=now+3.5*bonus
@@ -1917,11 +1935,35 @@ class Game:
             dx,dy=direction(x-p['x'],y-p['y'])
             move(p,dx*92,dy*92,collider=arena_block(r))
             p['inv']=now+.32
-        p['cd'][k]=now+SPELLS[k][2]*haste
+        tuning=BOOK.get(k,{})
+        p['cd'][k]=now+tuning.get('cd',SPELLS[k][2])*haste
+        dmg=tuning.get('damage',dmg)
+        jump_dmg=tuning.get('jumpDamage',1.)
         slow={'ice':2.6,'earth':2.6,'frostline':3.2,'shards':2.4}.get(k,0)
-        self.damage_mobs(p,r,targets,lambda i:(1 if i and k=='chain' else dmg)*bonus,slow*bonus,now)
+        self.damage_mobs(p,r,targets,lambda i:(jump_dmg if i and k=='chain' else dmg)*bonus,slow*bonus,now)
 
-    def damage_mobs(self,p,r,targets,amount,slow,now,*,life_fraction=0,life_cap=0):
+    @staticmethod
+    def freeze_mob(m,duration,now):
+        if not duration or now<m.get('freeze_ready',0):
+            return False
+        length=min(.65 if m['boss'] else 2.,duration)
+        m['frozen_until']=now+length
+        m['freeze_ready']=m['frozen_until']+(4.5 if m['boss'] else .85)
+        return True
+
+    @staticmethod
+    def push_mob(r,m,dx,dy,length):
+        if m['boss'] or not length:
+            return
+        collider=arena_block(r)
+        steps=math.ceil(length/4)
+        for _ in range(steps):
+            x,y=m['x']+dx*length/steps,m['y']+dy*length/steps
+            if collider(x,y,7,r['walls']):
+                break
+            m.update(x=x,y=y)
+
+    def damage_mobs(self,p,r,targets,amount,slow,now,*,life_fraction=0,life_cap=0,freeze=0,push=None):
         if r['completed'] or r['id'] not in self.rooms:
             return 0
         power=1+ally_damage_boost(p,r,self.members(r),arena_sight(r),self.now()) if r.get('gear_v2_ui') else 1
@@ -1935,6 +1977,10 @@ class Game:
             damage=max(0,amount(i)*power)
             removed=min(max(0,m['hp']),damage)
             m['hp']-=damage
+            if m['hp']>0:
+                if push:
+                    self.push_mob(r,m,*push)
+                self.freeze_mob(m,freeze,now)
             if life_fraction and removed and budget>0:
                 stolen=min(removed*life_fraction,budget,max(0,100-p['hp']))
                 p['hp']+=stolen
@@ -1949,6 +1995,21 @@ class Game:
                     r['orbs'].append(dict(id=self.next_id(),x=m['x'],y=m['y'],end=now+35))
         r['mobs']=[m for m in r['mobs'] if m['hp']>0]
         return recovered
+
+    def tick_thorn_walls(self,r,live,now):
+        owners={p['id']:p for p in live if p['hp']>0}
+        for wall in r['walls']:
+            if wall.get('kind')!='thornWall' or not (p:=owners.get(wall.get('owner'))):
+                continue
+            ready=wall['ready']
+            hits=[m for m in r['mobs'] if m['hp']>0 and now>=m.get('emerge_until',0)
+                  and now>=ready.get(m['id'],0.) and hit_rect(m['x'],m['y'],10,wall['rect'])]
+            if hits:
+                for m in hits:
+                    ready[m['id']]=now+1.
+                self.damage_mobs(p,r,hits,lambda _:wall['contact_damage'],0,now)
+                if r['completed'] or r['id'] not in self.rooms:
+                    return
 
     def put_wall(self,r,p,x,y,spec,now,bonus,kind="stoneWall"):
         if math.hypot(x-p["x"],y-p["y"])<22 or not arena_sight(r)(p["x"],p["y"],x,y,r["walls"]):
@@ -1967,10 +2028,86 @@ class Game:
             return False
         if any(hit_rect(m['x'],m['y'],9,rect) for m in r['mobs']):
             return False
-        r['walls'].append(dict(id=self.next_id(),x=x,y=y,rect=rect,end=now+spec.get('duration',5)*bonus,kind=kind))
+        wall=dict(id=self.next_id(),x=x,y=y,rect=rect,end=now+spec.get('duration',5)*bonus,kind=kind)
+        if kind=='thornWall':
+            wall.update(owner=p['id'],contact_damage=spec['damage']*bonus,ready={})
+        r['walls'].append(wall)
         return True
 
+    def cast_frost_armor(self,p,r,k,spec,now,haste):
+        if p['hp']<=0 or p['room']!=r['id'] or r['completed'] or r['paused_at'] is not None:
+            return False
+        real_now=self.now()
+        sight=arena_sight(r)
+        origin=(p['x'],p['y'])
+        radius=spec['radius']+8*max(0,p['ranks'].get(k,{}).get('power',1)-1)
+        protected=[]
+        for q in self.members(r):
+            if q['hp']<=0 or q.get('frost_armor_ready',0)>now or real_now-q['seen']>=8:
+                continue
+            if q is not p and (distance(p,q)>radius or not sight(*origin,q['x'],q['y'],r['walls'])):
+                continue
+            until=now+spec['duration']
+            q['shield']=max(q['shield'],until)
+            q['frost_armor_until']=until
+            q['frost_armor_ready']=now+spec['reapply']
+            protected.append(q['id'])
+        if not protected:
+            return False
+        p['cd'][k]=now+spec['cd']*haste
+        if len(r['fx'])<80:
+            r['fx'].append(dict(id=self.next_id(),spell=k,x=origin[0],y=origin[1],ox=origin[0],oy=origin[1],
+                                radius=radius,at=now-r['start'],caster=p['id'],targets=protected))
+        return True
+
+    def snowstorm_effect(self,r,z,p,now,targets=(),pulse=False):
+        if len(r['fx'])<80:
+            r['fx'].append(dict(id=self.next_id(),spell='glacier',pulse=pulse,caster=p['id'],zoneId=z['id'],
+                at=now-r['start'],ox=p['x'],oy=p['y'],x=z['x'],y=z['y'],radius=z['radius'],
+                targets=[m['id'] for m in targets],healedIds=[]))
+
+    def snowstorm_cast(self,r,p,x,y,spec,now,bonus,haste,blocked,sight):
+        walls=sustained.projectile_walls(r)
+        if math.hypot(x-p['x'],y-p['y'])>spec['range'] or blocked(x,y,5,walls) or not sight(p['x'],p['y'],x,y,walls):
+            return False
+        active=r.setdefault('snowstorms',[])
+        if any(z['owner']==p['id'] and now<z['end'] for z in active):
+            return False
+        z=dict(id=self.next_id(),kind='glacier',owner=p['id'],x=x,y=y,start=now,end=now+spec['duration'],
+               radius=spec['radius'],damage=spec['damage']*bonus,chill=spec['slow']*bonus,
+               freeze=spec['freeze'],next=now+.45,interval=spec['pulseInterval'],seen=set())
+        active.append(z)
+        p['cd']['glacier']=now+spec['cd']*haste
+        self.snowstorm_effect(r,z,p,now)
+        return True
+
+    def snowstorm_tick(self,r,live,now,sight):
+        if not r.get('snowstorms') or r['completed'] or r['id'] not in self.rooms:
+            return
+        owners={p['id']:p for p in live if p['hp']>0}
+        r['snowstorms']=[z for z in r['snowstorms'] if z['end']>now and z['owner'] in owners]
+        walls=sustained.projectile_walls(r)
+        for z in r['snowstorms']:
+            if now<z['next'] or r['completed']:
+                continue
+            z['next']=now+z['interval']
+            x,y=z['x'],z['y']
+            targets=[m for m in r['mobs'] if (m['hp']>0 and now>=m.get('emerge_until',0)
+                       and math.hypot(m['x']-x,m['y']-y)<=z['radius'] and sight(x,y,m['x'],m['y'],walls))]
+            p=owners[z['owner']]
+            if targets:
+                self.snowstorm_effect(r,z,p,now,targets,True)
+            for m in targets:
+                if m['id'] not in z['seen']:
+                    z['seen'].add(m['id'])
+                    self.freeze_mob(m,z['freeze'],now)
+            if targets:
+                self.damage_mobs(p,r,targets,lambda _:z['damage'],z['chill'],now)
+
     def cast_book(self,p,r,k,spec,data,now,bonus,haste):
+        if spec.get('mode')=='armorAura':
+            self.cast_frost_armor(p,r,k,spec,now,haste)
+            return
         mode=spec['mode']
         if mode=='reviveTarget':
             self.revive_ally(p,r,k,spec,data,now,bonus,haste)
@@ -1980,6 +2117,9 @@ class Game:
         blocked,line_of_sight=arena_block(r),arena_sight(r)
         x=number(data,'x',bounds['l']-800,bounds['r']+800,ox)
         y=number(data,'y',bounds['u']-800,bounds['d']+800,oy)
+        if k=='glacier':
+            self.snowstorm_cast(r,p,x,y,spec,now,bonus,haste,blocked,line_of_sight)
+            return
         if spec.get('sustain') and sustained.activates(k):
             if sustained.activate(self,r,p,k,spec,x,y,now,bonus,blocked,line_of_sight):
                 p['cd'][k]=now+spec['cd']*haste
@@ -1990,17 +2130,28 @@ class Game:
         width=spec.get('width',21)
         healing=spec.get('heal',0)*bonus
         life_fraction=spec.get('lifesteal',0)
-        sight_walls=r['walls'] if life_fraction or k in ('darkMercy','stormBurst') else ()
+        sight_walls=sustained.projectile_walls(r) if spec.get('freeze') or mode in ('line','target') or life_fraction or k in ('darkMercy','stormBurst') else ()
         if mode in ('point','healPoint','wall','blink') and (d>L or not line_of_sight(ox,oy,x,y)):
             return
         targets=[]
         healed=[]
         end_x,end_y=x,y
+        push=None
         if mode=='line':
             if d<8:
                 return
             dx,dy=direction(x-ox,y-oy)
+            if spec.get('frost'):
+                clear=0.
+                for i in range(1,math.ceil(L/4)+1):
+                    reach=min(L,i*4.)
+                    if blocked(ox+dx*reach,oy+dy*reach,3,sight_walls):
+                        break
+                    clear=reach
+                L=clear
             end_x,end_y=ox+dx*L,oy+dy*L
+            if spec.get('push'):
+                push=(dx,dy,spec['push'])
             for m in r['mobs']:
                 xx,yy=m['x']-ox,m['y']-oy
                 if 0<=xx*dx+yy*dy<=L and abs(yy*dx-xx*dy)<width+(9 if m['boss'] else 0) and line_of_sight(ox,oy,m['x'],m['y'],sight_walls):
@@ -2073,7 +2224,7 @@ class Game:
         p['cd'][k]=now+spec['cd']*haste
         if targets:
             recovered=self.damage_mobs(p,r,targets,lambda i:spec.get('damage',0)*bonus,spec.get('slow',0)*bonus,now,
-                                       life_fraction=life_fraction,life_cap=spec.get('lifestealCap',0)*bonus)
+                                       life_fraction=life_fraction,life_cap=spec.get('lifestealCap',0)*bonus,freeze=spec.get('freeze',0),push=push)
             if effect is not None and recovered>0:
                 effect['lifesteal']=recovered
                 if p['id'] not in healed_ids:

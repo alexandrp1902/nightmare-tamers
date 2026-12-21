@@ -1,13 +1,17 @@
 {
   "fire": {
     "school": "fire",
-    "requires": []
+    "requires": [],
+    "cd": 5.6,
+    "damage": 4.8
   },
   "ember": {
     "school": "fire",
     "requires": [
       "fire"
-    ]
+    ],
+    "cd": 8.4,
+    "damage": 6.4
   },
   "ice": {
     "school": "ice",
@@ -17,13 +21,36 @@
     "school": "ice",
     "requires": [
       "ice"
-    ]
+    ],
+    "icon": "≈",
+    "label": "Приливная волна",
+    "mode": "line",
+    "cd": 7.6,
+    "damage": 2.0,
+    "range": 132,
+    "width": 31,
+    "slow": 1.5,
+    "push": 47,
+    "duration": 0,
+    "heal": 0,
+    "frost": true,
+    "note": "Широкая волна наносит урон и отталкивает обычных врагов. Преграды останавливают волну и отбрасывание. Босса не сдвигает."
   },
   "frostline": {
     "school": "ice",
-    "requires": [
-      "shards"
-    ]
+    "requires": [],
+    "icon": "❄",
+    "label": "Морозная струя",
+    "mode": "line",
+    "cd": 3.3,
+    "damage": 1.2,
+    "range": 161,
+    "width": 18,
+    "slow": 2.1,
+    "duration": 0,
+    "heal": 0,
+    "frost": true,
+    "note": "Направленная струя холодного воздуха замедляет врагов. Стены останавливают струю."
   },
   "earth": {
     "school": "earth",
@@ -31,19 +58,26 @@
   },
   "spark": {
     "school": "storm",
-    "requires": []
+    "requires": [],
+    "cd": 1.3,
+    "damage": 3.15
   },
   "chain": {
     "school": "storm",
     "requires": [
       "spark"
-    ]
+    ],
+    "cd": 3.2,
+    "damage": 2.6,
+    "jumpDamage": 0.95
   },
   "voltline": {
     "school": "storm",
     "requires": [
       "chain"
-    ]
+    ],
+    "cd": 2.2,
+    "damage": 2.55
   },
   "ray": {
     "school": "light",
@@ -94,8 +128,8 @@
     "label": "Огонёк",
     "school": "fire",
     "mode": "target",
-    "cd": 1,
-    "damage": 1.6,
+    "cd": 1.9,
+    "damage": 2.4,
     "range": 165,
     "radius": 0,
     "width": 0,
@@ -110,8 +144,8 @@
     "label": "Искры вокруг",
     "school": "fire",
     "mode": "selfArea",
-    "cd": 3.2,
-    "damage": 0.8,
+    "cd": 6,
+    "damage": 3.2,
     "range": 0,
     "radius": 70,
     "width": 0,
@@ -128,8 +162,8 @@
     "label": "Огненная струя",
     "school": "fire",
     "mode": "line",
-    "cd": 8,
-    "damage": 4,
+    "cd": 10.5,
+    "damage": 8.2,
     "range": 270,
     "radius": 0,
     "width": 29,
@@ -147,7 +181,7 @@
     "label": "Морозное кольцо",
     "school": "ice",
     "mode": "selfArea",
-    "cd": 4.4,
+    "cd": 7.4,
     "damage": 1.5,
     "range": 0,
     "radius": 81,
@@ -158,25 +192,30 @@
     "requires": [
       "ice"
     ],
-    "note": "Волна мороза вокруг мага наносит урон и замедляет."
+    "note": "Замораживает обычных врагов на 1,35 с и замедляет после оттаивания. Босс замирает на 0,65 с, затем временно устойчив к заморозке.",
+    "freeze": 1.35
   },
   "glacier": {
     "icon": "❅",
-    "label": "Ледяной поток",
+    "label": "Снежная буря",
     "school": "ice",
-    "mode": "line",
-    "cd": 8,
-    "damage": 3.4,
-    "range": 245,
-    "radius": 0,
-    "width": 26,
-    "slow": 3.6,
-    "duration": 0,
+    "mode": "point",
+    "cd": 15,
+    "damage": 0.68,
+    "range": 164,
+    "radius": 69,
+    "width": 0,
+    "slow": 1.45,
+    "duration": 5.1,
     "heal": 0,
     "requires": [
       "frostRing"
     ],
-    "note": "Мощная холодная струя замедляет всех на линии."
+    "note": "Снег падает над выбранной областью 5 с. Удары идут раз в секунду и замедляют; первая морозная вспышка замораживает каждого врага на 1,3 с. Буря не движется за магом.",
+    "sustain": true,
+    "freeze": 1.3,
+    "freezeOnce": true,
+    "pulseInterval": 1.0
   },
   "stoneWall": {
     "icon": "▥",
@@ -235,8 +274,8 @@
     "label": "Щелчок",
     "school": "storm",
     "mode": "target",
-    "cd": 1.1,
-    "damage": 1.7,
+    "cd": 0.72,
+    "damage": 1.4,
     "range": 170,
     "radius": 0,
     "width": 0,
@@ -251,8 +290,8 @@
     "label": "Громовой луч",
     "school": "storm",
     "mode": "line",
-    "cd": 8.5,
-    "damage": 4.6,
+    "cd": 4.3,
+    "damage": 3.8,
     "range": 260,
     "radius": 0,
     "width": 21,
@@ -475,10 +514,10 @@
       "chain"
     ],
     "sustain": true,
-    "cd": 19.0,
+    "cd": 10.8,
     "duration": 7.0,
     "radius": 120,
-    "damage": 1.15,
+    "damage": 1.0,
     "pulseInterval": 1.1,
     "note": "Одно нажатие: молнии бьют ближайшего видимого врага 7 секунд."
   },
@@ -572,7 +611,7 @@
     "school": "earth",
     "mode": "wall",
     "cd": 11,
-    "damage": 0,
+    "damage": 1.15,
     "range": 130,
     "radius": 0,
     "width": 12,
@@ -581,15 +620,15 @@
     "requires": [
       "thorn"
     ],
-    "note": "Перегораживает путь на 6 секунд. Враги обходят кусты, а герои могут пройти. Не наносит урон."
+    "note": "Враги обходят кусты и при касании получают урон. Пропускает снаряды и лучи."
   },
   "stormBurst": {
     "icon": "ϟ",
     "label": "Круговой разряд",
     "school": "storm",
     "mode": "selfArea",
-    "cd": 5.2,
-    "damage": 2.4,
+    "cd": 2.9,
+    "damage": 1.9,
     "range": 0,
     "radius": 77,
     "requires": [
@@ -603,8 +642,8 @@
     "school": "storm",
     "mode": "point",
     "sustain": true,
-    "cd": 15,
-    "damage": 1.55,
+    "cd": 11.5,
+    "damage": 1.2,
     "range": 165,
     "radius": 65,
     "duration": 6,
@@ -613,5 +652,54 @@
       "stormBurst"
     ],
     "note": "Гроза 6 секунд висит над отмеченной точкой. Раз в секунду молнии бьют всех врагов внутри, в том числе тех, кто вошёл позже."
+  },
+  "bloomField": {
+    "icon": "❀",
+    "label": "Цветочная поляна",
+    "school": "earth",
+    "mode": "healPoint",
+    "sustain": true,
+    "cd": 17,
+    "damage": 0,
+    "heal": 2.5,
+    "range": 145,
+    "radius": 52,
+    "duration": 5,
+    "pulseInterval": 1,
+    "requires": [
+      "earth"
+    ],
+    "note": "Посади цветы: 5 секунд они лечат живых героев, которые стоят в зелёном круге. Не воскрешает."
+  },
+  "lifeTree": {
+    "icon": "🌳",
+    "label": "Древо жизни",
+    "school": "earth",
+    "mode": "healPoint",
+    "sustain": true,
+    "cd": 27,
+    "damage": 0,
+    "heal": 4.5,
+    "range": 150,
+    "radius": 67,
+    "duration": 6,
+    "pulseInterval": 1,
+    "requires": [
+      "bloomField",
+      "thornWall"
+    ],
+    "note": "Выращивает дерево на 6 секунд. Лечит живых героев в зелёном круге сильнее и на большей площади. Не воскрешает."
+  },
+  "frostArmor": {
+    "school": "ice",
+    "mode": "armorAura",
+    "cd": 16,
+    "damage": 0,
+    "radius": 110,
+    "duration": 1.8,
+    "reapply": 5.2,
+    "requires": [
+      "frostRing"
+    ]
   }
 }

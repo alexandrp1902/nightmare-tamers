@@ -144,10 +144,10 @@ try:
     first,second=mob(211,245,12),mob(224,245,12)
     r['mobs']=[first,second]
     step(tl,'cast',spell='spark',target=first['id'])
-    assert first['hp']==7.5 and second['hp']==12
+    assert math.isclose(first['hp'],8.85) and second['hp']==12
     first['hp']=12
     step(tl,'cast',spell='chain',target=first['id'])
-    assert first['hp']==9 and second['hp']==11
+    assert math.isclose(first['hp'],9.4) and math.isclose(second['hp'],11.05)
 finally:
     http.shutdown()
     http.server_close()

@@ -80,7 +80,7 @@ try:
     run(1.07)
     assert near['hp']==clear['hp']==20
     run(.06)
-    close(clear['hp'],18.85)
+    close(clear['hp'],19.0)
     assert near['hp']==20
     snap=step(b)
     pulse=snap['room']['effects'][-1]
@@ -92,11 +92,11 @@ try:
     still=step(a)
     assert still['room']['paused'] and still['room']['elapsed']==paused_cd
     assert still['room']['magicZones']==[zone] and near['hp']==20
-    close(clear['hp'],18.85)
+    close(clear['hp'],19.0)
     assert not step(a,'resume')['room']['paused']
     r['walls']=[]
     run(1.2)
-    close(near['hp'],18.85)
+    close(near['hp'],19.0)
     run(6)
     assert not step(a)['room']['magicZones']
 

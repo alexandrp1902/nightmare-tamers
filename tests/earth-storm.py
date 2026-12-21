@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
-from game import DREAMS, Game, make_http, blocked
+from game import BOOK, DREAMS, Game, make_http, blocked
 
 clock=[100.]
 g=Game(clock=lambda:clock[0],rng=random.Random(9))
@@ -68,14 +68,14 @@ try:
         assert not blocked(m['x'],m['y'],7,r['walls'])
         if m['x']<wall['x']-7:
             rounded=True
-    assert rounded and m['hp']==20
+    assert rounded and 0<m['hp']<=20
     run(2.2);assert not step(tok)['room']['walls']
     r['mobs']=[]
     stone=step(tok,'cast',spell='stoneWall',x=210,y=245)['room']['walls'][0]
     assert stone['kind']=='stoneWall'
     left=mob(145,245);right=mob(210+24,245);high=mob(175,279);r['mobs']=[left,right,high]
     step(tok,'cast',spell='stormBurst')
-    eq(left['hp'],17.6);eq(high['hp'],17.6);eq(right['hp'],20)
+    eq(left['hp'],20-BOOK['stormBurst']['damage']);eq(high['hp'],20-BOOK['stormBurst']['damage']);eq(right['hp'],20)
     r['walls']=[];p.update(x=175,y=245)
     inside=mob(221,260);enter=mob(302,245);outside=mob(340,245)
     r['mobs']=[inside,enter,outside]
@@ -85,16 +85,16 @@ try:
     eq(zone['end']-zone['start'],6)
     p.update(x=150,y=245)
     run(.55)
-    eq(inside['hp'],18.45);eq(enter['hp'],20);eq(outside['hp'],20)
+    eq(inside['hp'],20-BOOK['stormCloud']['damage']);eq(enter['hp'],20);eq(outside['hp'],20)
     snap=step(tok)
     assert (snap['room']['magicZones'][0]['x'],snap['room']['magicZones'][0]['y'])==(209,245)
     enter.update(x=229,y=250)
-    run(1.05);eq(inside['hp'],16.9);eq(enter['hp'],18.45)
+    run(1.05);eq(inside['hp'],20-2*BOOK['stormCloud']['damage']);eq(enter['hp'],20-BOOK['stormCloud']['damage'])
     step(tok,'pause');run(3)
-    eq(inside['hp'],16.9);eq(enter['hp'],18.45)
+    eq(inside['hp'],20-2*BOOK['stormCloud']['damage']);eq(enter['hp'],20-BOOK['stormCloud']['damage'])
     step(tok,'resume');run(5)
     assert not step(tok)['room']['magicZones']
-    assert inside['hp']<16.9
+    assert inside['hp']<20-2*BOOK['stormCloud']['damage']
     eq(outside['hp'],20)
     print('PASS: HTTP for thorn/stone obstacle detours, all-direction lightning, fixed storm area and later entrants, pause and expiration')
 finally:

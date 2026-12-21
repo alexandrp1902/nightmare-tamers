@@ -4,14 +4,14 @@
 const families={
  fire:'fire firefly ember scatterfire inferno fireOrbit fireTrail fireWall',
  ice:'ice shards frostline frostRing glacier', storm:'spark chain voltline staticTap thunder blink stormCharge stormBurst stormCloud',
- earth:'earth thorn stoneWall thornWall quake', light:'ray wave shield heal dawn sanctuary renewal sunbeam',
+ earth:'earth thorn stoneWall thornWall quake bloomField lifeTree', light:'ray wave shield heal dawn sanctuary renewal sunbeam',
  dark:'shadow veil mist dash nightstep dusk siphon eclipse darkMercy bloodRing'
 };
 const modes={
  line:'fire inferno frostline glacier voltline thunder ray sunbeam shadow dusk',
  target:'ice firefly spark chain thorn staticTap siphon',
  point:'earth quake eclipse fireWall ember stormCloud', selfArea:'wave mist frostRing scatterfire fireOrbit fireTrail stormCharge bloodRing stormBurst',
- heal:'heal dawn sanctuary renewal darkMercy', blink:'dash blink nightstep', shield:'shield veil', wall:'stoneWall thornWall', fan:'shards'
+ heal:'heal dawn sanctuary renewal darkMercy bloomField lifeTree', blink:'dash blink nightstep', shield:'shield veil', wall:'stoneWall thornWall', fan:'shards'
 };
 const invert=o=>Object.fromEntries(Object.entries(o).flatMap(([k,v])=>v.split(' ').map(n=>[n,k])));
 const schools=invert(families),shapes=invert(modes);

@@ -10,36 +10,42 @@ const source=fs.readFileSync('client/index.html','utf8').split('<script>')[1].sp
 const assertions=`
 const flatten=(element)=>[element.textContent||'',...element.children.flatMap(flatten)].join(' ');
 for(const [k,v] of Object.entries(serverBook)){
- if(v.mode)assert.equal(spellDirectDamage(k),v.damage||0,'base spell-book damage of '+k);
+ if(v.mode||v.damage!==undefined)assert.equal(spellDirectDamage(k),v.damage||0,'base spell-book damage of '+k);
+ if(v.cd!==undefined)assert.equal(sp[k][2],v.cd,'base cooldown agrees with authority for '+k);
  assert.ok(spellFacts(k).primary.startsWith('Урон'),'all abilities document damage '+k);
 }
-for(const [single,folder] of [['firefly','scatterfire'],['thorn','earth'],['spark','chain'],['siphon','bloodRing']]){
- assert.ok(spellDirectDamage(single)>spellDirectDamage(folder),single+' trades splash for damage per target');
+for(const [single,splash] of [['thorn','earth'],['spark','chain'],['siphon','bloodRing']]){
+ assert.ok(spellDirectDamage(single)>spellDirectDamage(splash),single+' trades splash for damage per target');
 }
+// Fire is deliberately burst-oriented: the basic single-target spell trades
+// splash for repeatable damage, not for greater damage in each individual cast.
+const firefly=spellDirectDamage('firefly'),scatter=spellDirectDamage('scatterfire');
+assert.ok(scatter>firefly&&sp.scatterfire[2]>sp.firefly[2],'rare area-fire cast hits harder');
+assert.ok(firefly/sp.firefly[2]>scatter/sp.scatterfire[2],'single-target Firefly deals more damage per second against one enemy');
 assert.ok(spellFacts('siphon').text.includes('90% фактически снятого здоровья'));
 const practice=$('practiceSpells');
-for(const [key,number] of [['firefly','Урон: 1,6'],['ember','Урон взрывом: 2'],['shield','Урон: 0']]){
+for(const [key,number] of [['firefly','Урон: 2,4'],['ember','Урон взрывом: 6,4'],['shield','Урон: 0']]){
  practice.children.at(-1).children.find(b=>b.dataset.spellKey===key).onclick({detail:0});
  const shown=flatten(practice.children[0]);assert.ok(shown.includes(number),shown);
- if(key==='ember')assert.ok(shown.includes('По льду: 4 урона'));
+ if(key==='ember')assert.ok(shown.includes('По льду: 8,4 урона'));
 }
-assert.ok(spellFacts('stormCharge').text.includes('за импульс: 1,15'));
+assert.ok(spellFacts('stormCharge').text.includes('за импульс: 1'));
 assert.ok(spellFacts('fireWall').text.includes('за импульс: 0,9'));
 assert.ok(spellFacts('fireTrail').text.includes('Не чаще одного раза в 0,75 с'));
-assert.ok(spellFacts('chain').text.includes('1 каждому из следующих'));
+assert.ok(spellFacts('chain').text.includes('0,95 каждому из следующих'));
 assert.ok(spellFacts('heal').text.includes('до 24 здоровья'));
 initLocalGear(false);resetProgress('light');begin(300);player.x=firstDream.x;player.y=firstDream.y;
 assert.ok(startNightmare());player.x=180;player.y=245;
 ranks.firefly={power:3};ranks.ember={power:3};learnedSlots=['firefly','ember',null,null];slots=learnedSlots;bindSlots();
-assert.ok(buttons.children[0].title.includes('2,304'));
-assert.ok(buttons.children[1].title.includes('3,24'));
-mobs=[{id:8,x:205,y:245,hp:12,max:12,s:0}];
-fire('firefly',player);assert.ok(Math.abs(mobs[0].hp-(12-2.304))<1e-8);
+assert.ok(buttons.children[0].title.includes('3,456'));
+assert.ok(buttons.children[1].title.includes('9,216'));
+mobs=[{id:8,x:205,y:245,hp:20,max:20,s:0}];
+fire('firefly',player);assert.ok(Math.abs(mobs[0].hp-(20-3.456))<1e-8);
 const before=mobs[0].hp;fire('ember',{x:205,y:245});t=orbs[0].end+.01;stepEmbers();
-assert.ok(Math.abs(mobs[0].hp-(before-3.24))<1e-8);
-assert.ok(spellFacts('ember',true,true).text.includes('2,88'));assert.ok(!spellFacts('ember',true,true).text.includes('По льду'));
+assert.ok(Math.abs(mobs[0].hp-(before-9.216))<1e-8);
+assert.ok(spellFacts('ember',true,true).text.includes('9,216'));assert.ok(!spellFacts('ember',true,true).text.includes('По льду'));
 net={s:{me:{auraBoost:.1}}};
-assert.ok(spellFacts('ember',true,true).text.includes('3,168'));syncSpellButton(buttons.children[1],'ember');assert.ok(buttons.children[1].title.includes('3,168'));
+assert.ok(spellFacts('ember',true,true).text.includes('10,138'));syncSpellButton(buttons.children[1],'ember');assert.ok(buttons.children[1].title.includes('10,138'));
 net=null;
 t=1;player.hp=50;target=79123;
 mobs=[{id:89,x:205,y:245,hp:8,max:8,s:0},{id:90,x:184,y:245,hp:8,max:8,s:0,emergeUntil:1.55}];

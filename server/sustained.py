@@ -1,12 +1,16 @@
 """Short-lived world effects, advanced only on the room's effective clock."""
 import math
 
+HEAL_ZONES=('bloomField','lifeTree')
 MAX_CASTS=120
 MAX_TRAIL_DOTS=5
 _ZONE_KEYS=('id','kind','owner','x','y','radius','start','end')
 
 def activates(kind):
-    return kind in ('stormCharge','fireOrbit','fireTrail','fireWall','stormCloud')
+    return kind in ('stormCharge','fireOrbit','fireTrail','fireWall','stormCloud',*HEAL_ZONES)
+
+def projectile_walls(r):
+    return [w for w in r['walls'] if w.get('kind')!='thornWall']
 
 def segment_contact(x,y,x0,y0,x1,y1):
     dx,dy=x1-x0,y1-y0
@@ -37,7 +41,7 @@ def fire_wall(p,r,x,y,spec,blocked,sight):
         return None
     return ends[0][:2],ends[1][:2]
 
-def effect(g,r,s,p,now,targets=(),pulse=False,x=None,y=None):
+def effect(g,r,s,p,now,targets=(),pulse=False,x=None,y=None,healed=()):
     if len(r['fx'])>=80:
         return
     if x is None:
@@ -45,7 +49,7 @@ def effect(g,r,s,p,now,targets=(),pulse=False,x=None,y=None):
         y=s['cy']
     r['fx'].append(dict(id=g.next_id(),spell=s['kind'],pulse=pulse,caster=p['id'],zoneId=s['id'],
         at=now-r['start'],ox=p['x'],oy=p['y'],x=x,y=y,radius=s['radius'],
-        targets=[m['id'] for m in targets],healedIds=[]))
+        targets=[m['id'] for m in targets],healedIds=[m['id'] for m in healed]))
 
 def activate(g,r,p,kind,spec,x,y,now,bonus,blocked,sight):
     active=r['magic']=[s for s in r.get('magic',()) if s['end']>now or any(d['end']>now for d in s.get('dots',()))]
@@ -58,9 +62,9 @@ def activate(g,r,p,kind,spec,x,y,now,bonus,blocked,sight):
         if not ends:
             return False
         (xx,yy),(wx,wy)=ends
-    elif kind=='stormCloud':
+    elif kind=='stormCloud' or kind in HEAL_ZONES:
         if (math.hypot(x-p['x'],y-p['y'])>spec['range'] or blocked(x,y,5,r['walls'])
-                or (math.hypot(x-p['x'],y-p['y'])>1 and not sight(p['x'],p['y'],x,y,r['walls']))):
+                or (math.hypot(x-p['x'],y-p['y'])>1 and not sight(p['x'],p['y'],x,y))):
             return False
         xx,yy=x,y
     else:
@@ -68,7 +72,8 @@ def activate(g,r,p,kind,spec,x,y,now,bonus,blocked,sight):
         xx,yy=x,y
     s=dict(id=g.next_id(),kind=kind,owner=p['id'],x=xx,y=yy,cx=x,cy=y,start=now,end=now+duration,
            radius=spec['radius'],damage=spec['damage']*bonus,interval=spec['pulseInterval'],
-           next=now+(.45 if kind=='stormCloud' else spec['pulseInterval']),ready={})
+           next=now+(.45 if kind=='stormCloud' or kind in HEAL_ZONES else spec['pulseInterval']),ready={},
+           heal=spec.get('heal',0)*bonus)
     if is_wall:
         s.update(wx=wx,wy=wy)
     if kind=='fireTrail':
@@ -127,6 +132,18 @@ def update(g,r,live,now,blocked,sight):
         ready=s['ready']
         radius=s['radius']
         x,y=s['cx'],s['cy']
+        if kind in HEAL_ZONES:
+            if now<s['next']:
+                continue
+            s['next']=now+s['interval']
+            healed=[]
+            for q in live:
+                if 0<q['hp']<100 and math.hypot(q['x']-x,q['y']-y)<=radius and sight(x,y,q['x'],q['y']):
+                    q['hp']=min(100,q['hp']+s['heal'])
+                    healed.append(q)
+            if healed:
+                effect(g,r,s,p,now,pulse=True,healed=healed)
+            continue
         if kind in ('stormCharge','fireOrbit','stormCloud'):
             if kind!='stormCloud':
                 x,y=p['x'],p['y']
@@ -134,7 +151,7 @@ def update(g,r,live,now,blocked,sight):
             if now<s['next']:
                 continue
             s['next']=now+s['interval']
-            targets=[m for m in r['mobs'] if math.hypot(m['x']-x,m['y']-y)<=radius and sight(x,y,m['x'],m['y'],r['walls'])]
+            targets=[m for m in r['mobs'] if math.hypot(m['x']-x,m['y']-y)<=radius and sight(x,y,m['x'],m['y'],projectile_walls(r) if kind=='stormCharge' else ())]
             if kind=='stormCharge':
                 targets=sorted(targets,key=lambda m:(math.hypot(m['x']-x,m['y']-y),m['id']))[:1]
                 if targets:

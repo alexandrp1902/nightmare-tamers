@@ -402,7 +402,7 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <script src="./holiday-town-assets.js?v=7" defer></script>
 <script src="./holiday-town-art.js?v=8" defer></script>
 <script src="./nightmare-music.js?v=1" defer></script>
-<script src="./nightmare-sfx.js?v=2" defer></script>
+<script src="./nightmare-sfx.js?v=3" defer></script>
 <script src="./nightmare-audio.js?v=4" defer></script>
 <script>
 'use strict';
@@ -410,43 +410,53 @@ const gameRoot=document.querySelector('main');
 for(const event of ['selectstart','contextmenu','dragstart'])gameRoot.addEventListener(event,e=>{if(!e.target.closest?.('select,option,input,textarea,[contenteditable]'))e.preventDefault()});
 const $=id=>document.getElementById(id), c=$('map'), field=$('field'), buttons=document.querySelector('.controls');
 let ctx=c.getContext('2d');
-const W=360,H=490, sp={ice:['❄','Лужа',6,'ground'],ray:['☀','Луч',1.2,'line'],wave:['✺','Волна',9,'self'],shield:['⬡','Щит',12,'self'],spark:['ϟ','Искра',2,'target'],fire:['♨','Пламя',4,'line'],earth:['✿','Корни',8,'ground'],shadow:['☾','Теневой луч',1.2,'line'],mist:['◌','Туман',9,'self'],veil:['◈','Покров',12,'self'],ember:['●','Огненный шар',5,'ground'],chain:['ϟ','Цепная молния',7,'target'],shards:['❅','Осколки льда',5,'line'],heal:['✚','Исцеление',10,'self'],dash:['➤','Теневой рывок',7,'line'],frostline:['❆','Морозная струя',4,'line'],voltline:['ϟ','Электрический луч',4.5,'line']};
+const W=360,H=490, sp={ice:['❄','Лужа',6,'ground'],ray:['☀','Луч',1.2,'line'],wave:['✺','Волна',9,'self'],shield:['⬡','Щит',12,'self'],spark:['ϟ','Искра',1.3,'target'],fire:['♨','Пламя',5.6,'line'],earth:['✿','Корни',8,'ground'],shadow:['☾','Теневой луч',1.2,'line'],mist:['◌','Туман',9,'self'],veil:['◈','Покров',12,'self'],ember:['●','Огненный шар',8.4,'ground'],chain:['ϟ','Цепная молния',3.2,'target'],shards:['❅','Осколки льда',5,'line'],heal:['✚','Исцеление',10,'self'],dash:['➤','Теневой рывок',7,'line'],frostline:['❆','Морозная струя',4,'line'],voltline:['ϟ','Электрический луч',2.2,'line']};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), dist=(x,y,a,b)=>Math.hypot(x-a,y-b), rand=(n)=>Math.random()*n;
-const academy={light:['ray','wave','shield','heal'],dark:['shadow','mist','veil','dash']}, shared=['ice','fire','earth','spark','ember','chain','shards','frostline','voltline'], sets={light:['ice','ray','wave','shield'],dark:['ice','shadow','mist','veil']};
+const academy={light:['ray','wave','shield','heal'],dark:['shadow','mist','veil','dash']}, shared=['ice','fire','earth','spark','ember','chain','shards','frostline','frostRing','glacier','voltline'], sets={light:['ice','ray','wave','shield'],dark:['ice','shadow','mist','veil']};
 let mage='light';
 const spellText={
- ice:['Лёд · область','Ледяное пятно: задевает и замедляет паучков. Огненный шар на льду создаёт пар.','#a8f3ff'],ray:['Свет · линия','Слабый луч сквозь ряд паучков. Быстро откатывается.','#ffdf94'],wave:['Свет · вокруг себя','Расчищает круг вокруг героя и отталкивает паучков.','#ffe0a6'],shield:['Свет · на себя','Щит от прикосновений на 3,5 секунды.','#abd9ff'],spark:['Электричество · цель','Выбери паучка, затем ударь его искрой.','#ffe28c'],fire:['Огонь · линия','Сплошной поток пламени бьёт вперёд и поражает всех на пути.','#ff9e7b'],earth:['Земля · область','Корни ненадолго останавливают паучков, затем замедляют их.','#b6ec8f'],shadow:['Тьма · линия','Частый слабый луч поражает ряд паучков.','#d7adff'],mist:['Тьма · вокруг себя','Отталкивает ближайших паучков тёмной волной.','#e0aaff'],veil:['Тьма · на себя','Теневой покров защищает 3,5 секунды.','#c5a6ff'],ember:['Огонь · область','Шар летит к точке и взрывается. По льду удар сильнее.','#ffab77'],chain:['Электричество · цель','От выбранного паучка молния перескакивает ещё на трёх.','#ffec98'],shards:['Лёд · конус','Три ледяных осколка разлетаются веером и тормозят паучков.','#9ae9ff'],heal:['Свет · на себя','Восстанавливает 24 здоровья. Не тратится при полном здоровье.','#c0f397'],dash:['Тьма · направление','Короткий рывок через паучков с уроном по пути.','#dbabff'],frostline:['Лёд · линия','Холодная струя задевает и долго замедляет строй паучков.','#9debff'],voltline:['Электричество · линия','Узкая электрическая дуга проходит через строй паучков.','#ffed99']
+ ice:['Лёд · область','Ледяное пятно: задевает и замедляет паучков. Огненный шар на льду создаёт пар.','#a8f3ff'],ray:['Свет · линия','Слабый луч сквозь ряд паучков. Быстро откатывается.','#ffdf94'],wave:['Свет · вокруг себя','Расчищает круг вокруг героя и отталкивает паучков.','#ffe0a6'],shield:['Свет · на себя','Щит от прикосновений на 3,5 секунды.','#abd9ff'],spark:['Электричество · цель','Выбери паучка, затем ударь его искрой.','#ffe28c'],fire:['Огонь · линия','Мощный редкий залп пламени поражает всех врагов на линии.','#ff9e7b'],earth:['Земля · область','Корни ненадолго останавливают паучков, затем замедляют их.','#b6ec8f'],shadow:['Тьма · линия','Частый слабый луч поражает ряд паучков.','#d7adff'],mist:['Тьма · вокруг себя','Отталкивает ближайших паучков тёмной волной.','#e0aaff'],veil:['Тьма · на себя','Теневой покров защищает 3,5 секунды.','#c5a6ff'],ember:['Огонь · область','Редкий мощный взрыв бьёт всех врагов в выбранной точке. По льду удар сильнее.','#ffab77'],chain:['Электричество · цель','От выбранного паучка молния перескакивает ещё на трёх.','#ffec98'],shards:['Лёд · конус','Три ледяных осколка разлетаются веером и тормозят паучков.','#9ae9ff'],heal:['Свет · на себя','Восстанавливает 24 здоровья. Не тратится при полном здоровье.','#c0f397'],dash:['Тьма · направление','Короткий рывок через паучков с уроном по пути.','#dbabff'],frostline:['Лёд · линия','Холодная струя задевает и долго замедляет строй паучков.','#9debff'],voltline:['Электричество · линия','Быстрая электрическая дуга проходит через строй врагов.','#ffed99']
 };
-const catalog={"fire":{"school":"fire","requires":[]},"ember":{"school":"fire","requires":["fire"]},"ice":{"school":"ice","requires":[]},"shards":{"school":"ice","requires":["ice"]},"frostline":{"school":"ice","requires":["shards"]},"earth":{"school":"earth","requires":[]},"spark":{"school":"storm","requires":[]},"chain":{"school":"storm","requires":["spark"]},"voltline":{"school":"storm","requires":["chain"]},"ray":{"school":"light","requires":[]},"shield":{"school":"light","requires":["ray"]},"wave":{"school":"light","requires":["shield"]},"heal":{"school":"light","requires":["shield"]},"shadow":{"school":"dark","requires":[]},"veil":{"school":"dark","requires":["shadow"]},"mist":{"school":"dark","requires":["veil"]},"dash":{"school":"dark","requires":["veil"]},"firefly":{"icon":"✦","label":"Огонёк","school":"fire","mode":"target","cd":1,"damage":1,"range":165,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":[],"note":"Огонёк в одну цель. Если цель не выбрана, летит в ближайшего врага."},"scatterfire":{"icon":"✹","label":"Искры вокруг","school":"fire","mode":"selfArea","cd":3.2,"damage":0.8,"range":0,"radius":70,"width":0,"slow":0,"duration":0,"heal":0,"requires":["firefly"],"note":"Быстрая россыпь огоньков задевает врагов вокруг мага."},"inferno":{"icon":"🔥","label":"Огненная струя","school":"fire","mode":"line","cd":8,"damage":4,"range":270,"radius":0,"width":29,"slow":0,"duration":0,"heal":0,"requires":["fire","scatterfire"],"note":"Широкая и мощная струя пламени. Долго восстанавливается."},"frostRing":{"icon":"❄","label":"Морозное кольцо","school":"ice","mode":"selfArea","cd":4.4,"damage":1.5,"range":0,"radius":81,"width":0,"slow":2.8,"duration":0,"heal":0,"requires":["ice"],"note":"Волна мороза вокруг мага наносит урон и замедляет."},"glacier":{"icon":"❅","label":"Ледяной поток","school":"ice","mode":"line","cd":8,"damage":3.4,"range":245,"radius":0,"width":26,"slow":3.6,"duration":0,"heal":0,"requires":["frostRing"],"note":"Мощная холодная струя замедляет всех на линии."},"stoneWall":{"icon":"▥","label":"Каменная стена","school":"earth","mode":"wall","cd":9,"damage":0,"range":130,"radius":0,"width":14,"slow":0,"duration":5,"heal":0,"requires":["earth"],"note":"Временная преграда поперёк направления. Паучки обходят её; урона нет."},"quake":{"icon":"◉","label":"Землетрясение","school":"earth","mode":"point","cd":9,"damage":3.5,"range":155,"radius":70,"width":0,"slow":2.2,"duration":0,"heal":0,"requires":["stoneWall"],"note":"Земля дрожит в отмеченной области, замедляя врагов."},"thorn":{"icon":"❋","label":"Колючка","school":"earth","mode":"target","cd":1.7,"damage":1.2,"range":155,"radius":0,"width":0,"slow":1.5,"duration":0,"heal":0,"requires":[],"note":"Быстрый точечный удар растением. Ненадолго тормозит цель."},"staticTap":{"icon":"ϟ","label":"Щелчок","school":"storm","mode":"target","cd":1.1,"damage":1,"range":170,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":[],"note":"Слабый, зато частый электрический разряд в одну цель."},"thunder":{"icon":"ϟ","label":"Громовой луч","school":"storm","mode":"line","cd":8.5,"damage":4.6,"range":260,"radius":0,"width":21,"slow":0,"duration":0,"heal":0,"requires":["voltline"],"note":"Сильный разряд на длинной линии."},"blink":{"icon":"✧","label":"Скачок","school":"storm","mode":"blink","cd":8,"damage":0,"range":116,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":["staticTap"],"note":"Мгновенный скачок в отмеченную точку. Сквозь стены не проходит."},"dawn":{"icon":"✚","label":"Тёплый свет","school":"light","mode":"healTarget","cd":5.7,"damage":0,"range":175,"radius":0,"width":0,"slow":0,"duration":0,"heal":29,"requires":["heal"],"note":"Коснись союзника в кошмаре и нажми умение. Без выбора лечит ближайшего раненого или себя."},"sanctuary":{"icon":"❋","label":"Светлая поляна","school":"light","mode":"healPoint","cd":10,"damage":0,"range":162,"radius":79,"width":0,"slow":0,"duration":0,"heal":26,"requires":["dawn"],"note":"Отметь область: восстанавливает здоровье всем союзникам в круге."},"renewal":{"icon":"✺","label":"Круг заботы","school":"light","mode":"healAura","cd":8,"damage":0,"range":0,"radius":97,"width":0,"slow":0,"duration":0,"heal":22,"requires":["dawn"],"note":"Сразу лечит себя и союзников вокруг."},"sunbeam":{"icon":"☀","label":"Солнечный луч","school":"light","mode":"line","cd":7.5,"damage":5,"range":258,"radius":0,"width":24,"slow":0,"duration":0,"heal":0,"requires":["wave"],"note":"Редкий мощный луч света."},"dusk":{"icon":"☾","label":"Луч затмения","school":"dark","mode":"line","cd":7.5,"damage":4.8,"range":253,"radius":0,"width":23,"slow":0,"duration":0,"heal":0,"requires":["mist"],"note":"Сильный фиолетовый луч тёмной магии."},"nightstep":{"icon":"✦","label":"Шаг по тени","school":"dark","mode":"blink","cd":6.5,"damage":0,"range":130,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":["dash"],"note":"Перепрыгни в выбранную точку. Не работает сквозь стены."},"siphon":{"icon":"◈","label":"Похититель теней","school":"dark","mode":"target","cd":5.8,"damage":2.5,"range":173,"radius":0,"width":0,"slow":0,"duration":0,"heal":17,"requires":["veil"],"note":"Бьёт по цели и возвращает здоровье магу."},"eclipse":{"icon":"◉","label":"Пятно затмения","school":"dark","mode":"point","cd":11,"damage":3.9,"range":155,"radius":72,"width":0,"slow":2,"duration":0,"heal":0,"requires":["dusk"],"note":"Тёмная область притормаживает и задевает всех врагов внутри."}};
+const catalog={"fire":{"school":"fire","requires":[]},"ember":{"school":"fire","requires":["fire"]},"ice":{"school":"ice","requires":[]},"shards":{"school":"ice","requires":["ice"]},"frostline":{"school":"ice","requires":["shards"]},"earth":{"school":"earth","requires":[]},"spark":{"school":"storm","requires":[]},"chain":{"school":"storm","requires":["spark"]},"voltline":{"school":"storm","requires":["chain"]},"ray":{"school":"light","requires":[]},"shield":{"school":"light","requires":["ray"]},"wave":{"school":"light","requires":["shield"]},"heal":{"school":"light","requires":["shield"]},"shadow":{"school":"dark","requires":[]},"veil":{"school":"dark","requires":["shadow"]},"mist":{"school":"dark","requires":["veil"]},"dash":{"school":"dark","requires":["veil"]},"firefly":{"icon":"✦","label":"Огонёк","school":"fire","mode":"target","cd":1.9,"damage":2.4,"range":165,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":[],"note":"Огонёк в одну цель. Если цель не выбрана, летит в ближайшего врага."},"scatterfire":{"icon":"✹","label":"Искры вокруг","school":"fire","mode":"selfArea","cd":6,"damage":3.2,"range":0,"radius":70,"width":0,"slow":0,"duration":0,"heal":0,"requires":["firefly"],"note":"Один сильный круговой залп огня задевает ближайших врагов."},"inferno":{"icon":"🔥","label":"Огненная струя","school":"fire","mode":"line","cd":10.5,"damage":8.2,"range":270,"radius":0,"width":29,"slow":0,"duration":0,"heal":0,"requires":["fire","scatterfire"],"note":"Широкая и мощная струя пламени. Долго восстанавливается."},"frostRing":{"icon":"❄","label":"Морозное кольцо","school":"ice","mode":"selfArea","cd":4.4,"damage":1.5,"range":0,"radius":81,"width":0,"slow":2.8,"duration":0,"heal":0,"requires":["ice"],"note":"Волна мороза вокруг мага наносит урон и замедляет."},"glacier":{"icon":"❅","label":"Ледяной поток","school":"ice","mode":"line","cd":8,"damage":3.4,"range":245,"radius":0,"width":26,"slow":3.6,"duration":0,"heal":0,"requires":["frostRing"],"note":"Мощная холодная струя замедляет всех на линии."},"stoneWall":{"icon":"▥","label":"Каменная стена","school":"earth","mode":"wall","cd":9,"damage":0,"range":130,"radius":0,"width":14,"slow":0,"duration":5,"heal":0,"requires":["earth"],"note":"Временная преграда поперёк направления. Паучки обходят её; урона нет."},"quake":{"icon":"◉","label":"Землетрясение","school":"earth","mode":"point","cd":9,"damage":3.5,"range":155,"radius":70,"width":0,"slow":2.2,"duration":0,"heal":0,"requires":["stoneWall"],"note":"Земля дрожит в отмеченной области, замедляя врагов."},"thorn":{"icon":"❋","label":"Колючка","school":"earth","mode":"target","cd":1.7,"damage":1.2,"range":155,"radius":0,"width":0,"slow":1.5,"duration":0,"heal":0,"requires":[],"note":"Быстрый точечный удар растением. Ненадолго тормозит цель."},"staticTap":{"icon":"ϟ","label":"Щелчок","school":"storm","mode":"target","cd":0.72,"damage":1.4,"range":170,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":[],"note":"Слабый, зато частый электрический разряд в одну цель."},"thunder":{"icon":"ϟ","label":"Громовой луч","school":"storm","mode":"line","cd":4.3,"damage":3.8,"range":260,"radius":0,"width":21,"slow":0,"duration":0,"heal":0,"requires":["voltline"],"note":"Более сильный разряд на длинной линии с быстрым откатом."},"blink":{"icon":"✧","label":"Скачок","school":"storm","mode":"blink","cd":8,"damage":0,"range":116,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":["staticTap"],"note":"Мгновенный скачок в отмеченную точку. Сквозь стены не проходит."},"dawn":{"icon":"✚","label":"Тёплый свет","school":"light","mode":"healTarget","cd":5.7,"damage":0,"range":175,"radius":0,"width":0,"slow":0,"duration":0,"heal":29,"requires":["heal"],"note":"Коснись союзника в кошмаре и нажми умение. Без выбора лечит ближайшего раненого или себя."},"sanctuary":{"icon":"❋","label":"Светлая поляна","school":"light","mode":"healPoint","cd":10,"damage":0,"range":162,"radius":79,"width":0,"slow":0,"duration":0,"heal":26,"requires":["dawn"],"note":"Отметь область: восстанавливает здоровье всем союзникам в круге."},"renewal":{"icon":"✺","label":"Круг заботы","school":"light","mode":"healAura","cd":8,"damage":0,"range":0,"radius":97,"width":0,"slow":0,"duration":0,"heal":22,"requires":["dawn"],"note":"Сразу лечит себя и союзников вокруг."},"sunbeam":{"icon":"☀","label":"Солнечный луч","school":"light","mode":"line","cd":7.5,"damage":5,"range":258,"radius":0,"width":24,"slow":0,"duration":0,"heal":0,"requires":["wave"],"note":"Редкий мощный луч света."},"dusk":{"icon":"☾","label":"Луч затмения","school":"dark","mode":"line","cd":7.5,"damage":4.8,"range":253,"radius":0,"width":23,"slow":0,"duration":0,"heal":0,"requires":["mist"],"note":"Сильный фиолетовый луч тёмной магии."},"nightstep":{"icon":"✦","label":"Шаг по тени","school":"dark","mode":"blink","cd":6.5,"damage":0,"range":130,"radius":0,"width":0,"slow":0,"duration":0,"heal":0,"requires":["dash"],"note":"Перепрыгни в выбранную точку. Не работает сквозь стены."},"siphon":{"icon":"◈","label":"Похититель теней","school":"dark","mode":"target","cd":5.8,"damage":2.5,"range":173,"radius":0,"width":0,"slow":0,"duration":0,"heal":17,"requires":["veil"],"note":"Бьёт по цели и возвращает здоровье магу."},"eclipse":{"icon":"◉","label":"Пятно затмения","school":"dark","mode":"point","cd":11,"damage":3.9,"range":155,"radius":72,"width":0,"slow":2,"duration":0,"heal":0,"requires":["dusk"],"note":"Тёмная область притормаживает и задевает всех врагов внутри."}};
 // Single-target spells trade splash for a stronger hit at their tier.
-catalog.firefly.damage=1.6;catalog.staticTap.damage=1.7;catalog.thorn.damage=2.2;
-catalog.staticTap.note='Частый электрический разряд в одну цель.';
+catalog.firefly.damage=2.4;catalog.staticTap.damage=1.4;catalog.thorn.damage=2.2;
+catalog.staticTap.note='Слабый разряд в одну цель с самым быстрым откатом.';
 catalog.siphon.damage=6;catalog.siphon.heal=0;catalog.siphon.lifesteal=.9;catalog.siphon.lifestealCap=10;
 catalog.siphon.note='Наносит урон цели и возвращает 90% фактически снятого здоровья.';
 catalog.darkMercy={icon:'✚',label:'Тёмная милость',school:'dark',mode:'healSelf',cd:8.5,damage:0,range:0,radius:0,width:0,slow:0,duration:0,heal:12,requires:['veil'],note:'Лечит только тебя. Не тратится при полном здоровье.'};
 catalog.rebirth={icon:'✵',label:'Возвращение света',school:'light',mode:'reviveTarget',cd:45,minCooldown:30,damage:0,range:115,minLevel:8,reviveHp:40,reviveMax:50,requires:['renewal','sanctuary'],note:'Возвращает в бой выбранного павшего союзника. Работает только в команде, рядом и без преград.'};
 catalog.soulRecall={icon:'◆',label:'Возврат души',school:'dark',mode:'reviveTarget',cd:55,minCooldown:38,damage:0,range:104,minLevel:8,reviveHp:30,reviveMax:39,healthCost:12,requires:['bloodRing','eclipse'],note:'Возвращает в бой выбранного павшего союзника, отдавая 12 своего здоровья. Работает только в команде.'};
+Object.assign(catalog,{"frostline":{"school":"ice","requires":[],"icon":"❄","label":"Морозная струя","mode":"line","cd":3.3,"damage":1.2,"range":161,"width":18,"slow":2.1,"duration":0,"heal":0,"frost":true,"note":"Направленная струя холодного воздуха замедляет врагов. Стены останавливают струю."},"shards":{"school":"ice","requires":["ice"],"icon":"≈","label":"Приливная волна","mode":"line","cd":7.6,"damage":2.0,"range":132,"width":31,"slow":1.5,"push":47,"duration":0,"heal":0,"frost":true,"note":"Широкая волна наносит урон и отталкивает обычных врагов. Преграды останавливают волну и отбрасывание. Босса не сдвигает."},"frostRing":{"icon":"❄","label":"Морозное кольцо","school":"ice","mode":"selfArea","cd":7.4,"damage":1.5,"range":0,"radius":81,"width":0,"slow":2.8,"duration":0,"heal":0,"requires":["ice"],"note":"Замораживает обычных врагов на 1,35 с и замедляет после оттаивания. Босс замирает на 0,65 с, затем временно устойчив к заморозке.","freeze":1.35},"glacier":{"icon":"❅","label":"Снежная буря","school":"ice","mode":"point","cd":15,"damage":0.68,"range":164,"radius":69,"width":0,"slow":1.45,"duration":5.1,"heal":0,"requires":["frostRing"],"note":"Снег падает над выбранной областью 5 с. Удары идут раз в секунду и замедляют; первая морозная вспышка замораживает каждого врага на 1,3 с. Буря не движется за магом.","sustain":true,"freeze":1.3,"freezeOnce":true,"pulseInterval":1.0}});
+for(const k of ['frostline','shards']){
+ const v=catalog[k];
+ sp[k]=[v.icon,v.label,v.cd,'line'];
+ spellText[k]=['Мороз и вода · направление',v.note,'#a4efff'];
+}
 const LEGACY_SLOWS={ice:2.6,earth:2.6,frostline:3.2,shards:2.4};
 
 catalog.bloodRing={icon:'◉',label:'Кольцо вампиризма',school:'dark',mode:'selfArea',cd:9,damage:2.2,range:0,radius:70,width:0,slow:0,duration:0,heal:0,lifesteal:.65,lifestealCap:13,requires:['siphon'],note:'Задевает врагов вокруг и возвращает 65% фактически снятого здоровья; до 13 за применение на первом ранге.'};
 
 Object.assign(catalog,{
- stormCharge:{icon:'ϟ',label:'Грозовой заряд',school:'storm',mode:'selfArea',cd:19,damage:1.15,range:120,radius:120,duration:7,requires:['chain'],note:'Активируй один раз: 7 секунд молния каждые 1,1 секунды ищет ближайшего врага.'},
+ stormCharge:{icon:'ϟ',label:'Грозовой заряд',school:'storm',mode:'selfArea',cd:10.8,damage:1.0,range:120,radius:120,duration:7,requires:['chain'],note:'Активируй один раз: 7 секунд молния каждые 1,1 секунды ищет ближайшего врага.'},
  fireOrbit:{icon:'⊙',label:'Огненное кольцо',school:'fire',mode:'selfArea',cd:18,damage:.75,range:0,radius:60,duration:6,requires:['scatterfire'],note:'Кольцо следует за тобой 6 секунд и понемногу обжигает врагов вокруг.'},
  fireTrail:{icon:'⁂',label:'Огненный след',school:'fire',mode:'selfArea',cd:22,damage:.55,range:0,radius:21,duration:6,requires:['scatterfire'],note:'Следующие 6 секунд движение оставляет короткий огненный след. Если стоишь, новые лужицы огня не появляются.'},
  fireWall:{icon:'▥',label:'Огненная стена',school:'fire',mode:'point',cd:17,damage:.9,range:145,radius:14,duration:5,requires:['inferno'],note:'Поставь стену в выбранном месте на 5 секунд. Она обжигает проходящих врагов, но не перекрывает проход.'}
 });
-Object.assign(catalog,{"thornWall":{"icon":"🌿","label":"Колючая изгородь","school":"earth","mode":"wall","cd":11,"damage":0,"range":130,"radius":0,"width":12,"length":104,"duration":6,"requires":["thorn"],"note":"Перегораживает путь на 6 секунд. Враги обходят кусты, а герои могут пройти. Не наносит урон."},"stormBurst":{"icon":"ϟ","label":"Круговой разряд","school":"storm","mode":"selfArea","cd":5.2,"damage":2.4,"range":0,"radius":77,"requires":["staticTap"],"note":"Разряд расходится во все стороны и задевает каждого врага в круге."},"stormCloud":{"icon":"☁","label":"Грозовое облако","school":"storm","mode":"point","sustain":true,"cd":15,"damage":1.55,"range":165,"radius":65,"duration":6,"pulseInterval":1,"requires":["stormBurst"],"note":"Гроза 6 секунд висит над отмеченной точкой. Раз в секунду молнии бьют всех врагов внутри, в том числе тех, кто вошёл позже."}});
-catalog.stoneWall.note='На 5 секунд перекрывает путь врагам. Герои могут пройти; урона нет.';
+Object.assign(catalog,{"thornWall":{"icon":"🌿","label":"Колючая изгородь","school":"earth","mode":"wall","cd":11,"damage":0,"range":130,"radius":0,"width":12,"length":104,"duration":6,"requires":["thorn"],"note":"Перегораживает путь на 6 секунд. Враги обходят кусты, а герои могут пройти. Не наносит урон."},"stormBurst":{"icon":"ϟ","label":"Круговой разряд","school":"storm","mode":"selfArea","cd":2.9,"damage":1.9,"range":0,"radius":77,"requires":["staticTap"],"note":"Разряд расходится во все стороны и задевает каждого врага в круге."},"stormCloud":{"icon":"☁","label":"Грозовое облако","school":"storm","mode":"point","sustain":true,"cd":11.5,"damage":1.2,"range":165,"radius":65,"duration":6,"pulseInterval":1,"requires":["stormBurst"],"note":"Гроза 6 секунд висит над отмеченной точкой. Раз в секунду молнии бьют всех врагов внутри, в том числе тех, кто вошёл позже."}});
+Object.assign(catalog,{"bloomField":{"icon":"❀","label":"Цветочная поляна","school":"earth","mode":"healPoint","sustain":true,"cd":17,"damage":0,"heal":2.5,"range":145,"radius":52,"duration":5,"pulseInterval":1,"requires":["earth"],"note":"Посади цветы: 5 секунд они лечат живых героев, которые стоят в зелёном круге. Не воскрешает."},"lifeTree":{"icon":"🌳","label":"Древо жизни","school":"earth","mode":"healPoint","sustain":true,"cd":27,"damage":0,"heal":4.5,"range":150,"radius":67,"duration":6,"pulseInterval":1,"requires":["bloomField","thornWall"],"note":"Выращивает дерево на 6 секунд. Лечит живых героев в зелёном круге сильнее и на большей площади. Не воскрешает."}});
+catalog.stoneWall.note='На 5 секунд блокирует путь врагам, снаряды и лучи. Броски по дуге и наземные зоны можно направить за стену. Урона нет.';
+catalog.thornWall.note='Враги обходят кусты и при касании получают урон. Пропускает снаряды и лучи.';catalog.thornWall.damage=1.15;
 // Legacy moves predate the data-driven spell book. Keep their first/jump/
  // combo amounts together with the hit path, so UI cannot drift from solo.
-const LEGACY_HITS={ice:1,ray:1,wave:2,shield:0,spark:4.5,fire:2,earth:0,shadow:1,mist:2,veil:0,ember:2,chain:3,shards:2,heal:0,dash:2,frostline:1,voltline:2};
+catalog.frostArmor={icon:'❄',label:'Морозная броня',school:'ice',mode:'armorAura',cd:16,damage:0,radius:110,duration:1.8,reapply:5.2,requires:['frostRing'],note:'На 1,8 с полностью защищает тебя и ближайших союзников в радиусе 110. Сила навыка расширяет радиус, но не время защиты. Стены блокируют эффект. Повторно на того же героя можно наложить через 5,2 с.'};
+const LEGACY_HITS={ice:1,ray:1,wave:2,shield:0,spark:3.15,fire:4.8,earth:0,shadow:1,mist:2,veil:0,ember:6.4,chain:2.6,shards:2,heal:0,dash:2,frostline:1,voltline:2.55};
 function spellDirectDamage(k,{career=true,online=false,jump=false,frozen=false,scale=null}={}){
  const spec=catalog[k];
- const base=spec?.mode?spec.damage||0:k==='chain'&&jump?1:k==='ember'&&frozen&&!online?4:(LEGACY_HITS[k]||0);
+ const base=spec?.mode?spec.damage||0:k==='chain'&&jump ? .95 :k==='ember'&&frozen&&!online?8.4:(LEGACY_HITS[k]||0);
  if(!base)return 0;
- const multiplier=scale??(career&&(online||spec?.mode)?rankScale(k):1);
- if(online||spec?.mode)return base*multiplier;
+ const scaled=online||spec?.mode||spec?.school==='fire'||spec?.school==='storm';
+ const multiplier=scale??(career&&scaled?rankScale(k):1);
+ if(scaled)return base*multiplier;
  return base+(career&&k!=='dash'?bonus(k):0)
 }
 const SPELL_NUMBERS=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3});
@@ -458,7 +468,14 @@ function spellFacts(k,career=false,online=false){
  const num=spellAmount(value),cast=sp[k]?.[3];
  let primary='Урон: '+num;
  let context=[];
- if(sustain){
+ if(sustain&&spec?.heal){
+  primary='Урон: 0';
+  context.push('Лечение за импульс: '+spellAmount(spec.heal*(career?rankScale(k):1))+' здоровья');
+  context.push('Раз в секунду · радиус '+spellAmount(spec.radius)+' · действует '+spellAmount(spec.duration)+' с · только живым союзникам');
+ }else if(k==='glacier'){
+  primary='Урон за импульс: '+num;
+  context.push('Раз в секунду, 5 с · на каждого врага в круге');
+ }else if(sustain){
   primary='Урон за импульс: '+num;
   context.push(k==='stormCharge'?'По ближайшему врагу':'По каждому задетому врагу');
   context.push((k==='fireTrail'?'Не чаще одного раза в ':'Интервал: ')+spellAmount(sustain.interval)+' с');
@@ -471,20 +488,24 @@ function spellFacts(k,career=false,online=false){
   context.push('По каждому задетому врагу');
   if(!online)context.push('По льду: '+spellAmount(spellDirectDamage(k,{career,online,frozen:true}))+' урона');
  }else if(value>0){
-  if(k==='shards')context.push('По каждому врагу в конусе, один раз');
+  if(k==='shards')context.push('на каждого врага в ширине волны, один раз');
   else if(spec?.mode==='target'||cast==='target')context.push('По одной цели');
   else context.push('По каждому задетому врагу');
  }
- if(!value&&(k==='heal'||spec?.heal)){
+ if(!value&&!sustain&&(k==='heal'||spec?.heal)){
   const rank=career?rankScale(k):1;
   const heal=k==='heal'?(online?24*rank:24+(career?bonus(k):0)*8):online?spec.heal*rank:Math.round(spec.heal*rank);
   context.push('Лечение: до '+spellAmount(heal)+' здоровья');
  }
+ if(k==='frostArmor')context.push('Полная защита: '+spellAmount(spec.duration)+' с','Радиус: '+spellAmount(frostArmorRadius(career)));
  if(k==='shield'||k==='veil')context.push('Защита: '+spellAmount(online?3.5*(career?rankScale(k):1):3.5+(career?bonus(k):0)*1.4)+' с');
  if(spec?.lifesteal)context.push('Вампиризм: '+Math.round(spec.lifesteal*100)+'% фактически снятого здоровья, до '+spellAmount(spec.lifestealCap*(career?rankScale(k):1))+' за применение');
+ if(k==='thornWall')primary='Урон при касании: '+num;
  if(spec?.mode==='wall')context.push('Преграда для врагов · '+spellAmount(spec.duration*(career?rankScale(k):1))+' с');
  const slow=spec?.slow||LEGACY_SLOWS[k];
  if(slow)context.push('Замедление '+spellAmount(slow*(career?rankScale(k):1))+' с');
+ if(spec?.freeze)context.push('Заморозка '+spellAmount(spec.freeze)+' с · босс 0,65 с, затем устойчив');
+ if(spec?.push)context.push('Отталкивает обычных врагов');
  if(spec?.mode==='reviveTarget'){
   context.push('Возвращает '+reviveHealth(spec,career?rankScale(k):1)+' здоровья');
   if(spec.healthCost)context.push('Цена: '+spec.healthCost+' своего здоровья');
@@ -495,6 +516,8 @@ function spellFacts(k,career=false,online=false){
 }
 // Name the actual affected shape, not just how the player aims.
 function spellTargetLabel(k){
+ if(k==='stoneWall')return 'Преграда: враги, снаряды и лучи';
+ if(k==='thornWall')return 'Преграда для врагов · урон при касании';
  if(k==='chain')return 'Цепь целей';
  if(k==='stormCharge')return 'По одной цели за импульс';
  if(k==='fireTrail')return 'Область: след за собой';
@@ -508,7 +531,7 @@ function spellTargetLabel(k){
   target:'По одной цели',line:'По направлению',ground:'Область в выбранной точке',
   point:'Область в выбранной точке',self:'Область вокруг себя',selfArea:'Область вокруг себя',
   wall:'Преграда в выбранной точке',blink:'Перемещение в выбранную точку',
-  reviveTarget:'Воскрешение союзника',healSelf:'Лечение себя',healTarget:'Лечение одной цели',healPoint:'Лечение в выбранной области',healAura:'Лечение вокруг себя'
+  armorAura:'Защита союзников вокруг себя',reviveTarget:'Воскрешение союзника',healSelf:'Лечение себя',healTarget:'Лечение одной цели',healPoint:'Лечение в выбранной области',healAura:'Лечение вокруг себя'
  })[mode]||'';
 }
 function spellNote(k,online=false){
@@ -729,9 +752,9 @@ function advancedCast(k,q){
  if(k==='chain'){
   let m=closestTarget();
   if(!m){hint('Нет цели поблизости');return false}
-  if(dist(m.x,m.y,player.x,player.y)>180||!sight(player.x,player.y,m.x,m.y)){hint('Цель далеко или за укрытием');return false}
+  if(dist(m.x,m.y,player.x,player.y)>180||!combatSight(player.x,player.y,m.x,m.y)){hint('Цель далеко или за укрытием');return false}
   const used=new Set();let x=player.x,y=player.y-9;
-  for(let i=0;i<4&&m;i++){arcTrail(x,y,m.x,m.y,'#ffea97');used.add(m.id);hit(m,spellDirectDamage(k,{jump:i>0}));x=m.x;y=m.y;m=mobs.filter(a=>!a.gone&&!used.has(a.id)&&dist(a.x,a.y,x,y)<76).sort((a,b)=>dist(a.x,a.y,x,y)-dist(b.x,b.y,x,y))[0];}
+  for(let i=0;i<4&&m;i++){arcTrail(x,y,m.x,m.y,'#ffea97');used.add(m.id);hit(m,spellDirectDamage(k,{jump:i>0}));x=m.x;y=m.y;m=mobs.filter(a=>!a.gone&&!used.has(a.id)&&dist(a.x,a.y,x,y)<76&&combatSight(x,y,a.x,a.y)).sort((a,b)=>dist(a.x,a.y,x,y)-dist(b.x,b.y,x,y))[0];}
   return true;
  }
  if(k==='heal'){
@@ -749,7 +772,7 @@ function advancedCast(k,q){
    player.x=ex;player.y=ey;inv=Math.max(inv,t+.32);return true;
   }
   for(const offset of [-.25,0,.25]){const angle=a+offset;fx.push({kind:'shard',x,y,angle,start:t,end:t+.43});}
-  for(const m of mobs){const angle=Math.atan2(m.y-y,m.x-x)-a;if(Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))<=.38&&dist(m.x,m.y,x,y)<145&&sight(x,y,m.x,m.y)){slowEnemy(m,k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,'#a4edff',6,20)}}
+  for(const m of mobs){const angle=Math.atan2(m.y-y,m.x-x)-a;if(Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))<=.38&&dist(m.x,m.y,x,y)<145&&combatSight(x,y,m.x,m.y)){slowEnemy(m,k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,'#a4edff',6,20)}}
   return true;
  }
  return null;
@@ -927,13 +950,13 @@ function gameplayAudio(now){
 document.addEventListener('DOMContentLoaded',()=>globalThis.NightmareAudio?.attach($('sound'),$('homeSound')));
 
 function hit(m,damage,knock=0){if(emergeProgress(m)<1)return;m.hp-=damage;m.flash=t+.15;if(knock&&!m.boss){let a=Math.atan2(m.y-player.y,m.x-player.x);moveWorld(m,Math.cos(a)*knock,Math.sin(a)*knock,7)}if(m.hp<=0&&!m.gone){m.gone=true;kills++;if(progression)essence.push({x:m.x,y:m.y,ready:t+.42});fx.push({kind:'pop',x:m.x,y:m.y,end:t+.45});if(kills%10===0)drops.push({x:m.x,y:m.y,end:t+16});if(target===m.id)target=null}}
-function fire(k,q){if(player.hp<=0||(cd[k]||0)>t)return;if(net){if(player.hp>0&&twilight){const enemyId=target!=null&&mobs.some(m=>m.id===target&&!m.gone&&m.hp>0)?target:null;if(enemyId==null)target=null;const revive=catalog[k]?.mode==='reviveTarget';if(revive&&!(net.peers?.get(allyTarget)?.hp<=0)){cast=k;hint('Выбери павшего союзника рядом');return}if(networkAction('cast',{spell:k,x:q.x,y:q.y,target:enemyId,ally:allyTarget})&&revive)cast='';aim=null;}return;}const spellStart=activateSustained(k,q),upgraded=spellStart===null?newMagic(k,q):spellStart,extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){spellSound(k);cd[k]=t+cooldown(k);if(!catalog[k]?.lifesteal)tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59&&sight(q.x,q.y,m.x,m.y)){slowEnemy(m,k);if(k==='ice')hit(m,spellDirectDamage(k));}aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
-if(['ray','shadow','fire','frostline','voltline'].includes(k)){const len=dist(q.x,q.y,player.x,player.y);if(len<10){hint('Покажи направление чуть дальше');return}const dx=(q.x-player.x)/len,dy=(q.y-player.y)/len;if(k==='ray'||k==='shadow')fx.push({kind:'ray',color:k==='shadow'?'#c084fa':'#fff0a8',x:player.x,y:player.y,ex:player.x+dx*250,ey:player.y+dy*250,end:t+.32});elementalBeam(k,player.x,player.y,player.x+dx*250,player.y+dy*250);for(const m of mobs){const x=m.x-player.x,y=m.y-player.y;if(x*dx+y*dy>=0&&x*dx+y*dy<=250&&Math.abs(x*dy-y*dx)<(m.boss?34:21)&&sight(player.x,player.y,m.x,m.y)){if(k==='frostline')slowEnemy(m,k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,spellText[k][2],6,22)}sparkBurst(player.x,player.y,spellText[k][2],8,21)}}
+function fire(k,q){if(player.hp<=0||(cd[k]||0)>t)return;if(net){if(player.hp>0&&twilight){const enemyId=target!=null&&mobs.some(m=>m.id===target&&!m.gone&&m.hp>0)?target:null;if(enemyId==null)target=null;const revive=catalog[k]?.mode==='reviveTarget';if(revive&&!(net.peers?.get(allyTarget)?.hp<=0)){cast=k;hint('Выбери павшего союзника рядом');return}if(networkAction('cast',{spell:k,x:q.x,y:q.y,target:enemyId,ally:allyTarget})&&revive)cast='';aim=null;}return;}const spellStart=k==='glacier'?activateSnowstorm(q):activateSustained(k,q),upgraded=spellStart===null?newMagic(k,q):spellStart,extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){spellSound(k);cd[k]=t+cooldown(k);if(!catalog[k]?.lifesteal)tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59&&sight(q.x,q.y,m.x,m.y)){slowEnemy(m,k);if(k==='ice')hit(m,spellDirectDamage(k));}aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
+if(['ray','shadow','fire','frostline','voltline'].includes(k)){const len=dist(q.x,q.y,player.x,player.y);if(len<10){hint('Покажи направление чуть дальше');return}const dx=(q.x-player.x)/len,dy=(q.y-player.y)/len,[ex,ey]=spellBeamEnd(player.x,player.y,dx,dy,250);if(k==='ray'||k==='shadow')fx.push({kind:'ray',color:k==='shadow'?'#c084fa':'#fff0a8',x:player.x,y:player.y,ex,ey,end:t+.32});elementalBeam(k,player.x,player.y,ex,ey);for(const m of mobs){const x=m.x-player.x,y=m.y-player.y;if(x*dx+y*dy>=0&&x*dx+y*dy<=250&&Math.abs(x*dy-y*dx)<(m.boss?34:21)&&combatSight(player.x,player.y,m.x,m.y)){if(k==='frostline')slowEnemy(m,k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,spellText[k][2],6,22)}sparkBurst(player.x,player.y,spellText[k][2],8,21)}}
 if(k==='wave'||k==='mist'){fx.push({kind:'wave',color:k==='mist'?'#ddabff':'#ffdc9f',x:player.x,y:player.y,end:t+.45});for(const m of mobs)if(dist(m.x,m.y,player.x,player.y)<95)hit(m,spellDirectDamage(k),38)}
 if(k==='shield'||k==='veil'){shield=t+3.5+bonus(k)*1.4;aura(player.x,player.y,spellText[k][2],35);sparkBurst(player.x,player.y,spellText[k][2],14,33)}
-if(k==='spark'){const m=closestTarget();if(!m){hint('Нет цели поблизости');return}if(dist(m.x,m.y,player.x,player.y)>180||!sight(player.x,player.y,m.x,m.y)){hint('Цель далеко или за укрытием');return}arcTrail(player.x,player.y-8,m.x,m.y,'#ffec9d');hit(m,spellDirectDamage(k))}
+if(k==='spark'){const m=closestTarget();if(!m){hint('Нет цели поблизости');return}if(dist(m.x,m.y,player.x,player.y)>180||!combatSight(player.x,player.y,m.x,m.y)){hint('Цель далеко или за укрытием');return}arcTrail(player.x,player.y-8,m.x,m.y,'#ffec9d');hit(m,spellDirectDamage(k))}
 spellSound(k);cd[k]=t+cooldown(k);tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone)}
-function begin(seconds){walls=[];fields.clear();allyTarget=null;dreamWins.clear();quickDreamIndex=0;clearBoss();activeDream=null;stepPhase=0;moved=false;twilight=0;total=seconds;t=0;clock=seconds;last=0;cast='';aim=null;finger=null;target=null;kills=0;wave=1;spawnAt=3;pending=null;tip='';tipUntil=0;shield=0;inv=0;nearMed=18;cd={};mobs=[];marks=[];drops=[];fx=[];orbs=[];player.x=180;player.y=245;player.hp=100;mage=$('mage').value==='dark'?'dark':'light';slots=progression?[...learnedSlots]:[...sets[mage]];bindSlots();mode='play';resetInput();$('modal').hidden=true;$('pause').disabled=false;hint('Найди дом Лёвы под знаком ☾. Встань в большой круг на улице.',4)}
+function begin(seconds){walls=[];fields.clear();allyTarget=null;dreamWins.clear();quickDreamIndex=0;frostArmorUntil=frostArmorReady=0;clearBoss();activeDream=null;stepPhase=0;moved=false;twilight=0;total=seconds;t=0;clock=seconds;last=0;cast='';aim=null;finger=null;target=null;kills=0;wave=1;spawnAt=3;pending=null;tip='';tipUntil=0;shield=0;inv=0;nearMed=18;cd={};mobs=[];marks=[];drops=[];fx=[];orbs=[];player.x=180;player.y=245;player.hp=100;mage=$('mage').value==='dark'?'dark':'light';slots=progression?[...learnedSlots]:[...sets[mage]];bindSlots();mode='play';resetInput();$('modal').hidden=true;$('pause').disabled=false;hint('Найди дом Лёвы под знаком ☾. Встань в большой круг на улице.',4)}
 function roomPaused(){return !!net?.s?.room?.paused}
 function requestDreamPause(action){
  if(!net?.s?.room?.pauseSupported||net.s.room.completed)return false;
@@ -1031,7 +1054,7 @@ function bossRayLength(x,y,a,temporary=true){
  }
  if(map)for(const o of map.solid)clip(...o);
  else for(const o of solid)clip(o.x,o.y,o.w,o.h);
- if(temporary)for(const o of walls)if(o.end>t)clip(o.x,o.y,o.w,o.h);
+ if(temporary)for(const o of walls)if(o.end>t&&o.kind!=='thornWall')clip(o.x,o.y,o.w,o.h);
  return Math.max(0,limit);
 }
 function coveredBossBand(z){
@@ -1109,7 +1132,7 @@ function sashaVisibleSpan(x,y,u,v,length){
  const n=Math.max(1,Math.ceil(length/5));
  for(let i=1;i<=n;i++){
   const d=length*i/n,xx=x+u*d,yy=y+v*d;
-  if(blocked(xx,yy,2)||magicWallAt(xx,yy,2))return length*(i-1)/n;
+  if(blocked(xx,yy,2)||projectileWallAt(xx,yy,2))return length*(i-1)/n;
  }
  return length
 }
@@ -1311,7 +1334,7 @@ function tickBoss(dt){
   }
  }
  bossWarnings=bossWarnings.filter(z=>ambientHazard(z)||z.at>t);
- if(bossWarnings.length)return;
+ if(bossWarnings.length||b.frozenUntil>t)return;
  const d=dist(b.x,b.y,player.x,player.y),custom=SPECIAL_BOSS_ATTACKS[b.theme],seen=(custom?combatSight:sight)(b.x,b.y,player.x,player.y);
  const entry=custom?.[b.attack%custom.length],kind=entry?.[0]||['strip','web','paw','spray','paw'][b.attack%5],reach=entry?.[1]??(kind==='strip'?420:kind==='paw'?65:215);
  const beam=BOSS_STRIPS.has(kind)||['stormFork','teacherDiverge','teacherFan'].includes(kind);
@@ -1402,9 +1425,9 @@ function paintBoss(b){
  line(-2,6,2,6,'#664068',.9);ctx.restore();
 }
 let enemyShots=[],rangedCursor=0,pursuitVX=0,pursuitVY=0,patrolFieldsLeft=2;
-function clearRangedMobs(){enemyShots=[];rangedCursor=0;pursuitVX=0;pursuitVY=0}
+function clearRangedMobs(){clearSnowstorms();enemyShots=[];rangedCursor=0;pursuitVX=0;pursuitVY=0}
 const shotColors={spider:'#e0d5ff',bat:'#ff81c0',snake:'#ffb96a',bone:'#b3f2ff',alien:'#a6f97d',mirror:'#f1e475',school:'#ffae7a'};
-const shotBlocked=(x,y,r)=>blocked(x,y,r)||magicWallAt(x,y,r);
+const shotBlocked=(x,y,r)=>blocked(x,y,r)||projectileWallAt(x,y,r);
 function soloRangedTurn(m,d){
  const ready=m.rangedAim;
  if(ready){
@@ -1864,6 +1887,17 @@ function emergeProgress(m){
  if(net&&Number.isFinite(m.emerge))return clamp(m.emerge+Math.max(0,t-(net.s?.room?.elapsed??t))/GRAVE_EMERGE,0,1);
  return m.emergeUntil>t?clamp(1-(m.emergeUntil-t)/GRAVE_EMERGE,0,1):1;
 }
+function paintControlledEnemy(m){
+ paintRisingEnemy(m);
+ if(m.frozenUntil>t&&m.hp>0){
+  const r=m.boss?24:11,opacity=clamp((m.frozenUntil-t)/.17,.18,1);
+  ctx.save();ctx.globalAlpha=opacity;glow(m.x,m.y-6,r+9,'#94ddff',.63);ring(m.x,m.y+5,r+4,'#c7f7ff',2);
+  for(const sign of [-1,1]){
+   const x=m.x+sign*r*.7,y=m.y+6;line(x,y,x+sign*r*.25,y-r*1.35,'#c2f0ff',3);line(x,y,x-sign*r*.18,y-r*.8,'#e8ffff',1.2);
+  }
+  ctx.restore();
+ }
+}
 function paintRisingEnemy(m){
  const p=emergeProgress(m);
  if(p>=1){paintDreamEnemy(m);return}
@@ -1972,11 +2006,11 @@ if(!boss&&pending&&t>=spawnAt){
 if(t>nearMed){for(let i=0;i<20;i++){const x=player.x+rand(230)-115,y=player.y+rand(230)-115;if(!blocked(x,y,10)&&dist(x,y,player.x,player.y)>35){drops.push({x,y,end:t+15});break}}nearMed=t+(total===45?12:19)}
 marks=marks.filter(m=>m.end>t);stepEmbers();fx=fx.filter(m=>m.end>t);drops=drops.filter(m=>{if(m.end<t)return false;if(player.hp>0&&player.hp<100&&dist(m.x,m.y,player.x,player.y)<23){player.hp=Math.min(100,player.hp+22);hint('+22 здоровья');return false}return true});
 if(!soloHazards())return;
-localAutoAttack();tickSustained();
+localAutoAttack();tickSoloThorns();tickSustained();tickSnowstorms();
 if(boss){tickBoss(dt);return}
 if(!stepEnemyShots(dt))return;
 patrolFieldsLeft=2;
-for(let i=0;i<mobs.length;i++){const m=mobs[i];if(emergeProgress(m)<1)continue;const d=dist(m.x,m.y,player.x,player.y),seeing=sight(m.x,m.y,player.x,player.y),plan=soloPursuit(m,d,seeing);if(m.ranged&&(!plan.patrol||m.rangedAim)&&soloRangedTurn(m,d))continue;let rx=0,ry=0;for(let j=0;j<mobs.length;j++){if(i===j)continue;const b=mobs[j],a=m.x-b.x,z=m.y-b.y,s=a*a+z*z;if(s<289&&s>.03){rx+=a/17;ry+=z/17}}const trap=marks.find(z=>dist(m.x,m.y,z.x,z.y)<z.r),slow=trap?(trap.earth&&t-trap.born<1.6?0:.40):(m.chill>t?.50:1);steer(m,dt,rx,ry,plan,slow*(m.theme==='bat'?1+Math.max(0,Math.sin(t*3+m.phase))*.29:m.theme==='snake'?1+Math.sin(t*5+m.phase)*.22:m.theme==='book'?.31+1.17*Math.max(0,Math.sin(t*9.5+m.phase)):1));if(!plan.patrol&&d<21&&t>=inv&&t>=shield&&seeing&&trace(m.x,m.y,player.x,player.y,magicWallAt,1)){m.artHit={x:player.x,y:player.y,end:t+ART_ATTACK};localDamage(6+wave+(m.theme==='bone'?2:0));inv=t+.82;if(player.hp===0){finish(false);return}}}
+for(let i=0;i<mobs.length;i++){const m=mobs[i];if(emergeProgress(m)<1||m.frozenUntil>t)continue;const d=dist(m.x,m.y,player.x,player.y),seeing=sight(m.x,m.y,player.x,player.y),plan=soloPursuit(m,d,seeing);if(m.ranged&&(!plan.patrol||m.rangedAim)&&soloRangedTurn(m,d))continue;let rx=0,ry=0;for(let j=0;j<mobs.length;j++){if(i===j)continue;const b=mobs[j],a=m.x-b.x,z=m.y-b.y,s=a*a+z*z;if(s<289&&s>.03){rx+=a/17;ry+=z/17}}const trap=marks.find(z=>dist(m.x,m.y,z.x,z.y)<z.r),slow=trap?(trap.earth&&t-trap.born<1.6?0:.40):(m.chill>t?.50:1);steer(m,dt,rx,ry,plan,slow*(m.theme==='bat'?1+Math.max(0,Math.sin(t*3+m.phase))*.29:m.theme==='snake'?1+Math.sin(t*5+m.phase)*.22:m.theme==='book'?.31+1.17*Math.max(0,Math.sin(t*9.5+m.phase)):1));if(!plan.patrol&&d<21&&t>=inv&&t>=shield&&seeing&&trace(m.x,m.y,player.x,player.y,magicWallAt,1)){m.artHit={x:player.x,y:player.y,end:t+ART_ATTACK};localDamage(6+wave+(m.theme==='bone'?2:0));inv=t+.82;if(player.hp===0){finish(false);return}}}
 }
 const bounds={l:-540,r:900,u:-735,d:1225}, TILE=24, NX=60, NY=82;
 const cover=[
@@ -2153,7 +2187,7 @@ function dreamGuide(){
 function resetDreamCombat(){
  walls=[];fields.clear();allyTarget=null;
  clearBoss();
- t=0;clock=total;last=0;cast='';target=null;cd={};mobs=[];marks=[];drops=[];orbs=[];fx=[];essence=[];pending=null;kills=0;wave=1;shield=0;inv=0;spawnAt=3;nearMed=18;player.hp=100;
+ t=0;clock=total;last=0;cast='';target=null;cd={};mobs=[];marks=[];drops=[];orbs=[];fx=[];essence=[];pending=null;kills=0;wave=1;shield=0;inv=0;frostArmorUntil=frostArmorReady=0;spawnAt=3;nearMed=18;player.hp=100;
 }
 let dreamDecision=null;
 function dismissDreamAction(){
@@ -2589,7 +2623,7 @@ function roomArt(){
 function oval(x,y,a,b,col){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()}
 function line(x,y,a,b,col,w=3){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.stroke()}
 function ring(x,y,r,col,w=2){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke()}
-function hero(silhouette=false){const {x,y,face}=player,parts=net?.avatar.parts??liveSprites;if(parts.length===6){const throwPose=emberGesture(x,y,net?.s?.me?.id);drawHeroRig(x,y,throwPose?.face||(selfGearSwing()>0?(net?net.gearFace:localSwingFace)||face:face),parts,stepPhase,moved?1:0,currentGear(),selfGearSwing(),throwPose?.amount||0,silhouette);if(!silhouette&&shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}return}ctx.save();ctx.translate(x,y);if(inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.53;if(!silhouette)oval(0,9,16,7,'#242d4b99');oval(-5,8,4,6,'#edbf6a');oval(5,8,4,6,'#edbf6a');oval(0,2,10,11,mage==='dark'?'#986ada':'#fb955a');oval(-9,3,4,6,'#dc714f');oval(9,3,4,6,'#dc714f');oval(0,-9,12,13,'#ffc69b');oval(-4+face,-8,1.4,2,'#2a304a');oval(4+face,-8,1.4,2,'#2a304a');line(-1+face,-3,2+face,-3,'#b96868',1.5);oval(-1,-16,13,8,'#51a7a7');oval(-4,-23,5,5,'#88d6c8');line(-11,-12,10,-13,'#337d86',3);ctx.restore();if(!silhouette&&shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}}
+function hero(silhouette=false){const {x,y,face}=player,parts=net?.avatar.parts??liveSprites;if(parts.length===6){const throwPose=emberGesture(x,y,net?.s?.me?.id);drawHeroRig(x,y,throwPose?.face||(selfGearSwing()>0?(net?net.gearFace:localSwingFace)||face:face),parts,stepPhase,moved?1:0,currentGear(),selfGearSwing(),throwPose?.amount||0,silhouette);if(!silhouette&&frostArmorUntil>t)frostArmorGlow(x,y,frostArmorUntil-t);if(!silhouette&&shield>t&&frostArmorUntil<=t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}return}ctx.save();ctx.translate(x,y);if(inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.53;if(!silhouette)oval(0,9,16,7,'#242d4b99');oval(-5,8,4,6,'#edbf6a');oval(5,8,4,6,'#edbf6a');oval(0,2,10,11,mage==='dark'?'#986ada':'#fb955a');oval(-9,3,4,6,'#dc714f');oval(9,3,4,6,'#dc714f');oval(0,-9,12,13,'#ffc69b');oval(-4+face,-8,1.4,2,'#2a304a');oval(4+face,-8,1.4,2,'#2a304a');line(-1+face,-3,2+face,-3,'#b96868',1.5);oval(-1,-16,13,8,'#51a7a7');oval(-4,-23,5,5,'#88d6c8');line(-11,-12,10,-13,'#337d86',3);ctx.restore();if(!silhouette&&frostArmorUntil>t)frostArmorGlow(0,0,frostArmorUntil-t);if(!silhouette&&shield>t&&frostArmorUntil<=t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}}
 function spider(m){const {x,y}=m,step=Math.sin(t*19+m.phase)*2;oval(x,y+5,12,6,'#30315188');for(const side of [-1,1])for(let i=0;i<4;i++){line(x+side*5,y-5+i*3,x+side*11,y-8+i*5+(i%2?step:-step),'#3a2e57',2.5);line(x+side*11,y-8+i*5+(i%2?step:-step),x+side*14,y-6+i*5,'#583f71',2.3)}oval(x,y-3,9,9,m.flash>t?'#ffdfaa':'#8166a4');oval(x,y+1,8,6,'#b28cd1');oval(x-3,y+1,2.3,2.5,'#fff1db');oval(x+3,y+1,2.3,2.5,'#fff1db');oval(x-3,y+1,.9,1.1,'#362448');oval(x+3,y+1,.9,1.1,'#362448');if(m.id===target){ring(x,y+1,17,'#ffe08a',2.5);line(x-10,y-16,x-10+20*m.hp/m.max,y-16,'#ffd48b',2.5)}}
 function glow(x,y,r,col,a){
  const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'#00000000');
@@ -2599,7 +2633,7 @@ function polygon(x,y,r,n,col,angle=0){ctx.fillStyle=col;ctx.beginPath();for(let 
 function elementalBeam(kind,x,y,ex,ey){
  const flame=kind==='fire'||kind==='inferno', elemental=flame||['frostline','glacier','voltline','thunder'].includes(kind);
  if(elemental){const dx=ex-x,dy=ey-y,L=Math.hypot(dx,dy)||1;x+=dx/L*10;y+=dy/L*10-11;ey-=11;}
- fx.push({kind:'element',elem:kind,x,y,ex,ey,start:t,end:t+({fire:.77*2/3,inferno:.94,frostline:.58,glacier:.72,voltline:.40,thunder:.52}[kind]??.47),seed:Math.random()*10});
+ fx.push({kind:'element',elem:kind,x,y,ex,ey,start:t,end:t+({fire:.77*2/3,inferno:.94,frostline:.70,glacier:.72,voltline:.40,thunder:.52}[kind]??.47),seed:Math.random()*10});
 }
 function paintFireStream(f,u,L){
  const heavy=f.elem==='inferno',half=heavy?37:28;
@@ -2749,11 +2783,91 @@ function paintEmberImpact(f){
  }
  ctx.restore()
 }
+function frostRayReach(x,y,dx,dy,max){
+ let clear=0;
+ for(let i=1;i<=Math.ceil(max/4);i++){
+  const d=Math.min(max,i*4);
+  if(shotBlocked(x+dx*d,y+dy*d,3))break;
+  clear=d;
+ }
+ return clear;
+}
+function pushFrostMob(m,dx,dy,length){
+ const n=Math.ceil(length/4);
+ for(let i=0;i<n;i++){
+  const x=m.x+dx*length/n,y=m.y+dy*length/n;
+  if(blocked(x,y,7)||magicWallAt(x,y,7))break;
+  m.x=x;m.y=y;
+ }
+}
+function freezeEnemy(m,duration){
+ if(!duration||m.gone||m.hp<=0||t<(m.freezeReady||0)||emergeProgress(m)<1)return false;
+ const seconds=Math.min(m.boss?.65:2,duration);
+ m.frozenUntil=t+seconds;m.freezeReady=m.frozenUntil+(m.boss?4.5:.85);return true;
+}
+let snowstorms=[];
+function clearSnowstorms(){snowstorms=[]}
+function activateSnowstorm(q){
+ const v=catalog.glacier,scale=progression?rankScale('glacier'):1;
+ if(snowstorms.length||dist(player.x,player.y,q.x,q.y)>v.range||shotBlocked(q.x,q.y,5)||!combatSight(player.x,player.y,q.x,q.y)){hint('Выбери свободную точку ближе');return false;}
+ snowstorms.push({kind:'glacier',x:q.x,y:q.y,radius:v.radius,start:t,end:t+v.duration,next:t+.45,seen:new Set(),scale});
+ return true;
+}
+function tickSnowstorms(){
+ snowstorms=snowstorms.filter(z=>z.end>t);
+ const v=catalog.glacier;
+ for(const z of snowstorms){
+  if(t<z.next)continue;
+  z.next=t+v.pulseInterval;
+  fx.push({kind:'snow-pulse',x:z.x,y:z.y,r:z.radius,start:t,end:t+.34});
+  for(const m of mobs){
+   if(m.gone||m.hp<=0||emergeProgress(m)<1||dist(m.x,m.y,z.x,z.y)>z.radius||!combatSight(z.x,z.y,m.x,m.y))continue;
+   slowEnemy(m,'glacier');hit(m,spellDirectDamage('glacier',{scale:z.scale}));
+   if(!z.seen.has(m.id)){z.seen.add(m.id);freezeEnemy(m,v.freeze);}
+  }
+ }
+ mobs=mobs.filter(m=>!m.gone);
+}
+function paintSnowstorms(){
+ if(!twilight)return;
+ const zones=net?onlineZones:snowstorms;
+ for(const z of zones){
+  if(z.kind!=='glacier'||z.end<=t)continue;
+  const r=z.radius,a=clamp(Math.min((t-z.start)*4,(z.end-t)*3),0,1);
+  ctx.save();ctx.globalAlpha=a*.78;
+  glow(z.x,z.y,r+6,'#8dcfff',.45);ring(z.x,z.y,r,'#c5f2ff',1.6);ring(z.x,z.y,r-6,'#a1dffc79',1.1);
+  // Snow really falls from above; drift is stronger at the outer edge.
+  for(let i=0;i<34;i++){
+   const h=((t-z.start)*(.65+i%4*.085)+i*.217)%1,theta=i*2.39996,rr=r*Math.sqrt((i+.6)/34);
+   const x=z.x+Math.cos(theta)*rr+Math.sin(t*5+i)*5,y=z.y+Math.sin(theta)*rr-(1-h)*42;
+   ctx.globalAlpha=a*Math.min(h*4,(1-h)*5,.79);oval(x,y,1.3+i%3*.55,1.3+i%3*.55,i%3?'#e4faff':'#ffffff');
+   if(i%5===0)line(x,y-5,x,y+1,'#b6e5ff',.75);
+  }
+  ctx.restore();
+ }
+}
+function waterWave(x,y,ex,ey){
+ if(dist(x,y,ex,ey)<4)return;
+ fx.push({kind:'water-wave',x,y,ex,ey,start:t,end:t+.55});
+}
+function paintWaterWave(f){
+ const u=clamp((t-f.start)/(f.end-f.start),0,1),len=dist(f.x,f.y,f.ex,f.ey);
+ ctx.save();ctx.translate(f.x,f.y);ctx.rotate(Math.atan2(f.ey-f.y,f.ex-f.x));
+ const x=len*(1-(1-u)*(1-u)),r=9+22*Math.sin(Math.PI*Math.min(.92,u));
+ ctx.globalAlpha=(1-u)*.77;
+ ctx.beginPath();ctx.moveTo(Math.max(0,x-19),-r);ctx.quadraticCurveTo(x+Math.min(11,len-x),-r*.56,x,0);ctx.quadraticCurveTo(x+Math.min(11,len-x),r*.56,Math.max(0,x-19),r);
+ ctx.strokeStyle='#4eb6e6';ctx.lineWidth=7;ctx.stroke();
+ ctx.strokeStyle='#d5fcf9';ctx.lineWidth=2;ctx.stroke();
+ for(let i=0;i<14;i++){const y=(i/13-.5)*r*1.8;oval(Math.max(0,x-(i%4)*4),y+Math.sin(i*31+u*16)*2,1.8+i%3*.5,1.2,'#b8f5ff');}
+ ctx.restore();
+}
 function drawMagic(){
  for(const p of orbs)if(t>=p.born&&t<p.end)paintEmberFlight(p);
  for(const f of fx){
   if(f.kind==='ember-impact'){paintEmberImpact(f);continue}
   if(f.kind==='gear-strike'){paintGearStrike(f);continue}
+  if(f.kind==='water-wave'){paintWaterWave(f);continue}
+  if(f.kind==='snow-pulse'){const u=clamp((t-f.start)/(f.end-f.start),0,1);ctx.save();ctx.globalAlpha=(1-u)*.68;ring(f.x,f.y,f.r*(.75+u*.25),'#e3f7ff',1.8);ctx.restore();continue}
   if(f.kind==='life-gain'){
    const u=clamp((t-f.start)/(f.end-f.start),0,1),y=f.y-64-25*u;
    ctx.save();ctx.globalAlpha=Math.min(1,(1-u)*2.7);ctx.textAlign='center';ctx.font='bold 17px system-ui';ctx.lineWidth=3.5;ctx.strokeStyle='#25132f';ctx.fillStyle='#f8baff';ctx.strokeText(f.text,f.x,y);ctx.fillText(f.text,f.x,y);ctx.restore();continue;
@@ -2803,7 +2917,7 @@ paintSpawnWarnings();
 for(const m of marks){oval(m.x,m.y,m.r,m.r,m.earth?'#95e7884d':'#73deff4d');ring(m.x,m.y,m.r,m.earth?'#c5f298':'#97efff',2);ctx.fillStyle='#b9f6ff';ctx.font='25px system-ui';ctx.textAlign='center';ctx.fillText(m.earth?'✿':'❄',m.x,m.y+8)}
 for(const d of drops){oval(d.x,d.y,9,9,'#275e61');ring(d.x,d.y,9,'#a0f5ba');line(d.x-4,d.y,d.x+4,d.y,'#a0f5ba');line(d.x,d.y-4,d.x,d.y+4,'#a0f5ba')}
 if(aim&&cast){const v=catalog[cast],ground=sp[cast][3]==='ground',d=dist(player.x,player.y,aim.x,aim.y),reach=v.range|| (ground?160:250),col=d>reach&&ground?'#ffac92':'#a5f6ff';ctx.setLineDash([6,5]);if(v.mode==='wall'){const wide=Math.abs(aim.y-player.y)>Math.abs(aim.x-player.x),rx=wide?48:7,ry=wide?7:48;ctx.strokeStyle=col;ctx.strokeRect(aim.x-rx,aim.y-ry,rx*2,ry*2)}else if(ground)ring(aim.x,aim.y,v.radius||(v.mode==='blink'?15:cast==='ember'?55:59),col);else if(d>4)line(player.x,player.y,player.x+(aim.x-player.x)/d*reach,player.y+(aim.y-player.y)/d*reach,col);ctx.setLineDash([])}
-paintGroundHazards();paintSpellZones();paintBossAttacks();paintRangedMobs();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y),visiblePeers=[];const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintRisingEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintRisingEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside){visiblePeers.push(p);sprites.push([p.sy,()=>paintPeer(p)]);}}sprites.push([player.y,()=>{hero();if(net?.s?.me?.auraBoost)paintBoostHalo(player.x,player.y);if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);
+paintGroundHazards();paintSpellZones();paintSnowstorms();paintBossAttacks();paintRangedMobs();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y),visiblePeers=[];const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintControlledEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintControlledEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside){visiblePeers.push(p);sprites.push([p.sy,()=>paintPeer(p)]);}}sprites.push([player.y,()=>{hero();if(net?.s?.me?.auraBoost)paintBoostHalo(player.x,player.y);if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);
 const townDepth=inHolidayTown()?globalThis.NightmareHolidayTown?.treeSprites?.(ctx,{cam,now:t,player}):null;
 if(townDepth)sprites.push(...townDepth);
 sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
@@ -3058,8 +3172,8 @@ function drawHeroRig(x,y,face,parts=liveSprites,phase=stepPhase,pace=moved?1:0,e
 const branchNames={fire:'Огонь',ice:'Вода и лёд',earth:'Земля и растения',storm:'Электричество',light:'Свет',dark:'Тьма'};
 const trees={
  fire:[['firefly','fire'],['scatterfire','ember'],['inferno','fireOrbit','fireTrail'],['fireWall']],
- ice:[['ice'],['frostRing','shards'],['glacier','frostline']],
- earth:[['earth','thorn'],['stoneWall','thornWall'],['quake']],
+ ice:[['frostline','ice'],['frostRing','shards'],['glacier','frostArmor']],
+ earth:[['earth','thorn'],['stoneWall','thornWall','bloomField'],['quake','lifeTree']],
  storm:[['staticTap','spark'],['blink','chain','stormBurst'],['voltline','stormCharge','stormCloud'],['thunder']],
  light:[['ray'],['shield'],['wave','heal'],['sunbeam','dawn'],['sanctuary','renewal'],['rebirth']],
  dark:[['shadow'],['veil'],['siphon','darkMercy','mist','dash'],['bloodRing','dusk','nightstep'],['eclipse'],['soulRecall']]
@@ -3163,7 +3277,15 @@ function renderTree(){
  }
  const area=$('treeBranches');area.replaceChildren();
  area.append(ui('h3','school-title',branchNames[branch]));
- if(branch==='light'||branch==='dark')area.append(ui('p','school-guide',branch==='light'?'Лечение себя, союзника и всей группы.':'Вампиризм возвращает часть урона себе. Командное воскрешение открывается в конце ветки.'));
+ const branchGuide={
+  fire:'Мощные залпы и взрывы. После сильного удара нужно дольше ждать отката.',
+  ice:'Контроль: замедляй, замораживай и отталкивай врагов. Морозная броня ненадолго защищает команду.',
+  earth:'Перекрывай пути стенами и колючками. Цветок и дерево лечат живых союзников в зелёном круге.',
+  storm:'Частые разряды с коротким откатом: стабильный урон между большими залпами.',
+  light:'Лечение себя, союзника и всей группы. Воскрешение открывается в конце ветки.',
+  dark:'Вампиризм возвращает часть урона себе. Командное воскрешение открывается в конце ветки.'
+ };
+ if(branchGuide[branch])area.append(ui('p','school-guide',branchGuide[branch]));
  for(const [i,row] of trees[branch].entries()){
   if(i)area.append(ui('div','tree-arrow','↓'));
   const line=ui('div','tree-row');
@@ -3193,7 +3315,7 @@ function renderTree(){
  detail.append(actions);area.append(detail)
 }
 function starterOptions(){
- return [mage==='dark'?'shadow':'ray','firefly','fire','ice','earth','thorn','spark','staticTap'];
+ return [mage==='dark'?'shadow':'ray','firefly','fire','frostline','ice','earth','thorn','spark','staticTap'];
 }
 function applyStarterDraft(){
  if(!starterPending()||!skillMenuAllowed()||!treeOpen||net?.training||!starterDraft)return false;
@@ -3255,13 +3377,14 @@ function returnCareer(){
  walls=[];fields.clear();allyTarget=null;closeTree();mode='play';twilight=0;clock=total;t=0;cast='';target=null;cd={};mobs=[];marks=[];drops=[];orbs=[];fx=[];essence=[];pending=null;kills=0;player.x=180;player.y=245;player.hp=100;$('modal').hidden=true;$('pause').disabled=false;last=0;
 }
 function closestTarget(limit=180){
- const selected=mobs.find(m=>m.id===target&&!m.gone);if(selected&&dist(player.x,player.y,selected.x,selected.y)<limit&&sight(player.x,player.y,selected.x,selected.y))return selected;
- let best=null,near=limit;for(const m of mobs){if(m.gone)continue;const d=dist(m.x,m.y,player.x,player.y);if(d<near&&sight(player.x,player.y,m.x,m.y)){best=m;near=d}}
+ const selected=mobs.find(m=>m.id===target&&!m.gone);if(selected&&dist(player.x,player.y,selected.x,selected.y)<limit&&combatSight(player.x,player.y,selected.x,selected.y))return selected;
+ let best=null,near=limit;for(const m of mobs){if(m.gone)continue;const d=dist(m.x,m.y,player.x,player.y);if(d<near&&combatSight(player.x,player.y,m.x,m.y)){best=m;near=d}}
  if(best)target=best.id;return best;
 }
 function bonus(k){return progression?Math.max(0,allocation(k).power-1)*.62:0}
 
-function magicWallAt(x,y,r=0){return walls.some(o=>o.end>t&&(x-clamp(x,o.x,o.x+o.w))**2+(y-clamp(y,o.y,o.y+o.h))**2<=r*r)}
+function magicWallAt(x,y,r=0,projectiles=false){return walls.some(o=>o.end>t&&(!projectiles||o.kind!=='thornWall')&&(x-clamp(x,o.x,o.x+o.w))**2+(y-clamp(y,o.y,o.y+o.h))**2<=r*r)}
+const projectileWallAt=(x,y,r=0)=>magicWallAt(x,y,r,true);
 function trace(x,y,a,b,block,r=0){const n=Math.max(1,Math.ceil(dist(x,y,a,b)/4));for(let i=1;i<=n;i++)if(block(x+(a-x)*i/n,y+(b-y)*i/n,r))return false;return true}
 function addWall(q,v,k){
  const x=player.x,y=player.y,dx=q.x-x,dy=q.y-y;
@@ -3273,6 +3396,7 @@ function addWall(q,v,k){
  if(walls.length>=14||walls.some(o=>overlap(o,r,10))||solids.some(o=>overlap(o,r,2))||
   [r.x,r.x+w].some(x=>[r.y,r.y+h].some(y=>blocked(x,y,4)))||
   mobs.some(m=>!m.gone&&m.hp>0&&m.x>r.x-9&&m.x<r.x+w+9&&m.y>r.y-9&&m.y<r.y+h+9))return false;
+ if(k==='thornWall'){r.contactDamage=v.damage*rankScale(k);r.ready=new Map()}
  walls.push(r);fields.clear();aura(q.x,q.y,spellText[k][2],34);return true;
 }
 function showLifesteal(x,y,gain,own){
@@ -3284,13 +3408,33 @@ function showLifesteal(x,y,gain,own){
   hint('Вампиризм: +'+value+' здоровья',1.8);
  }
 }
+const frostArmorRadius=(career=true)=>catalog.frostArmor.radius+(career?8*Math.max(0,allocation('frostArmor').power-1):0);
+let frostArmorUntil=0,frostArmorReady=0;
+function frostArmorGlow(x,y,remaining){
+ if(!(remaining>0))return;
+ ring(x,y-8,27,'#91e4ff',2.2);ring(x,y-8,22,'#d7f9ff99',1.2);
+ for(let i=0;i<6;i++){const a=i*Math.PI/3+t*1.35;polygon(x+Math.cos(a)*25,y-8+Math.sin(a)*25,3,4,'#e1faff',Math.PI/4)}
+}
+function frostArmorCanCast(){return twilight&&mode==='play'&&player.hp>0&&t>=frostArmorReady&&!rewardPhase()}
 function newMagic(k,q){
+ if(k==='frostArmor'){
+  if(!frostArmorCanCast())return false;
+  const {duration,reapply}=catalog.frostArmor,radius=frostArmorRadius();
+  shield=Math.max(shield,t+duration);frostArmorUntil=t+duration;frostArmorReady=t+reapply;
+  aura(player.x,player.y,'#9bdefb',radius);sparkBurst(player.x,player.y,'#e4faff',10,35);
+  return true;
+ }
  const v=catalog[k];if(!v?.mode)return null;
  const x=player.x,y=player.y,col=spellText[k][2],mode=v.mode, scale=rankScale(k),d=dist(x,y,q.x,q.y);
- const near=(m,a,b,r)=>!!m&&!m.gone&&m.hp>0&&dist(m.x,m.y,a,b)<r&&sight(a,b,m.x,m.y)&&(!v.lifesteal||emergeProgress(m)>=1&&trace(a,b,m.x,m.y,magicWallAt,1))&&(k!=='stormBurst'||trace(a,b,m.x,m.y,magicWallAt,1));
- let removed=0;const strike=m=>{
+ const near=(m,a,b,r)=>!!m&&!m.gone&&m.hp>0&&dist(m.x,m.y,a,b)<r&&sight(a,b,m.x,m.y)&&(!v.lifesteal||emergeProgress(m)>=1)&&(!(mode==='target'||mode==='line'||v.lifesteal||k==='stormBurst')||trace(a,b,m.x,m.y,projectileWallAt,1));
+ let removed=0,push=null;const strike=m=>{
+  if(emergeProgress(m)<1||m.gone||m.hp<=0)return;
   if(v.slow)slowEnemy(m,k);
   if(v.damage){const before=Math.max(0,m.hp);hit(m,spellDirectDamage(k,{scale}));removed+=before-Math.max(0,m.hp);}
+  if(m.hp>0){
+   if(push&&!m.boss)pushFrostMob(m,...push);
+   freezeEnemy(m,v.freeze);
+  }
  };
  if(mode==='target'){
   let m;
@@ -3304,17 +3448,30 @@ function newMagic(k,q){
   else arcTrail(x,y-7,m.x,m.y,col);
   strike(m);
  }else if(mode==='line'){
+  if(v.frost){
+   if(d<9){hint('Покажи направление чуть дальше');return false;}
+   const dx=(q.x-x)/d,dy=(q.y-y)/d,L=frostRayReach(x,y,dx,dy,v.range);
+   if(v.push)push=[dx,dy,v.push];
+   if(k==='shards')waterWave(x,y,x+dx*L,y+dy*L);
+   else elementalBeam(k,x,y,x+dx*L,y+dy*L);
+   for(const m of mobs){
+    const a=m.x-x,b=m.y-y,off=a*dx+b*dy;
+    if(!m.gone&&m.hp>0&&off>0&&off<=L&&Math.abs(a*dy-b*dx)<v.width+(m.boss?9:0)&&trace(x,y,m.x,m.y,shotBlocked,3))strike(m);
+   }
+  }else{
   if(d<9){hint('Покажи направление чуть дальше');return false}
   const dx=(q.x-x)/d,dy=(q.y-y)/d;
-  elementalBeam(({inferno:'inferno',glacier:'glacier',thunder:'thunder',sunbeam:'ray',dusk:'shadow'})[k]||'ray',x,y,x+dx*v.range,y+dy*v.range);
+  const [ex,ey]=spellBeamEnd(x,y,dx,dy,v.range);
+  elementalBeam(({inferno:'inferno',glacier:'glacier',thunder:'thunder',sunbeam:'ray',dusk:'shadow'})[k]||'ray',x,y,ex,ey);
   for(const m of mobs){const a=m.x-x,b=m.y-y;if(near(m,x,y,v.range+18)&&a*dx+b*dy>0&&a*dx+b*dy<=v.range&&Math.abs(a*dy-b*dx)<v.width+(m.boss?13:0))strike(m)}
+  }
  }else if(mode==='selfArea'||mode==='point'){
   const self=mode==='selfArea',a=self?x:q.x,b=self?y:q.y;
   if(!self&&(d>v.range||!sight(x,y,a,b))){hint('Коснись свободной точки ближе');return false}
   aura(a,b,col,v.radius);sparkBurst(a,b,col,mode==='point'?20:28,v.radius);
   if(k==='scatterfire')for(let i=0;i<12;i++){const u=i*Math.PI/6;fx.push({kind:'dart',x,y,ex:x+Math.cos(u)*v.radius,ey:y+Math.sin(u)*v.radius,color:col,start:t,end:t+.34})}
   if(k==='stormBurst')castRadialStorm(a,b,v.radius);
-  for(const m of mobs)if(near(m,a,b,v.radius))strike(m);
+  for(const m of mobs)if(near(m,a,b,v.radius)&&(!v.freeze||combatSight(a,b,m.x,m.y)))strike(m);
  }else if(mode==='wall'){
   if(d<22||d>v.range||!combatSight(x,y,q.x,q.y)||!addWall(q,v,k)){hint('Выбери свободное место чуть дальше');return false}
  }else if(mode==='blink'){
@@ -3333,6 +3490,16 @@ function newMagic(k,q){
   showLifesteal(x,y,gain,true);
  }
  return true;
+}
+function tickSoloThorns(){
+ for(const w of walls){
+  if(w.kind!=='thornWall'||w.end<=t)continue;
+  for(const m of mobs){
+   if(m.gone||m.hp<=0||emergeProgress(m)<1||t<(w.ready.get(m.id)||0))continue;
+   if((m.x-clamp(m.x,w.x,w.x+w.w))**2+(m.y-clamp(m.y,w.y,w.y+w.h))**2>100)continue;
+   w.ready.set(m.id,t+1);hit(m,w.contactDamage);sparkBurst(m.x,m.y,'#9dea7e',5,17);
+  }
+ }
 }
 function drawWalls(){
  for(const o of walls){
@@ -3712,7 +3879,7 @@ function applySnapshot(s,received=performance.now(),rtt=0){
   const prev=new Map(mobs.map(m=>[m.id,m]));
   mobs=room.mobs.map(m=>{
    const prior=prev.get(m.id),swing=m.swing,aim=m.rangedAim;
-   return {...m,rangedAim:Array.isArray(aim)?{x:aim[0],y:aim[1],end:room.elapsed+aim[2]}:null,art:prior?.art,artHit:Array.isArray(swing)?{x:swing[0],y:swing[1],end:room.elapsed+swing[2]}:null,flash:(prior?.hp??m.hp)>m.hp?t+.15:prior?.flash||0};
+   return {...m,frozenUntil:room.elapsed+(m.frozen||0),rangedAim:Array.isArray(aim)?{x:aim[0],y:aim[1],end:room.elapsed+aim[2]}:null,art:prior?.art,artHit:Array.isArray(swing)?{x:swing[0],y:swing[1],end:room.elapsed+swing[2]}:null,flash:(prior?.hp??m.hp)>m.hp?t+.15:prior?.flash||0};
   });
   const activeIds=new Set(mobs.map(m=>m.id));
   for(const id of n.actors.keys())if(!activeIds.has(id))n.actors.delete(id);
@@ -3727,7 +3894,7 @@ function applySnapshot(s,received=performance.now(),rtt=0){
   for(const f of room.effects)if(f.id>n.fxId){n.fxId=f.id;showOnlineSpell(f);}
  }else{boss=null;mobs=[];drops=[];enemyShots=[];bossWarnings=[];bossImpacts=[];groundHazards=[];onlineZones=[];}
  cd=Object.fromEntries(Object.entries(s.cooldowns).map(([k,v])=>[k,t+v]));
- shield=t+s.shield;playerSlowUntil=t+(Number(s.me.slow)||0);
+ shield=t+s.shield;frostArmorUntil=t+(Number(s.me.frostArmor)||0);playerSlowUntil=t+(Number(s.me.slow)||0);
  const here=new Set(s.players.map(p=>p.id));
  for(const id of n.peers.keys())if(!here.has(id))n.peers.delete(id);
  for(const p of s.players)trackRemote(n,p,sec,received/1000);
@@ -3769,6 +3936,21 @@ function showOnlineSpell(f){
   return
  }
  if(f.spell==='gear-pulse'){showGearPulse(f);return;}
+ if(f.spell==='frostArmor'){if(soundFresh)spellSound(f.spell,x,y);aura(x,y,'#9bdefb',f.radius||110);sparkBurst(x,y,'#e4faff',10,35);return;}
+ if(f.spell==='bloomField'||f.spell==='lifeTree'){
+  if(f.pulse){
+   for(const id of f.healedIds||[]){
+    const q=id===net?.s?.me.id?player:net?.peers.get(id);
+    if(q)aura(q.sx??q.x,q.sy??q.y,'#c7ffa0',23,'heal');
+   }
+  }else if(soundFresh){spellSound(f.spell,f.x,f.y);aura(f.x,f.y,'#b8f795',26);}
+  return;
+ }
+ if(f.spell==='glacier'){
+  if(f.pulse)fx.push({kind:'snow-pulse',x:f.x,y:f.y,r:f.radius||69,start:t,end:t+.34});
+  else if(soundFresh)spellSound(f.spell,f.x,f.y);
+  return;
+ }
  if(f.spell==='stormCloud'){
   if(f.pulse){const z=onlineZones.find(z=>z.id===f.zoneId);if(z)z.pulseUntil=t+.3;paintCloudBolts(f.x,f.y,(f.targets||[]).map(id=>mobs.find(m=>m.id===id)).filter(Boolean));}
   else {if(soundFresh)spellSound(f.spell,f.x,f.y);aura(f.x,f.y,'#b2b3ff',26);}
@@ -3795,6 +3977,12 @@ function showOnlineSpell(f){
   if(t-at<.66)launchEmber(f.x,f.y,f.ox,f.oy,true,at,caster);
   return
  }
+ if(k==='shards'||k==='frostline'){
+  const a=Math.atan2(f.y-f.oy,f.x-f.ox),d=f.range??catalog[k].range;
+  const ex=f.endX??(f.ox+Math.cos(a)*d),ey=f.endY??(f.oy+Math.sin(a)*d);
+  if(k==='shards')waterWave(f.ox,f.oy,ex,ey);else elementalBeam(k,f.ox,f.oy,ex,ey);
+  return;
+ }
  const col=spellText[k][2], origin={x:f.ox,y:f.oy};
  if(catalog[k]?.mode){const entry=catalog[k],r=f.radius||entry.radius||32;
    if(entry.mode==='reviveTarget'){
@@ -3803,7 +3991,7 @@ function showOnlineSpell(f){
     }
     return;
    }
-   if(entry.mode==='line'){const a=Math.atan2(f.y-f.oy,f.x-f.ox),d=f.range||entry.range;return elementalBeam(({inferno:'inferno',glacier:'glacier',thunder:'thunder',sunbeam:'ray',dusk:'shadow'})[k]||'ray',f.ox,f.oy,f.ox+Math.cos(a)*d,f.oy+Math.sin(a)*d)}
+   if(entry.mode==='line'){const a=Math.atan2(f.y-f.oy,f.x-f.ox),d=f.range||entry.range,[ex,ey]=spellBeamEnd(f.ox,f.oy,Math.cos(a),Math.sin(a),d);return elementalBeam(({inferno:'inferno',glacier:'glacier',thunder:'thunder',sunbeam:'ray',dusk:'shadow'})[k]||'ray',f.ox,f.oy,ex,ey)}
    if(f.lifesteal>0){
     const q=f.caster===net?.s?.me.id?player:net?.peers.get(f.caster);
     if(q)showLifesteal(q.sx??q.x,q.sy??q.y,f.lifesteal,q===player);
@@ -3815,7 +4003,7 @@ function showOnlineSpell(f){
    aura(f.x,f.y,col,r);sparkBurst(f.x,f.y,col,15,r);return;
  }
  if(v[3]==='line'){
-   const a=Math.atan2(f.y-f.oy,f.x-f.ox), ex=f.ox+Math.cos(a)*230, ey=f.oy+Math.sin(a)*230;
+   const a=Math.atan2(f.y-f.oy,f.x-f.ox),[ex,ey]=spellBeamEnd(f.ox,f.oy,Math.cos(a),Math.sin(a),230);
   if(['ray','shadow','fire','frostline','voltline'].includes(k))elementalBeam(k,f.ox,f.oy,ex,ey);
   else arcTrail(f.ox,f.oy,ex,ey,col);
  }else if(v[3]==='target')arcTrail(f.ox,f.oy,f.x,f.y,col);
@@ -3870,10 +4058,10 @@ function trackRemote(n,p,sec,now){
    prior.samples.push(sample);
    if(prior.samples.length>10)prior.samples.shift();
   }
-  prior.hp=p.hp;prior.name=p.name||prior.name;prior.equipment=p.equipment?activeEquipment(p.equipment):null;prior.auraBoost=p.auraBoost||0;return;
+  prior.hp=p.hp;prior.name=p.name||prior.name;prior.equipment=p.equipment?activeEquipment(p.equipment):null;prior.auraBoost=p.auraBoost||0;prior.frostArmorUntil=t+(Number(p.frostArmor)||0);return;
  }
  const look=characterLook(p.look,(p.color||0)*13);
- n.peers.set(p.id,{id:p.id,name:p.name,hp:p.hp,sx:p.x,sy:p.y,equipment:p.equipment?activeEquipment(p.equipment):null,auraBoost:p.auraBoost||0,face:p.face||1,phase:0,pace:0,samples:[sample],look,rig:decodedRig(look)});
+ n.peers.set(p.id,{id:p.id,name:p.name,hp:p.hp,sx:p.x,sy:p.y,equipment:p.equipment?activeEquipment(p.equipment):null,auraBoost:p.auraBoost||0,frostArmorUntil:t+(Number(p.frostArmor)||0),face:p.face||1,phase:0,pace:0,samples:[sample],look,rig:decodedRig(look)});
 }
 function trackEnemy(n,m,time){
  let q=n.actors.get(m.id);
@@ -3968,6 +4156,7 @@ function paintPeer(p){
  if(parts.length===6){const throwPose=emberGesture(x,y,p.id);drawHeroRig(x,y,throwPose?.face||(p.swingUntil>performance.now()?p.swingFace||p.face:p.face),parts,p.phase,p.pace,p.equipment,p.swingUntil?clamp((p.swingUntil-performance.now())/270,0,1):0,throwPose?.amount||0);}
  else{oval(x,y+5,16,5,'#20294077');oval(x,y-23,16,23,'#8c87a155');}
  if(p.auraBoost)paintBoostHalo(x,y);
+ if(p.hp>0&&p.frostArmorUntil>t)frostArmorGlow(x,y,p.frostArmorUntil-t);
  if(p.id===allyTarget)ring(x,y-20,20,'#bfeeb5',2);
  ctx.restore();
 }
@@ -4064,7 +4253,7 @@ function gearBonus(meta,id=meta.id??'t'+meta.tier+'-'+meta.slot){
 function armorSum(e){
  return Object.keys(GEAR_SLOTS).reduce((sum,slot)=>sum+(statsForGear(e?.[slot]?.kind??e?.[slot])?.armor||0),0);
 }
-function localDamage(amount){soundAt('impact',{element:'earth'},player.x,player.y,140,.68);player.hp=Math.max(0,player.hp-amount*(1-Math.min(30,armorSum(localGear?.equipped))/100));}
+function localDamage(amount){if(frostArmorUntil>t)return;soundAt('impact',{element:'earth'},player.x,player.y,140,.68);player.hp=Math.max(0,player.hp-amount*(1-Math.min(30,armorSum(localGear?.equipped))/100));}
 const GEAR_LOCAL='nightmare-solo-gear:v1';
 const startingStash={x:180,y:245,r:42};
 let inventoryOpen=false,gearTab='bag',gearSelected=null,lootBookTier=1,localGear=null,localPractice=false,localDropLayers={city:[],dream:[]},localSwingAt=0,localSwingEnd=0,localSwingFace=0,localGearNext={},gearUid=0,practiceFilter='hand',practiceAffinity='all',practicePreview=null,practiceCity=false,localGearHealAt=0;
@@ -4518,13 +4707,25 @@ function paintElementPulse(f){
 const SUSTAIN_SPECS={
  stormCharge:{interval:1.1,radius:120},
  stormCloud:{interval:1,radius:65},
+ bloomField:{interval:1,radius:52},
+ lifeTree:{interval:1,radius:67},
  fireOrbit:{interval:.85,radius:60},
  fireTrail:{interval:.75,radius:21},
  fireWall:{interval:.7,radius:14}
 };
 let localZones=[],localTrail=null,onlineZones=[],sustainKey=0;
 function clearSustained(){localZones=[];localTrail=null;onlineZones=[]}
-function combatSight(x,y,xx,yy){return sight(x,y,xx,yy)&&trace(x,y,xx,yy,magicWallAt,1)}
+function combatSight(x,y,xx,yy){return sight(x,y,xx,yy)&&trace(x,y,xx,yy,projectileWallAt,1)}
+function spellBeamEnd(x,y,dx,dy,length){
+ const n=Math.max(1,Math.ceil(length/4));
+ for(let i=1;i<=n;i++){
+  const d=length*i/n;
+  if(blocked(x+dx*d,y+dy*d,2)||projectileWallAt(x+dx*d,y+dy*d,2)){
+   length*=((i-1)/n);break;
+  }
+ }
+ return [x+dx*length,y+dy*length];
+}
 function activateSustained(k,q){
  const rules=SUSTAIN_SPECS[k];if(!rules)return null;
  const v=catalog[k],x=player.x,y=player.y, power=rankScale(k);
@@ -4541,13 +4742,13 @@ function activateSustained(k,q){
   localZones.push({id:++sustainKey,kind:k,x:q.x-dx*left,y:q.y-dy*left,wx:q.x+dx*right,wy:q.y+dy*right,radius:rules.radius,start:t,end:t+v.duration,next:t,rules,power});
   aura(q.x,q.y,'#ff9c64',28);return true
  }
- if(k==='stormCloud'){
-  if(dist(x,y,q.x,q.y)>v.range||blocked(q.x,q.y,5)||magicWallAt(q.x,q.y,4)||!combatSight(x,y,q.x,q.y)){
-   hint('Выбери открытую точку для облака');return false;
+ if(k==='stormCloud'||v.heal){
+  if(dist(x,y,q.x,q.y)>v.range||blocked(q.x,q.y,5)||magicWallAt(q.x,q.y,4)||!sight(x,y,q.x,q.y)){
+   hint(v.heal?'Выбери свободную точку для лечения':'Выбери открытую точку для облака');return false;
   }
   if(localZones.some(z=>z.kind===k&&z.end>t))return false;
   localZones.push({id:++sustainKey,kind:k,x:q.x,y:q.y,radius:rules.radius,start:t,end:t+v.duration,next:t+.45,rules,power});
-  aura(q.x,q.y,'#b2b3ff',26);return true;
+  aura(q.x,q.y,v.heal?'#b8f795':'#b2b3ff',26);return true;
  }
  if(k==='fireTrail'){
   localTrail={x,y,next:t+.45,end:t+v.duration,power,ticks:new Map()};
@@ -4575,11 +4776,18 @@ function tickSustained(){
   if(z.owner==='self'){z.x=player.x;z.y=player.y;}
   const def=catalog[z.kind],rules=SUSTAIN_SPECS[z.kind];if(t<z.next)continue;
   z.next=t+(z.kind==='fireTrail'?.18:rules.interval);
+  if(def?.heal){
+   if(player.hp>0&&player.hp<100&&dist(player.x,player.y,z.x,z.y)<=z.radius&&sight(z.x,z.y,player.x,player.y)){
+    player.hp=Math.min(100,player.hp+def.heal*z.power);
+    aura(player.x,player.y,'#c7ffa0',23,'heal');z.pulseUntil=t+.3;
+   }
+   continue;
+  }
   const candidates=[];
   for(const m of mobs){
    if(m.gone||m.hp<=0)continue;
    const q=z.kind==='fireWall'?closestSegmentPoint(m,z):z;
-   if(dist(m.x,m.y,q.x,q.y)>z.radius||!combatSight(q.x,q.y,m.x,m.y))continue;
+   if(dist(m.x,m.y,q.x,q.y)>z.radius||!(z.kind==='stormCharge'?combatSight:sight)(q.x,q.y,m.x,m.y))continue;
    if(z.kind==='fireTrail'&&localTrail&&(localTrail.ticks.get(m.id)||0)>t)continue;
    candidates.push(m);
   }
@@ -4628,6 +4836,22 @@ function paintSpellZones(){
   }else if(z.kind==='fireOrbit'){
    line(x-4,y,x+4,y,'#ff844a',2);ring(x,y,r,'#ff865575',2.2);
    for(let i=0;i<10;i++){const a=t*1.9+i*2*Math.PI/10;flame(x+Math.cos(a)*r,y+Math.sin(a)*r,6,i+z.id);}
+  }else if(z.kind==='bloomField'||z.kind==='lifeTree'){
+   oval(x,y,r,r,'#54c47836');ring(x,y,r,'#91ed9bae',1.8);
+   const tree=z.kind==='lifeTree';
+   if(tree){
+    oval(x,y+5,18,8,'#28554668');
+    line(x,y+2,x+1,y-38,'#825940',7);
+    line(x,y-15,x-12,y-27,'#a78354',3);line(x,y-22,x+13,y-33,'#a78354',3);
+    oval(x-13,y-32,15,12,'#529e65');oval(x+11,y-34,18,13,'#5ca970');oval(x,y-43,16,14,'#80c979');
+    oval(x-4,y-45,10,7,'#adf196');
+   }
+   for(let i=0;i<8;i++){
+    const a=2.399*i,rr=(tree?.35:.26)+.10*(i%4),px=x+Math.cos(a)*r*rr,py=y+Math.sin(a)*r*rr;
+    line(px,py+4,px,py-4,'#529e65',1.4);
+    for(let j=0;j<4;j++)oval(px+Math.cos(j*Math.PI/2)*2.1,py-4+Math.sin(j*Math.PI/2)*2.1,2.1,2.1,i%3?'#d8ffac':'#f9db86');
+    oval(px,py-4,1.35,1.35,'#c18559');
+   }
   }else if(z.kind==='stormCloud'){
    const flash=clamp(((z.pulseUntil||0)-t)/.3,0,1);
    oval(x,y,r,r,'#696ed348');ring(x,y,r,'#b9bdffb0',1.25+flash*1.6);

@@ -82,11 +82,11 @@ preset('combo');assert.ok(sets.light.includes('ember'));assert.equal(new Set(set
 begin(45);testEnter();fire('ice',{x:player.x+40,y:player.y});const center={x:player.x+40,y:player.y};mobs.push({...center,id:891,hp:4,s:0});fire('ember',center);assert.equal(orbs.length,1);t+=.34;tick(.01);assert.equal(orbs.length,0);assert.ok(!mobs.find(m=>m.id===891));assert.ok(fx.some(f=>f.style==='steam'));
 $('mage').value='dark';preset('mobile');assert.ok(sets.dark.includes('dash'));assert.ok(!sets.dark.includes('heal'));begin(45);testEnter();const px0=player.x;fire('dash',{x:px0+100,y:player.y});assert.ok(player.x>px0+70);
 $('mage').value='light';preset('mobile');begin(45);testEnter();player.hp=46;press('heal');assert.equal(player.hp,70);
-preset('control');begin(45);testEnter();mobs.push({id:900,x:player.x+45,y:player.y,hp:5},{id:901,x:player.x+84,y:player.y,hp:5});target=900;press('chain');assert.equal(mobs.find(m=>m.id===900).hp,2);assert.equal(mobs.find(m=>m.id===901).hp,4);assert.equal(fx.filter(f=>f.kind==='arc').length,2);
+preset('control');begin(45);testEnter();mobs.push({id:900,x:player.x+45,y:player.y,hp:5},{id:901,x:player.x+84,y:player.y,hp:5});target=900;press('chain');assert.ok(Math.abs(mobs.find(m=>m.id===900).hp-2.4)<1e-8);assert.ok(Math.abs(mobs.find(m=>m.id===901).hp-4.05)<1e-8);assert.equal(fx.filter(f=>f.kind==='arc').length,2);
 // Auto-target chooses the closest visible target; manually selected still wins.
 sets.light=['spark','fire','frostline','voltline'];begin(45);testEnter();const bx=player.x,by=player.y;
-mobs=[{id:922,x:bx+36,y:by,hp:10},{id:923,x:bx+54,y:by,hp:10}];target=null;press('spark');assert.equal(target,922);assert.equal(mobs[0].hp,5.5);assert.equal(mobs[1].hp,10);
-t+=2.1;target=923;press('spark');assert.equal(mobs[1].hp,5.5);
+mobs=[{id:922,x:bx+36,y:by,hp:10},{id:923,x:bx+54,y:by,hp:10}];target=null;press('spark');assert.equal(target,922);assert.ok(Math.abs(mobs[0].hp-6.85)<1e-8);assert.equal(mobs[1].hp,10);
+t+=2.1;target=923;press('spark');assert.ok(Math.abs(mobs[1].hp-6.85)<1e-8);
 for(const k of ['fire','frostline','voltline']){fire(k,{x:player.x+105,y:player.y});assert.ok(fx.some(f=>f.kind==='element'&&f.elem===k))}
 assert.equal(sp.fire[1],'Пламя');assert.equal(sp.firefly[1],'Огонёк');
 const flame=fx.find(f=>f.elem==='fire');assert.ok(Math.abs((flame.end-flame.start)-.77*2/3)<1e-8);
@@ -106,7 +106,7 @@ assert.equal(branch,'dark');assert.equal($('treeTabs').children.length,5);
 assert.equal($('treeTabs').children.at(-1).textContent,'Тьма');assert.ok(!$('treeTabs').children.some(b=>b.textContent==='Свет'));
 skillPoints=20;assert.equal(purchase('dawn'),false);assert.equal(purchase('stoneWall'),false);
 assert.equal(purchase('firefly','haste'),false);assert.equal(purchase('firefly'),true);
-assert.equal(purchase('firefly','haste'),true);assert.equal(cooldown('firefly'),.9);
+assert.equal(purchase('firefly','haste'),true);assert.ok(Math.abs(cooldown('firefly')-1.71)<1e-8);
 assert.equal(purchase('firefly','power'),true);assert.equal(purchase('firefly','power'),true);
 assert.equal(purchase('firefly','power'),true);assert.equal(purchase('firefly','power'),false);
 assert.equal(purchase('earth'),true);assert.equal(purchase('stoneWall'),true);closeTree();testEnter();
@@ -349,8 +349,8 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
  $('quickDream').value='0';$('launchQuick').onclick();assert.equal(startNightmare(),true);
  player.x=180;player.y=245;t=10;wave=2;mobs=[{id:1761,theme:'spider',x:208,y:245,hp:12,max:12},{id:1762,theme:'spider',x:220,y:245,hp:12,max:12}];
  assert.equal(activateSustained('stormCharge',player),true);const charge=localZones[0];assert.equal(charge.end-t,7);
- t=11.2;tickSustained();assert.equal(mobs[0].hp,10.85);assert.equal(mobs[1].hp,12);
- t=12.35;tickSustained();assert.ok(Math.abs(mobs[0].hp-9.7)<1e-6);assert.equal(mobs[1].hp,12);
+ t=11.2;tickSustained();assert.equal(mobs[0].hp,11);assert.equal(mobs[1].hp,12);
+ t=12.35;tickSustained();assert.ok(Math.abs(mobs[0].hp-10)<1e-6);assert.equal(mobs[1].hp,12);
  assert.equal(activateSustained('fireOrbit',player),true);t=13.25;tickSustained();assert.equal(mobs[1].hp,11.25);
  assert.equal(activateSustained('fireTrail',player),true);t=13.8;tickSustained();assert.equal(localZones.filter(z=>z.kind==='fireTrail').length,0);
  player.x=208;t=14.4;tickSustained();assert.equal(localZones.filter(z=>z.kind==='fireTrail').length,1);
