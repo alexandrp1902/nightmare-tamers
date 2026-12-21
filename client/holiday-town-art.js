@@ -206,6 +206,19 @@ function walkLoop(g,r){
  roadFill(g,[l],1,13,'#edf2f4');roadFill(g,[l],1,6,'#d7d0ca');roadFill(g,[l],1,1,surface(g,1,'#ece2d7'));
 }
 function terrain(g,c,l,now){
+ for(const a of l.playAreas||[]){
+  if(!visible(c,a.x,a.y,a.w,a.h,20))continue;
+  // Just packed snow scuffs: these paths are walkable and render underneath objects.
+  g.save();g.globalAlpha=.30;
+  for(let k=0;k<9;k++){
+   const x=a.x+(rawSeed(a.x,k*23)*.76+.12)*a.w,y=a.y+(rawSeed(k*16,a.y)*.72+.14)*a.h;
+   ellipse(g,x,y,8+rawSeed(x,y)*16,2+rawSeed(y,x)*3,a.kind==='snowfort'?'#aec5d3':'#bdcdd6');
+  }
+  if(a.kind==='playground'){
+   for(let q=0;q<9;q++){const x=a.x+12+q*13,y=a.y+62+4*Math.sin(q*.55);ellipse(g,x,y,2,3,'#9eb6c2');}
+  }
+  g.restore();
+ }
  const wet=l.river,r=l.rink;
  if(wet){
   for(const z of wet.water||[]){
@@ -456,18 +469,43 @@ function propIndex(p){
 }
 function tree(p){
  if(p.kind==='shrub')return false;
+ if(p.kind==='playground')return true;
  const id=propIndex(p);
  return [0,1,2,3,4,5,6,7,13].includes(id)||p.kind==='statue';
 }
-function spriteGeometry(p){
- const n=propIndex(p),asset=img('prop',n);if(!asset)return null;
+const playgroundFrames=new Map();
+function playgroundImage(p,now=0){
+ const id=p.sprite,still=img('playground',id);
+ if(![0,1,2].includes(id))return still;
+ const loop=img('playground-loop',id);
+ if(!loop||!globalThis.document?.createElement||loop.naturalWidth%6!==0)return still;
+ const period=id===2?3.7:id===1?3.5:3.2;
+ const cell=Math.floor((now/period+rawSeed(p.x,p.y))%1*6),key=id+':'+cell;
+ if(!playgroundFrames.has(key)){
+  const tile=document.createElement('canvas');tile.width=loop.naturalWidth/6;tile.height=loop.naturalHeight;
+  const q=tile.getContext('2d');if(!q)return still;
+  q.drawImage(loop,cell*tile.width,0,tile.width,tile.height,0,0,tile.width,tile.height);playgroundFrames.set(key,tile);
+ }
+ return playgroundFrames.get(key);
+}
+function spriteGeometry(p,now=0){
+ const n=propIndex(p),asset=p.kind==='playground'?playgroundImage(p,now):img('prop',n);if(!asset)return null;
  const [w0,h0]=propSize[n]||[56,56],x=p.x+(p.anchorX||0),y=p.y+(p.anchorY||0);
- const fit=Math.min((p.artW||w0)/asset.naturalWidth,(p.artH||h0)/asset.naturalHeight);
- const w=asset.naturalWidth*fit,h=asset.naturalHeight*fit;
+ const aw=asset.naturalWidth||asset.width,ah=asset.naturalHeight||asset.height;
+ const fit=Math.min((p.artW||w0)/aw,(p.artH||h0)/ah);
+ const w=aw*fit,h=ah*fit;
  return {x:x-w/2,y:y-h,w,h,asset};
 }
 function yardProps(l){return l.props||[];}
 function prop(g,p,now){
+ if(p.kind==='playground'){
+  const {x,y,artW:w=65,artH:h=52,sprite:id}=p;
+  const base=p.base;
+  if(base)ellipse(g,base.x+base.w/2,base.y+base.h/2+1,base.w*.59,Math.max(2,base.h*.44),'#6c809539');
+  const f=spriteGeometry(p,now);if(f)g.drawImage(f.asset,f.x,f.y,f.w,f.h);
+  return;
+ }
+
  if(p.kind==='shrub'){
   const id=Number.isInteger(p.variant)?p.variant:Number.isInteger(p.sprite)?p.sprite:Math.floor(rawSeed(p.x,p.y)*6);
   const w=p.artW||p.w||47,h=p.artH||p.h||45;
@@ -547,7 +585,7 @@ function treeSprites(g,{cam,now=0,player,layout=globalThis.NightmareTownLayout})
   else if(player)out.push([o.y,()=>rearDoorOutline(g,o,player)]);
  }
  for(const p of [...yardProps(layout),...festival(layout)]){
-  if(tree(p)&&!p.homeId&&visible(cam,p.x,p.y,0,0,172))out.push([p.y+(p.anchorY||0),()=>prop(g,p,now),spriteGeometry(p)]);
+  if(tree(p)&&!p.homeId&&visible(cam,p.x,p.y,0,0,172))out.push([p.y+(p.anchorY||0),()=>prop(g,p,now),spriteGeometry(p,now)]);
  }
  return out;
 }

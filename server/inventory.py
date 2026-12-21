@@ -139,6 +139,7 @@ class Inventory:
         self.ground_city = []
         self.ground_winter_town = []
         self.ground_winter_town_v2 = []
+        self.ground_winter_town_v3 = []
         if self.conn is not None:
             with self.conn:
                 self.conn.execute("""CREATE TABLE IF NOT EXISTS character_inventory (
@@ -190,6 +191,8 @@ class Inventory:
     def ground(self, room, winter=False):
         if room is not None:
             return room.setdefault('item_ground', [])
+        if winter==3:
+            return self.ground_winter_town_v3
         return self.ground_winter_town_v2 if winter==2 else self.ground_winter_town if winter else self.ground_city
 
     def prune(self, now, room=None, winter=False):

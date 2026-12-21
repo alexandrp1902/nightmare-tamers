@@ -350,9 +350,9 @@ main.focus-game #inventoryToggle{top:126px}
 <script src="./ward-unique-map.js?v=7" defer></script>
 <script src="./gear-image-art.js?v=12" defer></script>
 <script src="./town-rig.js" defer></script>
-<script src="./town-layout-v2.js?v=2" defer></script>
-<script src="./holiday-town-assets.js?v=4" defer></script>
-<script src="./holiday-town-art.js?v=5" defer></script>
+<script src="./town-layout-v3.js?v=1" defer></script>
+<script src="./holiday-town-assets.js?v=5" defer></script>
+<script src="./holiday-town-art.js?v=6" defer></script>
 <script>
 'use strict';
 const gameRoot=document.querySelector('main');
@@ -1819,7 +1819,7 @@ function dreamInfo(){return dreamSites.find(d=>d.id===activeDream?.id)||firstDre
 const fallbackSchool={"bounds":{"l":-270,"r":630,"u":-440,"d":395},"spawn":{"x":170,"y":78},"solid":[[-270,-440,900,10],[-270,385,900,10],[-270,-440,10,835],[620,-440,10,835],[90,-430,10,98],[90,-246,10,132],[90,-32,10,134],[234,-430,10,105],[234,-239,10,137],[234,-16,10,118],[-260,-210,350,10],[244,-210,376,10],[-260,102,371,10],[225,102,395,10],[-153,-420,118,10],[-155,-187,120,10],[-140,-383,86,25],[-142,-145,86,23],[-219,-335,40,16],[-139,-335,40,16],[-58,-335,40,16],[-219,-285,40,16],[-139,-285,40,16],[-58,-285,40,16],[-219,-90,40,16],[-139,-90,40,16],[-58,-90,40,16],[-219,-35,40,16],[-139,-35,40,16],[-58,-35,40,16],[-219,27,40,16],[-139,27,40,16],[-58,27,40,16],[277,-372,97,15],[451,-372,112,15],[277,-301,97,15],[451,-301,112,15],[366,-254,80,24],[443,-178,155,18],[279,-114,34,19],[375,-114,34,19],[476,-114,34,19],[559,-114,34,19],[279,-57,34,19],[375,-57,34,19],[476,-57,34,19],[559,-57,34,19],[279,12,34,19],[375,12,34,19],[476,12,34,19],[559,12,34,19],[-214,202,35,16],[-214,252,35,16],[-214,303,35,16],[-156,202,35,16],[-156,252,35,16],[-156,303,35,16],[-98,202,35,16],[-98,252,35,16],[-98,303,35,16],[422,202,35,16],[422,252,35,16],[422,303,35,16],[480,202,35,16],[480,252,35,16],[480,303,35,16],[538,202,35,16],[538,252,35,16],[538,303,35,16],[-42,329,451,33]]};
 const inSchool=()=>twilight&&activeDream?.id==='school-dream';
 const schoolLayout=()=>globalThis.NightmareSchool?.layout||fallbackSchool;
-const holidayTownLayout=()=>globalThis.NightmareTownLayout?.version===2?globalThis.NightmareTownLayout:null;
+const holidayTownLayout=()=>globalThis.NightmareTownLayout?.version===3?globalThis.NightmareTownLayout:null;
 const inHolidayTown=()=>!twilight&&!!holidayTownLayout()&&(!net||net.s?.townLayout===holidayTownLayout().version);
 function paintHolidayTown(){
  if(globalThis.NightmareHolidayTown?.paint(ctx,{cam,now:t,player,sortTrees:true}))return;

@@ -32,6 +32,7 @@ DREAM_TIERS = {'spider-dream':1,'bat-dream':2,'snake-dream':3,'bone-dream':4,'mi
 SCHOOL_PATH = Path(__file__).with_name('school.json')
 TOWN_PATH = Path(__file__).with_name('town.json')
 TOWN_V2_PATH = Path(__file__).with_name('town-v2.json')
+TOWN_V3_PATH = Path(__file__).with_name('town-v3.json')
 SPELLS = WORLD['spells']
 BOOK_PATH = Path(__file__).with_name('spellbook.json')
 BOOK = json.loads(BOOK_PATH.read_text(encoding='utf-8')) if BOOK_PATH.exists() else {}
@@ -199,7 +200,8 @@ class SchoolArena:
 SCHOOL_ARENA=SchoolArena(json.loads(SCHOOL_PATH.read_text(encoding='utf-8'))) if SCHOOL_PATH.exists() else None
 TOWN_ARENA=SchoolArena(json.loads(TOWN_PATH.read_text(encoding='utf-8'))) if TOWN_PATH.exists() else None
 TOWN_V2_ARENA=SchoolArena(json.loads(TOWN_V2_PATH.read_text(encoding='utf-8'))) if TOWN_V2_PATH.exists() else None
-TOWN_ARENAS={k:v for k,v in ((1,TOWN_ARENA),(2,TOWN_V2_ARENA)) if v is not None}
+TOWN_V3_ARENA=SchoolArena(json.loads(TOWN_V3_PATH.read_text(encoding='utf-8'))) if TOWN_V3_PATH.exists() else None
+TOWN_ARENAS={k:v for k,v in ((1,TOWN_ARENA),(2,TOWN_V2_ARENA),(3,TOWN_V3_ARENA)) if v is not None}
 
 def town_arena(player,room):
     return None if room is not None else TOWN_ARENAS.get(player.get('town_ui'))
