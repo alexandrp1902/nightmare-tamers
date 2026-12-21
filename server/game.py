@@ -36,6 +36,7 @@ BOOK = json.loads(BOOK_PATH.read_text(encoding='utf-8')) if BOOK_PATH.exists() e
 
 DURATION = 300
 AMBIENT_WARNINGS = ('meteor','puddle')
+BOSS_STRIPS = ('strip','dragonBreath','iceShard','stormBolt','teacherBeam')
 MOB_ANIMATION_SWING = .36
 GRAVE_EMERGENCE = .85
 GRAVE_SPACING = 156
@@ -1109,13 +1110,32 @@ class Game:
             mob.update(grave=grave['id'],emerge_until=now+GRAVE_EMERGENCE)
         return mob
 
-    def boss_line(self,r,x,y,a,maximum):
-        blocked=arena_block(r)
-        u,v=math.cos(a),math.sin(a)
-        for depth in range(6,int(maximum)+1,6):
-            if blocked(x+u*depth,y+v*depth,4,r['walls']):
-                return max(4,depth-4)
-        return maximum
+    def boss_line(self,r,x,y,a):
+        # Ray-to-rect slab test: no stepping across thin cover or corners.
+        dx,dy=math.cos(a),math.sin(a)
+        bounds=arena_bounds(r)
+        eps=1e-10
+        end=math.inf
+        if abs(dx)>eps:
+            end=min(end,((bounds['r'] if dx>0 else bounds['l'])-x)/dx)
+        if abs(dy)>eps:
+            end=min(end,((bounds['d'] if dy>0 else bounds['u'])-y)/dy)
+        arena=r.get('arena')
+        solid=arena.solid if arena else WORLD['solid']
+        for left,top,w,h in (*solid,*(z['rect'] for z in r['walls'])):
+            near,far=0.,end
+            for p,v,low,high in ((x,dx,left,left+w),(y,dy,top,top+h)):
+                if abs(v)<=eps:
+                    if p<=low or p>=high:
+                        break
+                else:
+                    z1,z2=sorted(((low-p)/v,(high-p)/v))
+                    near,far=max(near,z1),min(far,z2)
+                    if far<=near+eps:
+                        break
+            else:
+                end=min(end,near)
+        return max(0.,end)
 
     def elemental_warnings(self,r,m,p,now):
         mx,my=m['x'],m['y']
@@ -1125,19 +1145,19 @@ class Game:
         m['cycle']+=1
         def zone(kind,x,y,radius,delay,damage,**shape):
             r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=damage,**shape))
-        def beam(kind,q,radius,length,delay,damage):
-            zone(kind,mx,my,radius,delay,damage,a=q,size=self.boss_line(r,mx,my,q,length))
+        def beam(kind,q,radius,delay,damage):
+            zone(kind,mx,my,radius,delay,damage,a=q,size=self.boss_line(r,mx,my,q))
         if m['variant']=='iceking':
             if cycle==1:
                 for offset in (-.27,0.,.27):
-                    beam('iceShard',a+offset,14,185,1.50,14)
+                    beam('iceShard',a+offset,14,1.50,14)
             else:
                 zone('iceFreeze',mx,my,110 if cycle==0 else 124,1.65 if cycle==0 else 1.82,12,slow=2.3)
         elif cycle==0:
-            beam('stormBolt',a,16,208,1.35,16)
+            beam('stormBolt',a,16,1.35,16)
         elif cycle==1:
             for i,offset in enumerate((-.30,.30)):
-                beam('stormBolt',a+offset,13,190,1.48+i*.08,14)
+                beam('stormBolt',a+offset,13,1.48+i*.08,14)
         else:
             for i,(x,y) in enumerate(((px,py),(px-math.sin(a)*71,py+math.cos(a)*71),
                                       (px+math.sin(a)*71,py-math.cos(a)*71))):
@@ -1156,7 +1176,7 @@ class Game:
         def warning(kind,x,y,radius,delay,damage,**shape):
             r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=damage,**shape))
         if cycle==0:
-            warning('dragonBreath',mx,my,25,1.65,18,a=a,size=self.boss_line(r,mx,my,a,235))
+            warning('dragonBreath',mx,my,25,1.65,18,a=a,size=self.boss_line(r,mx,my,a))
         elif cycle==1:
             warning('dragonWind',mx,my,110,1.45,15,inner=55)
         else:
@@ -1204,7 +1224,7 @@ class Game:
             if blocked(x,y,4,r['walls']):
                 x,y=m['x'],m['y']
             q=a+off
-            size=self.boss_line(r,x,y,q,184 if cycle==0 else 176)
+            size=self.boss_line(r,x,y,q)
             r['warnings'].append(dict(kind='teacherBeam',x=x,y=y,a=q,size=size,r=9,damage=17,
                                       start=now,at=now+delay,eye=eye))
         m['next']=max(z['at'] for z in r['warnings'] if z['kind']=='teacherBeam')+1.14
@@ -1229,7 +1249,7 @@ class Game:
             patterns={'spider':(-.30,0,.30),'bat':(-.38,.38),'snake':(0,.31),'bone':(0,math.pi/2,math.pi,-math.pi/2),'mirror':(-.46,0,.46),'alien':(-.36,0,.36)}
             for offset in patterns[th]:
                 q=a+offset
-                L=next((max(4,dist-4) for dist in range(8,221,8) if blocked(m['x']+math.cos(q)*dist,m['y']+math.sin(q)*dist,4)),220)
+                L=self.boss_line(r,m['x'],m['y'],q)
                 r['warnings'].append(dict(x=m['x'],y=m['y'],r=18,at=now+1.43,start=now,kind='strip',a=q,size=L,damage=16))
         elif cycle==1:
             circle(p['x'],p['y'],48,1.55,'web' if th=='spider' else th)
@@ -1347,15 +1367,25 @@ class Game:
                 continue
             for p in live:
                 x,y=p['x']-z['x'],p['y']-z['y']
-                if z['kind'] in ('strip','dragonBreath','iceShard','stormBolt','teacherBeam'):
+                strip=z['kind'] in BOSS_STRIPS
+                if strip:
                     u,v=math.cos(z['a']),math.sin(z['a']); off=x*u+y*v
                     hit=0<=off<=z['size'] and abs(-x*v+y*u)<=z['r']
+                    if hit and r['walls']:
+                        hit=off<=self.boss_line(r,z['x'],z['y'],z['a'])
                 elif z['kind']=='dragonWind':
                     hit=z['inner']<=math.hypot(x,y)<=z['r']
                 else:
                     hit=math.hypot(x,y)<=z['r']
                 walls=r['walls'] if z['kind'] in ('meteor','teacherBeam') or z['kind'] in ELEMENTAL_BOSS_WARNINGS else ()
-                if hit and p['inv']<=now and p['shield']<=now and line_of_sight(z['x'],z['y'],p['x'],p['y'],walls):
+                if hit and p['inv']<=now and p['shield']<=now:
+                    if strip:
+                        # Recheck lateral cover and stone walls placed after
+                        # the warning; neither can be hit through.
+                        if math.hypot(x,y)>self.boss_line(r,z['x'],z['y'],math.atan2(y,x))+1e-8:
+                            continue
+                    elif not line_of_sight(z['x'],z['y'],p['x'],p['y'],walls):
+                        continue
                     p.update(hp=hurt_player(p,z['damage']),inv=now+.72)
                     if z.get('slow'):
                         p['slow_until']=max(p.get('slow_until',0),now+z['slow'])

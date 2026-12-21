@@ -200,7 +200,7 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
   if(kind==='dragon'){
    bossWarnings=[];boss.x=180;boss.y=245;player.x=215;player.y=245;
    armBoss(boss,'dragonBreath');const z=bossWarnings[0];
-   assert.equal(z.r,25);assert.ok(z.size<=235);assert.ok(inBossZone(z,211,245));assert.ok(!inBossZone(z,211,271));
+   assert.equal(z.r,25);assert.equal(z.size,bossRayLength(z.x,z.y,z.a));assert.ok(inBossZone(z,211,245));assert.ok(!inBossZone(z,211,271));
    paintBossAttacks();
    bossWarnings=[];armBoss(boss,'dragonWind');const w=bossWarnings[0];
    assert.equal(w.inner,55);assert.equal(w.r,110);assert.ok(!inBossZone(w,200,245));assert.ok(inBossZone(w,245,245));assert.ok(!inBossZone(w,320,245));
@@ -215,7 +215,7 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
   if(kind==='teacher'){
    assert.deepEqual([player.x,player.y],[170,78]);assert.equal(schoolPainted,false);draw();assert.equal(schoolPainted,true);
    boss.x=145;boss.y=32;player.x=215;player.y=32;bossWarnings=[];armBoss(boss,'teacherBeam');
-   assert.equal(bossWarnings.length,2);assert.ok(bossWarnings.every(z=>z.kind==='teacherBeam'&&z.at-t>=1.47&&z.r===9&&z.damage===17&&z.size<=184));
+   assert.equal(bossWarnings.length,2);assert.ok(bossWarnings.every(z=>z.kind==='teacherBeam'&&z.at-t>=1.47&&z.r===9&&z.damage===17&&z.size===bossRayLength(z.x,z.y,z.a)));
    const [beam,other]=bossWarnings;assert.equal(Math.abs(beam.y-other.y),14);
    assert.ok(inBossZone(beam,beam.x+5,beam.y)&&!inBossZone(beam,beam.x+5,beam.y-30));
    const toWall={x:215,y:-30};player.x=toWall.x;player.y=toWall.y;paintBossAttacks();

@@ -845,11 +845,31 @@ function startBoss(){
  hint(d.boss+'! Выбегай из красных зон.',4);
 }
 function bossCircle(kind,x,y,r,delay,damage){bossWarnings.push({kind,x,y,r,start:t,at:t+delay,damage})}
-function bossStrip(b,a,delay,width=19){
- let size=220;
- for(let d=8;d<=220;d+=8)if(blocked(b.x+Math.cos(a)*d,b.y+Math.sin(a)*d,4)){size=d-4;break}
- bossWarnings.push({kind:'strip',x:b.x,y:b.y,a,size,r:width,start:t,at:t+delay,damage:16});
+function bossRayLength(x,y,a){
+ const dx=Math.cos(a),dy=Math.sin(a),eps=1e-10;
+ const map=inSchool()?schoolLayout():null, b=map?.bounds||bounds;
+ let limit=Infinity;
+ if(Math.abs(dx)>eps)limit=Math.min(limit,((dx>0?b.r:b.l)-x)/dx);
+ if(Math.abs(dy)>eps)limit=Math.min(limit,((dy>0?b.d:b.u)-y)/dy);
+ function clip(l,t,w,h){
+  let near=0,far=limit;
+  if(Math.abs(dx)<=eps){if(x<=l||x>=l+w)return}
+  else {const v=(l-x)/dx,z=(l+w-x)/dx;near=Math.max(near,Math.min(v,z));far=Math.min(far,Math.max(v,z));if(far<=near+eps)return}
+  if(Math.abs(dy)<=eps){if(y<=t||y>=t+h)return}
+  else {const v=(t-y)/dy,z=(t+h-y)/dy;near=Math.max(near,Math.min(v,z));far=Math.min(far,Math.max(v,z));if(far<=near+eps)return}
+  limit=Math.min(limit,near);
+ }
+ if(map)for(const o of map.solid)clip(...o);
+ else for(const o of solid)clip(o.x,o.y,o.w,o.h);
+ for(const o of walls)if(o.end>t)clip(o.x,o.y,o.w,o.h);
+ return Math.max(0,limit);
 }
+function coveredBossBand(z){
+ if(!BOSS_STRIPS.has(z.kind)||!walls.length)return z;
+ const size=Math.min(z.size,bossRayLength(z.x,z.y,z.a));
+ return size===z.size?z:{...z,size};
+}
+function bossStrip(b,a,delay,width=19){clippedBossStrip(b,'strip',a,width,delay,16)}
 const SPECIAL_BOSS_ATTACKS={
  dragon:[['dragonBreath',216],['dragonWind',116],['dragonMeteor',225]],
  iceking:[['iceFreeze',113],['iceShard',185],['iceFreezeWide',124]],
@@ -857,9 +877,8 @@ const SPECIAL_BOSS_ATTACKS={
  teacher:[['teacherBeam',174],['teacherDiverge',165],['teacherFan',165]]
 };
 const BOSS_STRIPS=new Set(['strip','dragonBreath','iceShard','stormBolt','teacherBeam']);
-function clippedBossStrip(b,kind,a,maxSize,width,delay,damage){
- let size=maxSize;
- for(let d=6;d<=maxSize;d+=6){const x=b.x+Math.cos(a)*d,y=b.y+Math.sin(a)*d;if(blocked(x,y,4)||magicWallAt(x,y,4)){size=Math.max(4,d-4);break}}
+function clippedBossStrip(b,kind,a,width,delay,damage){
+ const size=bossRayLength(b.x,b.y,a);
  bossWarnings.push({kind,x:b.x,y:b.y,a,size,r:width,start:t,at:t+delay,damage});
 }
 function elementalBossAttack(b,kind,a){
@@ -870,12 +889,12 @@ function elementalBossAttack(b,kind,a){
   for(const [side,off,delay] of specs){
    const x=b.x-Math.sin(a)*side*7,y=b.y+Math.cos(a)*side*7;
    const eye=blocked(x,y,4)||magicWallAt(x,y,4)?b:{x,y};
-   clippedBossStrip(eye,'teacherBeam',a+off,twin?184:176,9,delay,17);
+   clippedBossStrip(eye,'teacherBeam',a+off,9,delay,17);
    bossWarnings.at(-1).eye=side;
   }
   return true
  }
- if(kind==='dragonBreath'){clippedBossStrip(b,kind,a,235,25,1.65,18);return true}
+ if(kind==='dragonBreath'){clippedBossStrip(b,kind,a,25,1.65,18);return true}
  if(kind==='dragonWind'){
   bossWarnings.push({kind,x:b.x,y:b.y,r:110,inner:55,start:t,at:t+1.45,damage:15});return true
  }
@@ -884,12 +903,12 @@ function elementalBossAttack(b,kind,a){
   bossWarnings.push({kind:'iceFreeze',x:b.x,y:b.y,r:wide?124:110,start:t,at:t+(wide?1.82:1.65),damage:12,slow:2.3});return true
  }
  if(kind==='iceShard'){
-  for(const off of [-.27,0,.27])clippedBossStrip(b,kind,a+off,185,14,1.5,14);
+  for(const off of [-.27,0,.27])clippedBossStrip(b,kind,a+off,14,1.5,14);
   return true
  }
- if(kind==='stormBolt'){clippedBossStrip(b,kind,a,208,16,1.35,16);return true}
+ if(kind==='stormBolt'){clippedBossStrip(b,kind,a,16,1.35,16);return true}
  if(kind==='stormFork'){
-  for(const [i,off] of [-.30,.30].entries())clippedBossStrip(b,'stormBolt',a+off,190,13,1.48+i*.08,14);
+  for(const [i,off] of [-.30,.30].entries())clippedBossStrip(b,'stormBolt',a+off,13,1.48+i*.08,14);
   return true
  }
  if(kind==='stormBurst'){
@@ -1103,10 +1122,13 @@ function tickBoss(dt){
  const b=boss;
  if(b.hp<=0){soloRewards(b);return}
  bossImpacts=bossImpacts.filter(z=>z.end>t);
- for(const z of bossWarnings)if(!ambientHazard(z)&&z.at<=t){
+ for(const warning of bossWarnings)if(!ambientHazard(warning)&&warning.at<=t){
+  const z=coveredBossBand(warning);
   bossImpacts.push({...z,end:t+.42});
   if(inBossZone(z,player.x,player.y)&&t>=shield&&t>=inv&&
-   (z.kind==='paw'?sight(b.x,b.y,player.x,player.y):SPECIAL_BOSS_ATTACKS[b.theme]?combatSight(z.x,z.y,player.x,player.y):sight(z.x,z.y,player.x,player.y))){
+   (BOSS_STRIPS.has(z.kind)?
+    dist(z.x,z.y,player.x,player.y)<=bossRayLength(z.x,z.y,Math.atan2(player.y-z.y,player.x-z.x))+1e-8:
+    z.kind==='paw'?sight(b.x,b.y,player.x,player.y):SPECIAL_BOSS_ATTACKS[b.theme]?combatSight(z.x,z.y,player.x,player.y):sight(z.x,z.y,player.x,player.y))){
    localDamage(z.damage);if(z.slow)playerSlowUntil=Math.max(playerSlowUntil,t+z.slow);inv=t+.72;
    if(player.hp===0){finish(false);return}
   }
@@ -1121,7 +1143,8 @@ function tickBoss(dt){
  if(d>34||!seen){b.lastX=player.x;b.lastY=player.y;b.searchUntil=t+5;steer(b,dt,0,0,b.chill>t?.65:1)}
 }
 function paintBossAttacks(){
- for(const z of [...bossImpacts,...bossWarnings]){
+ for(const warning of [...bossImpacts,...bossWarnings]){
+  const z=coveredBossBand(warning);
   const impact=z.at<=t, p=impact?Math.max(0,(z.end-t)/.42):clamp((t-z.start)/(z.at-z.start),0,1);
   ctx.save();ctx.translate(z.x,z.y);
   if(ambientHazard(z)){paintAmbientWarning(z,impact,p);ctx.restore();continue}
@@ -3137,7 +3160,7 @@ function applySnapshot(s,received=performance.now(),rtt=0){
   const warningKey=z=>[z.kind,z.at,z.x,z.y,z.a].join(':');
   const liveWarning=new Set(room.warnings.map(warningKey));
   bossImpacts=bossImpacts.filter(z=>z.end>t);
-  for(const z of bossWarnings)if(z.kind!=='puddle'&&!liveWarning.has(warningKey(z))&&Math.abs(z.at-t)<.55)bossImpacts.push({...z,at:t,end:t+.42});
+  for(const z of bossWarnings)if(z.kind!=='puddle'&&!liveWarning.has(warningKey(z))&&Math.abs(z.at-t)<.55)bossImpacts.push({...coveredBossBand(z),at:t,end:t+.42});
   bossWarnings=room.warnings;groundHazards=room.hazards||[];onlineZones=room.magicZones||[];drops=room.drops;
   for(const f of room.effects)if(f.id>n.fxId){n.fxId=f.id;showOnlineSpell(f);}
  }else{boss=null;mobs=[];drops=[];bossWarnings=[];bossImpacts=[];groundHazards=[];onlineZones=[];}
