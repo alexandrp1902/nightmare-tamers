@@ -1,5 +1,6 @@
 /* Play the real client in a mobile-sized Edge viewport and measure the actual mixer output. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http'),{spawn}=require('node:child_process');
+const desktop=process.env.NIGHTMARE_DESKTOP==='1';
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'nightmare-audio-'));
 const root=path.resolve('client'),srv=http.createServer((req,res)=>{
  let f=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(f===root)f=path.join(root,'index.html');
@@ -22,8 +23,8 @@ let edge,ws;
  const ev=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;};
  const until=async(expression,ms=5500)=>{const end=Date.now()+ms;while(Date.now()<end){const v=await ev(expression);if(v)return v;await wait(85);}throw Error('Timed out: '+expression);};
  await send('Page.enable');await send('Runtime.enable');
- await send('Emulation.setDeviceMetricsOverride',{width:320,height:680,deviceScaleFactor:1,mobile:true});
- await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
+ await send('Emulation.setDeviceMetricsOverride',{width:desktop?1280:320,height:desktop?820:680,deviceScaleFactor:1,mobile:!desktop});
+ if(!desktop)await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`
  {
   const Base=window.AudioContext;window.audioTelemetry={events:[],meter:null,created:0};
@@ -48,10 +49,15 @@ let edge,ws;
  }`});
  const url=process.argv[2]||'http://127.0.0.1:'+srv.address().port;
  const navigate=async()=>{await send('Page.navigate',{url});await until("document.readyState==='complete'&&!!globalThis.NightmareAudio");};
- const tap=async(sel)=>{
-  const {x,y}=await ev('(()=>{const r=document.querySelector('+JSON.stringify(sel)+').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()');
-  await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-  await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ const tap=async(sel,fraction=.5)=>{
+  const {x,y}=await ev('(()=>{const r=document.querySelector('+JSON.stringify(sel)+').getBoundingClientRect();return {x:r.x+r.width*'+fraction+',y:r.y+r.height/2};})()');
+  if(desktop){
+   await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
+   await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
+  }else{
+   await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+   await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }
  };
  await navigate();
  assert.equal(await ev('audioTelemetry.created'),0,'no AudioContext without a gesture');
@@ -79,11 +85,29 @@ let edge,ws;
  await tap('#pause');await until('mode==="paused"');
  await wait(850);assert.ok(await ev('audioRms()<.001'),'paused audio fades out');
  await tap('#start');await until('mode==="play"&&audioRms()>.003');
- await tap('#sound');await until("$('sound').getAttribute('aria-pressed')==='true'&&!NightmareAudio.ready()");
+ await tap('#sound');await until("!$('soundMixer').hidden && $('sound').dataset.state==='on'");
+ await tap('#musicLevel',.32);
+ const tapLevel=await ev("Number($('musicLevel').value)");
+ assert.ok(tapLevel>=24&&tapLevel<=42,'the actual slider responds to a mouse or touch');
+ assert.equal(await ev("$('musicValue').textContent"),tapLevel+'%');
+ await ev("function setMix(id,v){$(id).value=v;$(id).dispatchEvent(new Event('input',{bubbles:true}));} setMix('musicLevel',0);setMix('effectsLevel',0);");
+ await wait(450);assert.ok(await ev('audioRms()<.001'),'music and effect gain can be set to zero');
+ await tap('#testGameSound');
+ await until('audioRms()>.012'); // The diagnostic deliberately bypasses the two sliders.
+ await wait(800);
+ await ev("setMix('musicLevel',0);setMix('effectsLevel',76);NightmareAudio.play('cast',{spell:'fire',energy:1});");
+ await until('audioRms()>.012');
+ await wait(600);assert.ok(await ev('audioRms()<.001'),'effects can remain on with music at zero');
+ await ev("setMix('effectsLevel',0);setMix('musicLevel',64)");
+ await until('audioRms()>.003');
+ await ev("NightmareAudio.play('cast',{spell:'inferno',energy:1})");
+ await tap('#muteGameSound');await until("$('sound').dataset.state==='muted'&&!NightmareAudio.ready()");
  await wait(640);assert.ok(await ev('audioRms()<.001'),'muted audio fades out');
- await navigate();assert.equal(await ev("$('sound').getAttribute('aria-pressed')"),'true','mute persists after navigation');
- await ev('launchCreator(45)');await tap('#sound');
- await until("NightmareAudio.ready()&&audioRms()>.003");
+ await navigate();assert.equal(await ev("$('sound').dataset.state"),'muted','mute persists after navigation');
+ assert.equal(await ev("$('musicLevel').value+':'+$('effectsLevel').value"),'64:0','independent levels persist');
+ await ev('launchCreator(45)');await tap('#sound');await tap('#testGameSound');
+ await until("NightmareAudio.ready()&&audioRms()>.012");
+ await tap('#closeSoundMixer');assert.equal(await ev("$('soundMixer').hidden"),true);
  assert.deepEqual(errors,[]);
- console.log('PASS real mobile touch unlock, city/dream mix, four spell effects, monster movement/voices, boss warning and impact, co-op replay FX, exit, pause/resume, mute and persistence');
+ console.log('PASS desktop/mobile gesture unlock, city/dream playback, battle FX, two independent mixer levels, test tone, pause, mute and persistence');
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>{ws?.close();edge?.kill();srv.close();});

@@ -4,12 +4,28 @@
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const key='nightmare-tamers-audio-muted-v1';
 const epsilon=.00005;
-let muted=false,ctx,master,fxBus,noiseSample,score=null,wanted=null,sequence=0,emitters=0,fxVoices=0,unlocking=false;
-try{muted=localStorage.getItem(key)==='1'}catch(_){}
+const mixKey='nightmare-tamers-audio-mixer-v1';
+let muted=false,ctx,master,musicBus,fxBus,noiseSample,score=null,wanted=null,sequence=0,emitters=0,fxVoices=0;
+let musicLevel=82,effectsLevel=85,audioUi=null,previewId=0;
+const level=(v,fallback)=>typeof v==='number'&&Number.isFinite(v)?Math.round(clamp(v,0,100)):fallback;
+try{
+ muted=localStorage.getItem(key)==='1';
+ const mix=JSON.parse(localStorage.getItem(mixKey)||'{}');
+ musicLevel=level(mix?.music,musicLevel);effectsLevel=level(mix?.effects,effectsLevel);
+}catch(_){}
 const current=()=>ctx?.state==='running'&&!muted&&!document.hidden;
 function syncMaster(){
  if(!master)return;
  const t=ctx.currentTime,p=master.gain;p.cancelScheduledValues(t);p.setTargetAtTime(muted||document.hidden?0:.78,t,.025);
+}
+function syncMix(immediate=false){
+ if(!musicBus||!fxBus)return;
+ const m=1.45*(musicLevel/100)**1.25,f=.88*(effectsLevel/100)**1.25;
+ if(immediate){musicBus.gain.value=m;fxBus.gain.value=f;}
+ else{
+  musicBus.gain.setTargetAtTime(m,ctx.currentTime,.028);
+  fxBus.gain.setTargetAtTime(f,ctx.currentTime,.028);
+ }
 }
 function getContext(){
  if(ctx)return ctx;
@@ -20,20 +36,23 @@ function getContext(){
   const limiter=ctx.createDynamicsCompressor();
   limiter.threshold.value=-16;limiter.knee.value=14;limiter.ratio.value=5;limiter.attack.value=.005;limiter.release.value=.24;
   master.connect(limiter);limiter.connect(ctx.destination);
-  fxBus=ctx.createGain();fxBus.gain.value=.45;fxBus.connect(master);syncMaster();
+  musicBus=ctx.createGain();musicBus.connect(master);
+  fxBus=ctx.createGain();fxBus.connect(master);syncMix(true);syncMaster();
+  ctx.addEventListener?.('statechange',()=>audioUi?.());
   return ctx;
  }catch(_){ctx=null;return null;}
 }
 function unlock(){
- if(muted||document.hidden||unlocking)return;
- const c=getContext();if(!c||c.state==='running')return;
- unlocking=true;
+ if(muted||document.hidden)return null;
+ const c=getContext();if(!c||c.state==='running')return c;
+ // Retry on each trusted interaction, even if an earlier resume is still pending.
  try{
   // iOS Safari can require a source started during the trusted gesture.
   const source=c.createBufferSource();source.buffer=c.createBuffer(1,1,c.sampleRate);source.connect(master);
   source.onended=()=>source.disconnect();source.start();
-  Promise.resolve(c.resume()).catch(()=>{}).finally(()=>{unlocking=false;syncMaster();});
- }catch(_){unlocking=false;}
+  Promise.resolve(c.resume()).catch(()=>{}).finally(()=>{syncMaster();audioUi?.();});
+ }catch(_){}
+ return c;
 }
 function waveNoise(){
  if(noiseSample)return noiseSample;
@@ -98,7 +117,7 @@ function music(){
  const now=ctx.currentTime;
  if(score?.key!==wanted){
   endScore();
-  const out=ctx.createGain();out.gain.setValueAtTime(0,now);out.gain.linearRampToValueAtTime(wanted==='city'?.54:.49,now+.57);out.connect(master);
+  const out=ctx.createGain();out.gain.setValueAtTime(0,now);out.gain.linearRampToValueAtTime(wanted==='city'?.54:.49,now+.57);out.connect(musicBus);
   score={key:wanted,base:now+.034,out,index:0};
  }
  const a=score,beat=60/data.bpm,len=data.beats*beat,notes=data.notes;
@@ -136,24 +155,67 @@ function play(event,details={}){
 }
 function attach(button){
  if(!button)return;
- const sync=()=>{
-  button.setAttribute('aria-pressed',String(muted));
-  button.title=button.getAttribute('aria-label')==='Звук выключен'?'Включить звук':'Выключить звук';
+ const panel=document.getElementById('soundMixer'),music=document.getElementById('musicLevel'),effects=document.getElementById('effectsLevel');
+ const musicValue=document.getElementById('musicValue'),effectsValue=document.getElementById('effectsValue');
+ const status=document.getElementById('soundState'),mute=document.getElementById('muteGameSound'),test=document.getElementById('testGameSound');
+ const available=!!(globalThis.AudioContext||globalThis.webkitAudioContext);
+ const update=()=>{
+  const ready=current();
+  button.dataset.state=muted?'muted':ready?'on':'waiting';
+  button.title=muted?'Настройки звука · выключен':ready?'Настройки звука':'Настройки звука · ожидает запуска';
+  status.textContent=!available?'В этом браузере игровой звук недоступен.':muted?'Звук выключен в игре.':ready?'Браузер запустил звук.':'Звук ещё не запущен. Нажми «Проверить звук».';
+  mute.textContent=muted?'Включить звук':'Выключить звук';
+  mute.setAttribute('aria-pressed',String(muted));
+  test.disabled=mute.disabled=!available;
  };
- const update=()=>{button.setAttribute('aria-label',muted?'Звук выключен':'Звук включён');sync();};
- update();
- button.addEventListener('click',()=>{
-  muted=!muted;
+ audioUi=update;
+ const setMuted=value=>{
+  muted=value;previewId++;
   try{localStorage.setItem(key,muted?'1':'0')}catch(_){}
   if(!muted)unlock();else endScore();
   syncMaster();update();
+ };
+ function display(open,focus=false){
+  panel.hidden=!open;button.setAttribute('aria-expanded',String(open));
+  if(open){unlock();update();if(focus)music.focus({preventScroll:true});}
+  else if(focus)button.focus({preventScroll:true});
+ }
+ function levels(save=false){
+  if(save){
+   musicLevel=level(Number(music.value),82);effectsLevel=level(Number(effects.value),85);
+   try{localStorage.setItem(mixKey,JSON.stringify({music:musicLevel,effects:effectsLevel}));}catch(_){}
+   syncMix();
+  }else{music.value=musicLevel;effects.value=effectsLevel;}
+  musicValue.textContent=musicLevel+'%';effectsValue.textContent=effectsLevel+'%';
+ }
+ levels();update();
+ button.addEventListener('click',e=>display(panel.hidden,e.detail===0));
+ document.getElementById('closeSoundMixer').addEventListener('click',()=>display(false,true));
+ for(const input of [music,effects])input.addEventListener('input',()=>{levels(true);unlock();});
+ mute.addEventListener('click',()=>setMuted(!muted));
+ test.addEventListener('click',()=>{
+  if(muted)setMuted(false);
+  let c=unlock(),id=++previewId;
+  if(!c){status.textContent='Не удалось запустить звук в браузере.';return;}
+  const preview=()=>{
+   if(id!==previewId||!current())return false;
+   const now=c.currentTime+.036;
+   [523.25,659.25,783.99].forEach((frequency,i)=>voice(master,now+i*.14,{frequency,duration:.32,volume:.22,type:'triangle',attack:.012}));
+   status.textContent='Звучат три ноты. Если их не слышно, проверь громкость браузера в Windows.';
+   return true;
+  };
+  if(!preview())setTimeout(()=>{if(!preview()&&id===previewId)status.textContent='Браузер не запустил звук. Проверь разрешение звука для сайта.';},420);
  });
+ document.addEventListener('pointerdown',e=>{
+  if(!panel.hidden&&!panel.contains(e.target)&&!button.contains(e.target))display(false);
+ },{capture:true,passive:true});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.stopImmediatePropagation();display(false,true);}},{capture:true});
  for(const type of ['pointerup','touchend','click','keydown']){
-  document.addEventListener(type,e=>{if(e.isTrusted&&!button.contains(e.target))unlock();},{capture:true,passive:true});
+  document.addEventListener(type,e=>{if(e.isTrusted&&!button.contains(e.target)&&!panel.contains(e.target))unlock();},{capture:true,passive:true});
  }
  document.addEventListener('visibilitychange',()=>{
-  syncMaster();
-  if(document.hidden)endScore();
+  syncMaster();update();
+  if(document.hidden){endScore();display(false);}
  });
 }
 globalThis.NightmareAudio=Object.freeze({attach,frame,play,ready:current});

@@ -280,11 +280,30 @@ main.focus-game #inventoryToggle{top:126px}
 .loot-row>b,.loot-row>strong{color:#ffdd9c;font-variant-numeric:tabular-nums}
 header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 #sound{width:37px;height:38px;display:grid;place-items:center;padding:0;border:1px solid #8495c8;border-radius:11px;background:#283358;color:#e4edff}
-#sound[aria-pressed="true"]{color:#a8acc9;background:#202842}
-#sound:not([aria-pressed="true"]) .sound-slash,#sound[aria-pressed="true"] .sound-waves{display:none}
+#sound[data-state="muted"]{color:#a8acc9;background:#202842}
+#sound[data-state="waiting"]{color:#ffe2a1}
+#sound[aria-expanded="true"]{background:#465a89;border-color:#c5d6ff}
+#sound:not([data-state="muted"]) .sound-slash,#sound[data-state="muted"] .sound-waves{display:none}
+#soundMixer{position:absolute;z-index:10;inset:auto max(8px,env(safe-area-inset-right)) auto auto;top:calc(54px + env(safe-area-inset-top));width:min(310px,calc(100% - 16px));padding:12px;border:1px solid #8596c3;border-radius:14px;background:#1f2845;color:#f8f2ea;box-shadow:0 6px 26px #0e143bbf;line-height:1.2}
+#soundMixer[hidden]{display:none}
+#soundMixer button{padding:7px 8px;min-height:36px;border:1px solid #8997bf;border-radius:9px;background:#34466f;color:#f7f4ff;font-size:12px;touch-action:manipulation}
+#soundMixer .sound-title,#soundMixer label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#soundMixer label{margin:8px 0 0}
+#soundMixer output{color:#ffe2a1;font-variant-numeric:tabular-nums}
+#soundMixer input{width:100%;height:28px;display:block;margin:0;accent-color:#ffc97f;touch-action:none}
+#soundMixer .sound-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#soundState{font-size:12px;color:#cad6f4;margin:8px 0 1px;line-height:1.25}
 @media (orientation:portrait) and (max-width:380px){header{gap:4px;padding-inline:7px}#sound,#pause,#screen{width:32px}#hp{font-size:10px}.health-hud{gap:4px}}
 </style>
-<main><header><div class="health-hud"><div id="life" role="meter" aria-label="Здоровье" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="life-fill" aria-hidden="true"></span></div><b id="hp" aria-hidden="true">100%</b></div><div id="clock">05:00</div><div><b id="round">Волна 1</b><small id="score">Паучков: 0</small></div><button id="sound" type="button" aria-label="Звук включён" aria-pressed="false" title="Выключить звук"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-waves" d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="sound-slash" d="m15.5 9 5 6m0-6-5 6"/></svg></button><button id="pause" aria-label="Пауза">Ⅱ</button><button id="screen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">⛶</button></header><div id="field"><span id="onlineTag" hidden>Сеть</span><div id="bossBar" hidden><b id="bossName">Паук-кошмар</b><progress id="bossHp" max="36" value="36" aria-label="Здоровье паука-кошмара"></progress></div><button id="veil" hidden>☾ Войти в Сумрак</button><button id="skillsToggle" class="mini" hidden>✦ Навыки</button><button id="inventoryToggle" class="mini" hidden>▣ Рюкзак</button><button id="nearItem" class="mini" hidden></button><canvas id="map" aria-label="Игровое поле"></canvas><div id="cue"><span>Укротители кошмаров</span></div></div>
+<main><header><div class="health-hud"><div id="life" role="meter" aria-label="Здоровье" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="life-fill" aria-hidden="true"></span></div><b id="hp" aria-hidden="true">100%</b></div><div id="clock">05:00</div><div><b id="round">Волна 1</b><small id="score">Паучков: 0</small></div><button id="sound" type="button" aria-label="Настройки звука" aria-expanded="false" aria-controls="soundMixer" aria-haspopup="dialog" title="Настройки звука"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-waves" d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="sound-slash" d="m15.5 9 5 6m0-6-5 6"/></svg></button><button id="pause" aria-label="Пауза">Ⅱ</button><button id="screen" type="button" title="На весь экран" aria-label="На весь экран" aria-pressed="false">⛶</button></header><section id="soundMixer" aria-label="Настройки звука" role="dialog" hidden>
+ <div class="sound-title"><strong>Звук</strong><button type="button" id="closeSoundMixer" aria-label="Закрыть настройки звука">×</button></div>
+ <label for="musicLevel">Музыка <output id="musicValue" for="musicLevel"></output></label>
+ <input id="musicLevel" type="range" min="0" max="100" step="1" value="82">
+ <label for="effectsLevel">Эффекты <output id="effectsValue" for="effectsLevel"></output></label>
+ <input id="effectsLevel" type="range" min="0" max="100" step="1" value="85">
+ <div class="sound-actions"><button type="button" id="testGameSound">Проверить звук</button><button type="button" id="muteGameSound" aria-pressed="false">Выключить звук</button></div>
+ <p id="soundState" role="status" aria-live="polite"></p>
+ </section><div id="field"><span id="onlineTag" hidden>Сеть</span><div id="bossBar" hidden><b id="bossName">Паук-кошмар</b><progress id="bossHp" max="36" value="36" aria-label="Здоровье паука-кошмара"></progress></div><button id="veil" hidden>☾ Войти в Сумрак</button><button id="skillsToggle" class="mini" hidden>✦ Навыки</button><button id="inventoryToggle" class="mini" hidden>▣ Рюкзак</button><button id="nearItem" class="mini" hidden></button><canvas id="map" aria-label="Игровое поле"></canvas><div id="cue"><span>Укротители кошмаров</span></div></div>
 <footer><div id="stick" aria-label="Джойстик"><span>✦</span><div id="knob"></div></div><div class="controls"></div></footer>
 <div id="home" class="front" hidden>
  <section class="hero-menu" aria-labelledby="gameName">
@@ -360,7 +379,7 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <script src="./holiday-town-art.js?v=8" defer></script>
 <script src="./nightmare-music.js?v=1" defer></script>
 <script src="./nightmare-sfx.js?v=1" defer></script>
-<script src="./nightmare-audio.js?v=1" defer></script>
+<script src="./nightmare-audio.js?v=2" defer></script>
 <script>
 'use strict';
 const gameRoot=document.querySelector('main');
@@ -698,7 +717,7 @@ async function toggleScreen(){if(fullBusy)return;stopContacts();const native=nat
 }
 $('screen').onclick=toggleScreen;$('closeHelp').onclick=closeScreenHelp;$('continueScreen').onclick=closeScreenHelp;
 document.addEventListener('fullscreenchange',onFullscreenChange);document.addEventListener('webkitfullscreenchange',onFullscreenChange);
-gameRoot.addEventListener('touchmove',e=>{if(mode==='play'&&!treeOpen&&!inventoryOpen&&$('screenHelp').hidden&&e.cancelable)e.preventDefault()},{passive:false});
+gameRoot.addEventListener('touchmove',e=>{if(!e.target.closest?.('#soundMixer')&&mode==='play'&&!treeOpen&&!inventoryOpen&&$('screenHelp').hidden&&e.cancelable)e.preventDefault()},{passive:false});
 function resetInput(){stick.id=null;moveStick(0,0);for(const k in key)delete key[k]}
 function moveStick(x,y){stick.x=x;stick.y=y;$('knob').style.transform='translate('+x*32+'px,'+y*32+'px)'}
 function readStick(e){let r=$('stick').getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.36),y=(e.clientY-r.top-r.height/2)/(r.height*.36),n=Math.hypot(x,y);moveStick(n<.11?0:x/Math.max(n,1),n<.11?0:y/Math.max(n,1))}
