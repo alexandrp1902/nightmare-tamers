@@ -71,17 +71,18 @@ try:
     advance(.05)
     warned=step(a)['room']
     assert len(warned['spawnWarnings'])>=2 and not warned['mobs']
-    assert all(z['grave'] and 1.49<=z['at']-z['start']<=1.51 for z in warned['spawnWarnings'])
+    assert any(z['grave'] for z in warned['spawnWarnings'])
+    assert all(1.49<=z['at']-z['start']<=1.51 for z in warned['spawnWarnings'])
     advance(r['spawn']-g.room_now(r,clock[0])+.001)
     snap=step(a)['room']
     assert len(snap['mobs'])>=2
-    created={m['grave']:m for m in snap['mobs']}
-    assert len(created)==len(snap['mobs']) and all(0<=m['emerge']<.2 for m in created.values())
+    created={m['grave']:m for m in snap['mobs'] if 'grave' in m}
+    assert created and all(0<=m['emerge']<.2 for m in created.values())
     coords={z['id']:z for z in BONE_GRAVES}
     assert all(m['x']==coords[key]['x'] and m['y']==coords[key]['y'] for key,m in created.items())
     assert all(distance(m,p)>90 and distance(m,q)>90 for m in r['mobs'])
 
-    m=r['mobs'][0]
+    m=next(m for m in r['mobs'] if 'grave' in m)
     r['mobs']=[m]
     r['spawn']=1e9
     p.update(x=m['x'],y=m['y'])

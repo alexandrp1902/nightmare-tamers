@@ -1319,7 +1319,7 @@ function tickBoss(dt){
  if(t>=b.next&&d<=reach&&clear){
   armBoss(b,kind);b.attack++;b.next=bossWarnings.length?Math.max(...bossWarnings.map(z=>z.at))+(b.theme==='teacher'?1.14:1.1):t+.8;return;
  }
- if(d>34||!seen){b.lastX=player.x;b.lastY=player.y;b.searchUntil=t+5;steer(b,dt,0,0,b.chill>t?.65:1)}
+ if(d>34||!seen){b.lastX=player.x;b.lastY=player.y;b.searchUntil=t+5;steer(b,dt,0,0,{x:player.x,y:player.y},b.chill>t?.65:1)}
 }
 function paintBossAttacks(){
  for(const warning of [...bossImpacts,...bossWarnings]){
@@ -1401,8 +1401,8 @@ function paintBoss(b){
  for(const x of [-3.2,3.2]){oval(x,2,2.35,2.7,'#ffe8b2');oval(x,2,.86,1.43,'#372147')}
  line(-2,6,2,6,'#664068',.9);ctx.restore();
 }
-let enemyShots=[],rangedCursor=0;
-function clearRangedMobs(){enemyShots=[];rangedCursor=0}
+let enemyShots=[],rangedCursor=0,pursuitVX=0,pursuitVY=0,patrolFieldsLeft=2;
+function clearRangedMobs(){enemyShots=[];rangedCursor=0;pursuitVX=0;pursuitVY=0}
 const shotColors={spider:'#e0d5ff',bat:'#ff81c0',snake:'#ffb96a',bone:'#b3f2ff',alien:'#a6f97d',mirror:'#f1e475',school:'#ffae7a'};
 const shotBlocked=(x,y,r)=>blocked(x,y,r)||magicWallAt(x,y,r);
 function soloRangedTurn(m,d){
@@ -1472,8 +1472,8 @@ function paintRangedMobs(){
 function dreamMob(x,y){
  const d=dreamInfo(),type=d.theme==='school'?(Math.random()<.32?'ghost':'book'):d.theme==='bat'&&wave>=2&&Math.random()<.29?'hand':d.theme==='bone'&&wave>=3&&Math.random()<.24?'zombie':d.theme;
  const hp=(wave>=4?3:2)+(type==='zombie'?2:type==='bone'||type==='hand'?1:0);
- const ranged=rangedCursor++%5===0;
- return {id:++id,x,y,theme:type,ranged,rangedReady:t+.9,rallyX:player.x,rallyY:player.y,hp,max:hp,s:39+rand(22)+wave*4+d.pace-(type==='hand'?14:type==='zombie'?20:type==='book'?7:0),flash:0,phase:rand(9)};
+ const count=rangedCursor++,ranged=count%5===0;
+ return {id:++id,x,y,theme:type,ranged,homeX:x,homeY:y,pursuitRole:count%5,rangedReady:t+.9,rallyX:player.x,rallyY:player.y,hp,max:hp,s:39+rand(22)+wave*4+d.pace-(type==='hand'?14:type==='zombie'?20:type==='book'?7:0),flash:0,phase:rand(9)};
 }
 function armVariant(b,k,a){
  const at=(x,y,r,delay,damage,shape=b.theme==='vampire'?'bat':b.theme)=>bossCircle(shape,x,y,r,delay,damage);
@@ -1821,6 +1821,7 @@ function paintBurningCity(){
 }
 let localGravePositions=null;
 const GRAVE_EMERGE=.85,SPAWN_WARNING_TIME=1.5,SPAWN_MIN_DIST=120,SPAWN_SAFE_DIST=80,SPAWN_SEPARATION=28;
+const SPAWN_SECTOR_SIZE=190,SPAWN_SECTOR_CAP=7,SPAWN_LOCAL_RADIUS=335,SPAWN_SOLO_CAP=24,SPAWN_RETIRE_DIST=510,SPAWN_RETIRE_GRACE=7.5;
 function boneGraves(){
  if(localGravePositions)return localGravePositions;
  const graves=[];
@@ -1833,8 +1834,8 @@ function boneGraves(){
  }
  return localGravePositions=graves;
 }
-function graveForWave(x,y,used,clearance=90){
- const candidates=boneGraves().filter(g=>!used.has(g.id)&&!magicWallAt(g.x,g.y,16)&&!mobs.some(m=>!m.gone&&dist(g.x,g.y,m.x,m.y)<14))
+function graveForWave(x,y,used,clearance=90,placementOk=()=>true){
+ const candidates=boneGraves().filter(g=>!used.has(g.id)&&placementOk(g.x,g.y)&&!magicWallAt(g.x,g.y,16)&&!mobs.some(m=>!m.gone&&dist(g.x,g.y,m.x,m.y)<14))
    .map(g=>({g,hero:dist(g.x,g.y,player.x,player.y),score:dist(g.x,g.y,x,y)})).filter(v=>v.hero>=clearance&&v.hero<=380);
  return (candidates.filter(v=>v.hero>=140&&v.hero<=340).sort((a,b)=>a.score-b.score)[0]||candidates.sort((a,b)=>a.score-b.score)[0])?.g||null;
 }
@@ -1951,20 +1952,20 @@ function paintDreamWorld(d){
  }
 }
 
-function tick(dt){t+=dt;if(twilight){clock=Math.max(0,total-t);if(clock===0&&!boss&&!soloWon)startBoss()}const progress=twilight?t/total:0;wave=Math.min(5,1+Math.floor(progress*5));let x=stick.x+Number(!!(key.KeyD||key.ArrowRight))-Number(!!(key.KeyA||key.ArrowLeft)),y=stick.y+Number(!!(key.KeyS||key.ArrowDown))-Number(!!(key.KeyW||key.ArrowUp)),n=Math.max(1,Math.hypot(x,y));const runSpeed=playerSlowUntil>t?136*.55:136;moveWorld(player,x/n*runSpeed*dt,y/n*runSpeed*dt,10);if(Math.abs(x)>.1)player.face=Math.sign(x);moved=Math.hypot(x,y)>.09;if(moved)stepPhase+=dt*14;if(!twilight)return;if(soloWon){fx=fx.filter(f=>f.end>t);return}if(walls.some(o=>o.end<=t)){walls=walls.filter(o=>o.end>t);fields.clear()}xpStep();
+function tick(dt){t+=dt;if(twilight){clock=Math.max(0,total-t);if(clock===0&&!boss&&!soloWon)startBoss()}const progress=twilight?t/total:0;wave=Math.min(5,1+Math.floor(progress*5));let x=stick.x+Number(!!(key.KeyD||key.ArrowRight))-Number(!!(key.KeyA||key.ArrowLeft)),y=stick.y+Number(!!(key.KeyS||key.ArrowDown))-Number(!!(key.KeyW||key.ArrowUp)),n=Math.max(1,Math.hypot(x,y));const runSpeed=playerSlowUntil>t?136*.55:136,oldX=player.x,oldY=player.y;moveWorld(player,x/n*runSpeed*dt,y/n*runSpeed*dt,10);if(twilight&&dt>0){const ease=Math.min(1,dt*11);pursuitVX+=((player.x-oldX)/dt-pursuitVX)*ease;pursuitVY+=((player.y-oldY)/dt-pursuitVY)*ease;}if(Math.abs(x)>.1)player.face=Math.sign(x);moved=Math.hypot(x,y)>.09;if(moved)stepPhase+=dt*14;if(!twilight)return;if(soloWon){fx=fx.filter(f=>f.end>t);return}if(walls.some(o=>o.end<=t)){walls=walls.filter(o=>o.end>t);fields.clear()}xpStep();
+if(!boss)trackSpawnDistance();
 if(!boss&&!pending&&t>=spawnAt-SPAWN_WARNING_TIME&&t+SPAWN_WARNING_TIME<total){
- const first=Math.floor(rand(4)),sides=[first];if(wave>=2)sides.push((first+1+Math.floor(rand(3)))%4);
- if(wave>=4)sides.push([0,1,2,3].find(x=>!sides.includes(x)));
- if(wave===5&&Math.random()<.45)sides.push([0,1,2,3].find(x=>!sides.includes(x)));
- pending=planWave(sides,wave);spawnAt=Math.max(spawnAt,t+SPAWN_WARNING_TIME);
+ pending=planWave(wave,pursuitVX,pursuitVY);
+ spawnAt=Math.max(spawnAt,t+SPAWN_WARNING_TIME);
  for(const z of pending)z.at=spawnAt;
 }
 if(!boss&&pending&&t>=spawnAt){
+ const occ=new Map();for(const m of mobs)if(!m.gone){const k=spawnSector(m.x,m.y);occ.set(k,(occ.get(k)||0)+1)}
  for(const z of pending){
-  if(blocked(z.x,z.y,13)||magicWallAt(z.x,z.y,13)||dist(player.x,player.y,z.x,z.y)<SPAWN_SAFE_DIST)continue;
+  const k=spawnSector(z.x,z.y);if((occ.get(k)||0)>=SPAWN_SECTOR_CAP||blocked(z.x,z.y,13)||magicWallAt(z.x,z.y,13)||dist(player.x,player.y,z.x,z.y)<SPAWN_SAFE_DIST)continue;
   const m=dreamMob(z.x,z.y);
   if(z.grave){m.grave=z.grave;m.emergeUntil=t+GRAVE_EMERGE}
-  mobs.push(m);
+  occ.set(k,(occ.get(k)||0)+1);mobs.push(m);
  }
  pending=null;spawnAt=t+Math.max(1.9,5.5-wave*.67)*(total===45?.63:1);
 }
@@ -1974,7 +1975,8 @@ if(!soloHazards())return;
 localAutoAttack();tickSustained();
 if(boss){tickBoss(dt);return}
 if(!stepEnemyShots(dt))return;
-for(let i=0;i<mobs.length;i++){const m=mobs[i];if(emergeProgress(m)<1)continue;const d=dist(m.x,m.y,player.x,player.y);if(m.ranged&&soloRangedTurn(m,d))continue;const dx=(player.x-m.x)/(d||1),dy=(player.y-m.y)/(d||1);let rx=0,ry=0;for(let j=0;j<mobs.length;j++){if(i===j)continue;const b=mobs[j],a=m.x-b.x,z=m.y-b.y,s=a*a+z*z;if(s<289&&s>.03){rx+=a/17;ry+=z/17}}const trap=marks.find(z=>dist(m.x,m.y,z.x,z.y)<z.r),slow=trap?(trap.earth&&t-trap.born<1.6?0:.40):(m.chill>t?.50:1);steer(m,dt,rx,ry,slow*(m.theme==='bat'?1+Math.max(0,Math.sin(t*3+m.phase))*.29:m.theme==='snake'?1+Math.sin(t*5+m.phase)*.22:m.theme==='book'?.31+1.17*Math.max(0,Math.sin(t*9.5+m.phase)):1));if(d<21&&t>=inv&&t>=shield&&sight(m.x,m.y,player.x,player.y)&&trace(m.x,m.y,player.x,player.y,magicWallAt,1)){m.artHit={x:player.x,y:player.y,end:t+ART_ATTACK};localDamage(6+wave+(m.theme==='bone'?2:0));inv=t+.82;if(player.hp===0){finish(false);return}}}
+patrolFieldsLeft=2;
+for(let i=0;i<mobs.length;i++){const m=mobs[i];if(emergeProgress(m)<1)continue;const d=dist(m.x,m.y,player.x,player.y),seeing=sight(m.x,m.y,player.x,player.y),plan=soloPursuit(m,d,seeing);if(m.ranged&&(!plan.patrol||m.rangedAim)&&soloRangedTurn(m,d))continue;let rx=0,ry=0;for(let j=0;j<mobs.length;j++){if(i===j)continue;const b=mobs[j],a=m.x-b.x,z=m.y-b.y,s=a*a+z*z;if(s<289&&s>.03){rx+=a/17;ry+=z/17}}const trap=marks.find(z=>dist(m.x,m.y,z.x,z.y)<z.r),slow=trap?(trap.earth&&t-trap.born<1.6?0:.40):(m.chill>t?.50:1);steer(m,dt,rx,ry,plan,slow*(m.theme==='bat'?1+Math.max(0,Math.sin(t*3+m.phase))*.29:m.theme==='snake'?1+Math.sin(t*5+m.phase)*.22:m.theme==='book'?.31+1.17*Math.max(0,Math.sin(t*9.5+m.phase)):1));if(!plan.patrol&&d<21&&t>=inv&&t>=shield&&seeing&&trace(m.x,m.y,player.x,player.y,magicWallAt,1)){m.artHit={x:player.x,y:player.y,end:t+ART_ATTACK};localDamage(6+wave+(m.theme==='bone'?2:0));inv=t+.82;if(player.hp===0){finish(false);return}}}
 }
 const bounds={l:-540,r:900,u:-735,d:1225}, TILE=24, NX=60, NY=82;
 const cover=[
@@ -2375,42 +2377,118 @@ function navMap(){
  }
  return schoolNav
 }
-function flowTo(x,y){
+function flowTo(x,y,patrol=false){
  const nav=navMap();
  if(fieldNav!==nav){fieldNav=nav;fields.clear();}
  const walk=i=>nav.grid[i]&&!magicWallAt(...center(i,nav),12);
  let id=idx(x,y,nav);if(!walk(id)){const next=neighbors(id,nav).filter(walk).sort((a,b)=>dist(x,y,...center(a,nav))-dist(x,y,...center(b,nav)))[0];if(next==null)return null;id=next}
  if(fields.has(id))return fields.get(id);
- if(fields.size>=14)fields.clear();
+ if(patrol&&patrolFieldsLeft--<=0)return null;
+ if(fields.size>=28)fields.delete(fields.keys().next().value);
  const d=new Int16Array(nav.nx*nav.ny).fill(-1),q=[id];d[id]=0;
  for(let n=0;n<q.length;n++)for(const j of neighbors(q[n],nav))if(walk(j)&&d[j]<0){d[j]=d[q[n]]+1;q.push(j)}
  fields.set(id,d);return d
 }
-function steer(m,dt,rx,ry,slow){
- if(!(slow>0))return;
- const canSee=sight(m.x,m.y,player.x,player.y),distance=dist(m.x,m.y,player.x,player.y);
- if(canSee&&distance<420){m.lastX=player.x;m.lastY=player.y;m.searchUntil=t+3.1}
+function soloPursuit(m,d,canSee){
+ const hx=m.homeX??m.x,hy=m.homeY??m.y,home=dist(hx,hy,player.x,player.y);
+ if(m.patrol&&((d<=145&&canSee)||(home<=255&&d<=235))){m.patrol=false;m.lastX=null;}
+ else if(!m.patrol&&d>175&&(d>395||home>395)){m.patrol=true;m.patrolGoal=null;}
+ if(m.patrol){
+  let g=m.patrolGoal;
+  if(!g||t>=g.end||dist(m.x,m.y,g.x,g.y)<11){
+   const end=t+3.1+(m.id%5)*.37;
+   g={x:hx,y:hy,end,patrol:true};
+   if(dist(m.x,m.y,hx,hy)<=114){
+    const turn=m.patrolTurn??0;m.patrolTurn=turn+1;
+    for(let i=0;i<8;i++){
+     const a=(m.id*3+turn*5+i)*Math.PI/4,x=hx+Math.cos(a)*57,y=hy+Math.sin(a)*57;
+     if(!shotBlocked(x,y,8)&&trace(hx,hy,x,y,shotBlocked,7)){g={x,y,end,patrol:true};break;}
+    }
+   }
+   m.patrolGoal=g;
+  }
+  return g;
+ }
+ // Keep the last reachable idea of where the target is if it rounds a corner.
+ if(canSee&&d<420){m.lastX=player.x;m.lastY=player.y;m.searchUntil=t+3.1}
  if(m.lastX==null){m.lastX=m.rallyX??player.x;m.lastY=m.rallyY??player.y;m.searchUntil=t+8}
  if(!canSee&&(t>m.searchUntil||dist(m.x,m.y,m.lastX,m.lastY)<13)){if(!m.wanderAt||t>m.wanderAt){m.wanderAt=t+1.7+rand(2);m.lastX=m.x+rand(140)-70;m.lastY=m.y+rand(140)-70;if(blocked(m.lastX,m.lastY,8)){m.lastX=m.x;m.lastY=m.y}}}
- let x=m.lastX,y=m.lastY;
+ const role=m.pursuitRole??0,speed=Math.hypot(pursuitVX,pursuitVY);
+ if(canSee&&role>=2&&d>=50&&d<=290&&speed>=24){
+  const lastWall=walls.at(-1),cached=m.cutCache;
+  if(cached?.lastWall===lastWall&&cached?.count===walls.length&&t<cached.until){
+   if(cached.goal&&!shotBlocked(cached.goal.x,cached.goal.y,8))return cached.goal;
+  }else{
+   const u=pursuitVX/speed,v=pursuitVY/speed,scale=Math.min(1,(d-50)/75);
+   const ahead=Math.min(72,speed*(role===2?.56:.29))*scale,side=(role===2?0:role===3?-1:1)*43*scale;
+   const x=player.x+u*ahead-v*side,y=player.y+v*ahead+u*side;
+   const goal=dist(x,y,m.x,m.y)>15&&!shotBlocked(x,y,8)&&trace(player.x,player.y,x,y,shotBlocked,7)&&trace(m.x,m.y,x,y,shotBlocked,7)?{x,y}:null;
+   m.cutCache={lastWall,count:walls.length,until:t+.19+(m.id%5)*.021,goal};
+   if(goal)return goal;
+  }
+ }
+ return {x:m.lastX,y:m.lastY};
+}
+function steer(m,dt,rx,ry,plan,slow){
+ if(!(slow>0))return;
+ let {x,y}=plan;
  if(!sight(m.x,m.y,x,y)||!trace(m.x,m.y,x,y,magicWallAt,8)){
-  const f=flowTo(x,y),i=idx(m.x,m.y);if(f&&f[i]>0){const next=neighbors(i).filter(j=>f[j]>=0&&f[j]<f[i]).sort((a,b)=>f[a]-f[b])[0];if(next!=null)[x,y]=center(next)}
+  const f=flowTo(x,y,!!plan.patrol),i=idx(m.x,m.y);if(!f&&plan.patrol)return;if(f&&f[i]>0){const next=neighbors(i).filter(j=>f[j]>=0&&f[j]<f[i]).sort((a,b)=>f[a]-f[b])[0];if(next!=null)[x,y]=center(next)}
   else if(f&&f[i]<0){const n=neighbors(i).filter(j=>f[j]>=0).sort((a,b)=>f[a]-f[b])[0];if(n!=null)[x,y]=center(n)}
  }
  const d=dist(m.x,m.y,x,y);
- if(d>3&&(distance>12||!canSee)) moveWorld(m,((x-m.x)/d*m.s+clamp(rx,-1,1)*18)*dt*slow,((y-m.y)/d*m.s+clamp(ry,-1,1)*18)*dt*slow,7);
+ if(d>11){
+  const speed=m.s*(plan.patrol?.58:1);
+  moveWorld(m,((x-m.x)/d*speed+clamp(rx,-1,1)*18)*dt*slow,((y-m.y)/d*speed+clamp(ry,-1,1)*18)*dt*slow,7);
+ }
 }
-function planWave(sides,w){
- const points=[],used=new Set(),cemetery=dreamInfo().theme==='bone',perSide=w===1?3:2+w;
- const clear=(x,y)=>dist(x,y,player.x,player.y)>=SPAWN_MIN_DIST&&dist(x,y,player.x,player.y)<=380
-   &&!blocked(x,y,13)&&!magicWallAt(x,y,13)&&!points.some(z=>dist(z.x,z.y,x,y)<SPAWN_SEPARATION)
-   &&!mobs.some(m=>!m.gone&&dist(m.x,m.y,x,y)<SPAWN_SEPARATION);
- for(const side of sides)for(let i=0;i<perSide&&mobs.length+points.length<100;i++){
-  for(let turn=0;turn<6;turn++){
-   const [x,y]=wavePoint((side+(turn>=4?1:0))%4);
-   const g=cemetery?graveForWave(x,y,used,SPAWN_MIN_DIST):null;
-   if(g&&clear(g.x,g.y)){used.add(g.id);points.push({x:g.x,y:g.y,start:t,grave:g.id});break;}
-   if(clear(x,y)){points.push({x,y,start:t,grave:null});break;}
+function spawnSector(x,y){return Math.floor(x/SPAWN_SECTOR_SIZE)+','+Math.floor(y/SPAWN_SECTOR_SIZE)}
+function trackSpawnDistance(){
+ const limit=SPAWN_RETIRE_DIST**2;
+ for(const m of mobs){
+  if(m.gone||m.boss)continue;
+  if((m.x-player.x)**2+(m.y-player.y)**2>=limit)m.spawnFarSince??=t;
+  else delete m.spawnFarSince;
+ }
+}
+function planWave(w,vx=0,vy=0){
+ const points=[],used=new Set(),counts=new Map(),cemetery=dreamInfo().theme==='bone',request=w+2;
+ const present=()=>mobs.filter(m=>!m.gone&&!m.boss);
+ const bump=(x,y,n=1)=>{const k=spawnSector(x,y);counts.set(k,(counts.get(k)||0)+n)};
+ trackSpawnDistance();
+ for(const m of present())bump(m.x,m.y);
+ const alive=present(),vacancies=alive.length>=SPAWN_SOLO_CAP?Math.max(0,Math.min(request,15-alive.filter(m=>dist(m.x,m.y,player.x,player.y)<=SPAWN_LOCAL_RADIUS).length)):0;
+ if(vacancies){
+  const retired=new Set(),far=m=>dist(m.x,m.y,player.x,player.y);
+  const stale=present().filter(m=>t-(m.spawnFarSince??t)>=SPAWN_RETIRE_GRACE&&!m.rangedAim&&emergeProgress(m)>=1)
+    .sort((a,b)=>a.spawnFarSince-b.spawnFarSince||far(b)-far(a));
+  for(const m of stale){
+   if((counts.get(spawnSector(m.x,m.y))||0)<2)continue;
+   retired.add(m.id);bump(m.x,m.y,-1);
+   if(retired.size>=vacancies)break;
+  }
+  if(retired.size)mobs=mobs.filter(m=>!retired.has(m.id));
+ }
+ const active=present(),near=active.filter(m=>dist(m.x,m.y,player.x,player.y)<=SPAWN_LOCAL_RADIUS).length;
+ const count=Math.max(0,Math.min(request,SPAWN_SOLO_CAP-active.length,15-near));
+ const school=inSchool(),nav=school?navMap():null,flow=school?flowTo(player.x,player.y):null;
+ const heading=Math.hypot(vx,vy)>25?Math.atan2(vy,vx):rand(2*Math.PI)-Math.PI,side=Math.random()<.5?-1:1;
+ const clear=(x,y)=>{
+  const d=dist(x,y,player.x,player.y),a=Math.atan2(y-player.y,x-player.x);
+  return d>=SPAWN_MIN_DIST&&d<=335&&Math.cos(a-heading)>=.25
+    &&(counts.get(spawnSector(x,y))||0)<SPAWN_SECTOR_CAP
+    &&!blocked(x,y,13)&&!magicWallAt(x,y,13)&&!points.some(z=>dist(z.x,z.y,x,y)<SPAWN_SEPARATION)
+    &&!active.some(m=>dist(m.x,m.y,x,y)<SPAWN_SEPARATION)
+    &&(school?flow?.[idx(x,y,nav)]>=0:sight(player.x,player.y,x,y)&&trace(player.x,player.y,x,y,magicWallAt,7));
+ };
+ for(let i=0;i<count;i++){
+  const center=heading+(i%3===2?side*.87:side*.15);
+  const g=cemetery?graveForWave(player.x+Math.cos(center)*220,player.y+Math.sin(center)*220,used,SPAWN_MIN_DIST,clear):null;
+  if(g){used.add(g.id);bump(g.x,g.y);points.push({x:g.x,y:g.y,start:t,grave:g.id});continue}
+  for(let turn=0;turn<66;turn++){
+   const a=turn<25?center+rand(.9)-.45:heading+rand(2.56)-1.28,reach=151+rand(total===45?108:139);
+   const x=player.x+Math.cos(a)*reach,y=player.y+Math.sin(a)*reach;
+   if(clear(x,y)){bump(x,y);points.push({x,y,start:t,grave:null});break;}
   }
  }
  return points;

@@ -46,6 +46,11 @@ SPAWN_WARNING_TIME = 1.5
 SPAWN_INITIAL_CLEARANCE = 120
 SPAWN_FINAL_CLEARANCE = 80
 SPAWN_SPACING = 28
+SPAWN_SECTOR_SIZE = 190
+SPAWN_SECTOR_CAP = 7
+SPAWN_LOCAL_RADIUS = 335
+SPAWN_RETIRE_DIST = 510
+SPAWN_RETIRE_GRACE = 7.5
 GRAVE_SPACING = 156
 DRAGON_WARNINGS = ('dragonBreath','dragonWind','dragonMeteor')
 ELEMENTAL_BOSS_WARNINGS = (*DRAGON_WARNINGS,'iceFreeze','iceShard','stormBolt','stormBurst')
@@ -188,13 +193,17 @@ class SchoolArena:
         return min(((x,y) for x,y in points if not unsuitable(x,y)),key=lambda xy:math.hypot(xy[0]-p['x'],xy[1]-p['y']),
                    default=(self.spawn['x'],self.spawn['y']))
 
-    def waypoint(self,m,p,walls):
+    def waypoint(self,m,p,walls,flow_budget=None):
         x,y,xx,yy=m['x'],m['y'],p['x'],p['y']
         if self.sight(x,y,xx,yy,radius=7):
             return route_waypoint(m,p,walls,self.blocked,self.sight)
         start,target=self._snap(m),self._snap(p)
         if start is None or target is None:
             return xx,yy
+        if flow_budget is not None and target not in self.flow:
+            if flow_budget[0]<=0:
+                return x,y
+            flow_budget[0]-=1
         steps=self._distances(target)
         if start not in steps:
             return xx,yy
@@ -1187,7 +1196,7 @@ class Game:
     def graves_enabled(r):
         return r['dream']['theme']=='bone' and r.get('boss_ui')
 
-    def choose_grave(self,r,p,now,clearance=90):
+    def choose_grave(self,r,p,now,clearance=90,placement_ok=None):
         ready=r.setdefault('grave_ready',{})
         players=[q for q in self.members(r) if q['hp']>0]
         nearby=[]
@@ -1197,6 +1206,7 @@ class Game:
             if (not 90<d<=550 or ready.get(grave['id'],0)>now
                     or any(distance(grave,q)<=clearance for q in players)
                     or any(distance(grave,m)<19 for m in r['mobs'])
+                    or placement_ok is not None and not placement_ok(grave['x'],grave['y'])
                     or blocked(grave['x'],grave['y'],12,r['walls'])):
                 continue
             (nearby if 140<=d<=340 else fallback).append(grave)
@@ -1206,52 +1216,132 @@ class Game:
         ready[chosen['id']]=now+3.2
         return chosen
 
+    @staticmethod
+    def spawn_sector(x,y):
+        return math.floor(x/SPAWN_SECTOR_SIZE),math.floor(y/SPAWN_SECTOR_SIZE)
+
+    def track_spawn_distance(self,r,live,now):
+        far2=SPAWN_RETIRE_DIST**2
+        # A fallen hero still has a camera on the battlefield.
+        observers=self.members(r) or live
+        for m in r['mobs']:
+            if all((m['x']-q['x'])**2+(m['y']-q['y'])**2>=far2 for q in observers):
+                m.setdefault('spawn_far_since',now)
+            else:
+                m.pop('spawn_far_since',None)
+
     def prepare_spawn_wave(self,r,live,party_size,wave,now):
         planned=[]
         collider=arena_block(r)
         arena=r.get('arena')
-        count=min(wave+1+party_size,max(0,18+party_size*6-len(r['mobs'])))
-        def suitable(x,y,p,flow=None):
-            if collider(x,y,13,r['walls']):
-                return False
-            if (any(math.hypot(x-q['x'],y-q['y'])<SPAWN_INITIAL_CLEARANCE for q in live)
-                    or any(math.hypot(x-q['x'],y-q['y'])<SPAWN_SPACING for q in planned)
-                    or any(math.hypot(x-q['x'],y-q['y'])<SPAWN_SPACING for q in r['mobs'])):
-                return False
-            if arena:
-                key=(int((x-arena.bounds['l'])//arena.STEP),int((y-arena.bounds['u'])//arena.STEP))
-                if key not in flow or not arena.sight(x,y,*arena._point(key),r['walls'],8):
-                    return False
-            return True
-
+        # Cluster nearby heroes so a wave never independently surrounds each
+        # party member. Rotate coverage among truly separated groups.
+        ordered=sorted(live,key=lambda q:-math.hypot(q.get('vx',0),q.get('vy',0)))
+        groups=[]
+        for p in ordered:
+            existing=next((group for group in groups if distance(p,group[0])<470),None)
+            if existing is None:
+                groups.append([p])
+            else:
+                existing.append(p)
+        headings={}
+        for group in groups:
+            p=group[0];vx,vy=p.get('vx',0),p.get('vy',0)
+            headings[p['id']]=(math.atan2(vy,vx) if math.hypot(vx,vy)>25 else self.rng.uniform(-math.pi,math.pi),
+                               -1 if self.rng.random()<.5 else 1)
+        turn=r.get('spawn_turn',0)%len(groups)
+        groups=groups[turn:]+groups[:turn]
+        r['spawn_turn']=turn+1
+        hard_cap=18+party_size*6
+        room_count=lambda group:sum(distance(group[0],m)<=SPAWN_LOCAL_RADIUS for m in r['mobs'])
+        group_cap=lambda group:13+2*min(8,len(group))
+        requested=min(wave+1+party_size,sum(max(0,group_cap(group)-room_count(group)) for group in groups))
+        population=defaultdict(int)
+        for m in r['mobs']:
+            population[self.spawn_sector(m['x'],m['y'])]+=1
+        self.track_spawn_distance(r,live,now)
+        # Reclaim only old, offscreen stragglers from already occupied sectors,
+        # only if the global budget would otherwise suppress a local wave.
+        reclaim=requested if len(r['mobs'])>=hard_cap else 0
+        if reclaim:
+            furthest=lambda m:min(distance(m,q) for q in live)
+            stale=sorted((m for m in r['mobs'] if not m['boss'] and
+                          now-m.get('spawn_far_since',now)>=SPAWN_RETIRE_GRACE and not m.get('ranged_aim') and
+                          m.get('emerge_until',0)<=now),
+                         key=lambda m:(m['spawn_far_since'],-furthest(m)))
+            removed=set()
+            for m in stale:
+                sector=self.spawn_sector(m['x'],m['y'])
+                if population[sector]<2:
+                    continue
+                population[sector]-=1
+                removed.add(m['id'])
+                if len(removed)>=reclaim:
+                    break
+            if removed:
+                r['mobs']=[m for m in r['mobs'] if m['id'] not in removed]
+        count=min(requested,max(0,hard_cap-len(r['mobs'])))
         at=max(r['spawn'],now+SPAWN_WARNING_TIME)
         for i in range(count):
-            p=live[i%len(live)]
-            grave=self.choose_grave(r,p,now,SPAWN_INITIAL_CLEARANCE) if self.graves_enabled(r) else None
-            if grave and not suitable(grave['x'],grave['y'],p):
-                grave=None
+            group=groups[i%len(groups)]
+            p=group[0]
+            soft_cap=13+2*min(8,len(group))
+            if sum(distance(p,m)<=SPAWN_LOCAL_RADIUS for m in r['mobs'])+sum(distance(p,m)<=SPAWN_LOCAL_RADIUS for m in planned)>=soft_cap:
+                continue
+            # The anchor's single heading is fixed throughout the wave. One
+            # forward wedge and one adjacent wedge leave the rear side open.
+            heading,side=headings[p['id']]
+            center=heading+(side*.87 if (i//len(groups))%3==2 else side*.15)
+            origin=arena._snap(p) if arena else None
+            flow=arena._distances(origin) if origin is not None else set()
+            def suitable(x,y):
+                a=math.atan2(y-p['y'],x-p['x'])
+                if math.cos(a-heading)<.25 or collider(x,y,13,r['walls']):
+                    return False
+                if population[self.spawn_sector(x,y)]>=SPAWN_SECTOR_CAP:
+                    return False
+                if (any(math.hypot(x-q['x'],y-q['y'])<SPAWN_INITIAL_CLEARANCE for q in live)
+                        or any(math.hypot(x-q['x'],y-q['y'])<SPAWN_SPACING for q in planned)
+                        or any(math.hypot(x-q['x'],y-q['y'])<SPAWN_SPACING for q in r['mobs'])):
+                    return False
+                if arena:
+                    key=(int((x-arena.bounds['l'])//arena.STEP),int((y-arena.bounds['u'])//arena.STEP))
+                    return key in flow and arena.sight(x,y,*arena._point(key),r['walls'],8)
+                return line_of_sight(p['x'],p['y'],x,y,r['walls'],7)
+
+            grave=self.choose_grave(r,p,now,SPAWN_INITIAL_CLEARANCE,placement_ok=suitable) if self.graves_enabled(r) else None
             if grave:
                 x,y=grave['x'],grave['y']
             else:
-                origin=arena._snap(p) if arena else None
-                flow=arena._distances(origin) if origin is not None else set()
-                x,y=free_near(p['x'],p['y'],self.rng,140,285,tries=48,
-                              collider=lambda x,y:not suitable(x,y,p,flow))
-                if (x,y)==(p['x'],p['y']):
+                point=None
+                for attempt in range(66):
+                    a=center+self.rng.uniform(-.45,.45) if attempt<25 else heading+self.rng.uniform(-1.28,1.28)
+                    reach=self.rng.uniform(151,290)
+                    xx,yy=p['x']+math.cos(a)*reach,p['y']+math.sin(a)*reach
+                    if suitable(xx,yy):
+                        point=(xx,yy);break
+                if point is None:
                     continue
+                x,y=point
+            population[self.spawn_sector(x,y)]+=1
             planned.append(dict(x=x,y=y,start=now,at=at,grave=grave,wave=wave))
         r['spawn_warnings']=planned
         r['spawn']=at
 
     def release_spawn_wave(self,r,live,wave,now):
         collider=arena_block(r)
+        population=defaultdict(int)
+        for m in r['mobs']:
+            population[self.spawn_sector(m['x'],m['y'])]+=1
         for z in r.pop('spawn_warnings',[]) or []:
             x,y=z['x'],z['y']
+            sector=self.spawn_sector(x,y)
             # No instant replacement beside a hero who moved into the warning.
-            if collider(x,y,13,r['walls']) or any(math.hypot(x-p['x'],y-p['y'])<SPAWN_FINAL_CLEARANCE for p in live):
+            if population[sector]>=SPAWN_SECTOR_CAP or collider(x,y,13,r['walls']) or any(math.hypot(x-p['x'],y-p['y'])<SPAWN_FINAL_CLEARANCE for p in live):
                 continue
             p=min(live,key=lambda q:distance(q,z))
             r['mobs'].append(self.make_mob(r,p,False,z['wave'],now,placement=z))
+            population[sector]+=1
         r['spawn']=now+max(2.15,5.6-wave*.58)
 
     def make_mob(self,r,p,is_boss,wave,now,placement=None):
@@ -1291,6 +1381,11 @@ class Game:
         elif th=='ghost':
             speed*=1.08
         mob=dict(id=self.next_id(),x=x,y=y,theme=th,hp=hp,max=hp,s=speed,phase=self.rng.random()*9,boss=is_boss,variant=variant,next=now+1.2,cycle=0,slow=0)
+        if not is_boss:
+            # Home is the birth sector; never teleport a pursuer back there.
+            role=r.get('pursuit_cursor',0)%5
+            r['pursuit_cursor']=role+1
+            mob.update(home_x=x,home_y=y,pursuit_role=role)
         if not is_boss and r.get('ranged_ui'):
             count=r.get('ranged_cursor',0)
             r['ranged_cursor']=count+1
@@ -1299,6 +1394,73 @@ class Game:
         if grave:
             mob.update(grave=grave['id'],emerge_until=now+GRAVE_EMERGENCE)
         return mob
+
+    @staticmethod
+    def pursuit_target(m,live):
+        p=min(live,key=lambda q:distance(q,m))
+        d=distance(p,m)
+        if m.get('pursuit_role',0)>=3 and not m.get('patrol') and len(live)>1 and d>36:
+            nearby=sorted((q for q in live if distance(q,m)<=min(242,d+42)),key=lambda q:q['id'])
+            if nearby:
+                return nearby[m['id']%len(nearby)]
+        return p
+
+    def pursuit(self,r,m,p,d,seeing,now,collider,sight):
+        # Deliberately leave room to bunch a group: close and stationary
+        # targets still converge. Only moving targets draw cutoff routes.
+        home_x,home_y=m.get('home_x',m['x']),m.get('home_y',m['y'])
+        home_d=math.hypot(p['x']-home_x,p['y']-home_y)
+        patrol=m.get('patrol',False)
+        if patrol and ((d<=145 and seeing) or (home_d<=255 and d<=235)):
+            patrol=False
+        elif not patrol and d>175 and (d>395 or home_d>395):
+            patrol=True
+            m.pop('patrol_goal',None)
+        m['patrol']=patrol
+        if patrol:
+            if m.get('patrol_goal') is None:
+                m.pop('detour',None)
+            goal=m.get('patrol_goal')
+            if not goal or now>=goal[2] or math.hypot(goal[0]-m['x'],goal[1]-m['y'])<11:
+                end=now+3.1+(m['id']%5)*.37
+                if math.hypot(m['x']-home_x,m['y']-home_y)>114:
+                    goal=(home_x,home_y,end)
+                else:
+                    turn=m.get('patrol_turn',0)
+                    m['patrol_turn']=turn+1
+                    for i in range(8):
+                        a=(m['id']*3+turn*5+i)*math.pi/4
+                        x,y=home_x+math.cos(a)*57,home_y+math.sin(a)*57
+                        if not collider(x,y,8,r['walls']) and sight(home_x,home_y,x,y,r['walls'],7):
+                            goal=(x,y,end)
+                            break
+                    else:
+                        goal=(home_x,home_y,end)
+                m['patrol_goal']=goal
+            return {'x':goal[0],'y':goal[1]},True
+        role=m.get('pursuit_role',0)
+        vx,vy=p.get('vx',0),p.get('vy',0)
+        speed=math.hypot(vx,vy)
+        if not seeing or role<2 or d<50 or d>290 or speed<24:
+            return p,False
+        walls=r['walls']
+        route_tag=(p.get('id'),len(walls),walls[-1]['id'] if walls else None)
+        cache=m.get('cut_cache')
+        if cache and cache[0]==route_tag and now<cache[1]:
+            goal=cache[2]
+            if goal is None or collider(goal['x'],goal['y'],8,walls):
+                return p,False
+            return goal,False
+        ux,uy=vx/speed,vy/speed
+        scale=min(1.,(d-50)/75)
+        lead=min(72,speed*(.56 if role==2 else .29))*scale
+        side=(0 if role==2 else -1 if role==3 else 1)*43*scale
+        x,y=p['x']+ux*lead-uy*side,p['y']+uy*lead+ux*side
+        goal=({'x':x,'y':y} if
+              math.hypot(x-m['x'],y-m['y'])>15 and not collider(x,y,8,walls)
+              and sight(p['x'],p['y'],x,y,walls,7) and sight(m['x'],m['y'],x,y,walls,7) else None)
+        m['cut_cache']=(route_tag,now+.19+(m['id']%5)*.021,goal)
+        return goal or p,False
 
     def ranged_turn(self,r,m,p,d,seeing,now,wave):
         aim=m.get('ranged_aim')
@@ -1589,6 +1751,7 @@ class Game:
             r.pop('spawn_warnings',None)
             r.update(boss=True,mobs=[m],shots=[])
         elif not r['boss']:
+            self.track_spawn_distance(r,live,now)
             if 'spawn_warnings' not in r and now>=r['spawn']-SPAWN_WARNING_TIME:
                 if elapsed+SPAWN_WARNING_TIME<DURATION:
                     self.prepare_spawn_wave(r,live,party_size,wave,now)
@@ -1653,10 +1816,11 @@ class Game:
         live=[p for p in live if p['hp']>0]
         if not live:
             return
+        patrol_flow_budget=[2]
         for m in r['mobs']:
             if now<m.get('emerge_until',0):
                 continue
-            p=min(live,key=lambda p:distance(p,m))
+            p=self.pursuit_target(m,live)
             d=distance(p,m)
             seeing=line_of_sight(m['x'],m['y'],p['x'],p['y'],r['walls'])
             if m['boss']:
@@ -1673,21 +1837,22 @@ class Game:
                     if clear:
                         self.add_warnings(r,m,p,now)
                         continue
-            if m.get('ranged') and self.ranged_turn(r,m,p,d,seeing,now,wave):
+            goal,patrol=(p,False) if m['boss'] else self.pursuit(r,m,p,d,seeing,now,blocked,line_of_sight)
+            if m.get('ranged') and (not patrol or m.get('ranged_aim')) and self.ranged_turn(r,m,p,d,seeing,now,wave):
                 continue
-            speed=m['s']*dt*((.65 if m['boss'] else .5) if m['slow']>now else 1)
+            speed=m['s']*dt*((.65 if m['boss'] else .5) if m['slow']>now else 1)*(.58 if patrol else 1)
             if m['theme']=='book':
                 speed*=.31+1.17*max(0,math.sin(elapsed*9.5+m['phase']))
-            if d>(33 if m['boss'] else 11):
+            if distance(goal,m)>(33 if m['boss'] else 11):
                 school=r.get('arena')
-                tx,ty=school.waypoint(m,p,r['walls']) if school else route_waypoint(m,p,r['walls'])
+                tx,ty=school.waypoint(m,goal,r['walls'],patrol_flow_budget if patrol else None) if school else route_waypoint(m,goal,r['walls'])
                 dx,dy=direction(tx-m['x'],ty-m['y'])
                 ox,oy=m['x'],m['y']
                 move(m,dx*speed,dy*speed,7,r['walls'],blocked)
                 if math.hypot(ox-m['x'],oy-m['y'])<speed*.2:
                     sign=-1 if m['id']%2 else 1
                     move(m,-dy*speed*sign,dx*speed*sign,7,r['walls'],blocked)
-            if not m['boss'] and d<22 and seeing and p['inv']<=now and p['shield']<=now:
+            if not m['boss'] and not patrol and d<22 and seeing and p['inv']<=now and p['shield']<=now:
                 m['swing']=(p['x'],p['y'],now+MOB_ANIMATION_SWING)
                 p.update(hp=hurt_player(p,6+wave),inv=now+.84)
         # The boss gets first choice of each telegraph window. Do not schedule

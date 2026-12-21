@@ -292,9 +292,9 @@ async function uiSharedPause(a,b){
  }));
  assert.notEqual(idA,idB);
  await Promise.all([a,b].map(async t=>{
-  await t.ev("key.KeyA=true");
+  await t.ev("moveStick(-.35,0)");
   await awaitFor(()=>t.ev("net?.s?.me.x<17"));
-  await t.ev("delete key.KeyA;true");
+  await t.ev("moveStick(0,0);true");
   await awaitFor(()=>t.ev("!!nearDream()&&!$('veil').hidden"));
  }));
  await tapReal(a,'#veil');await tapReal(a,'#dreamConfirmApply');

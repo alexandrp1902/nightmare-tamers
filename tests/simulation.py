@@ -61,14 +61,17 @@ for group,early,cap,boss_hp in [(1,3,24,36),(2,4,30,43),(5,7,48,65),(9,11,72,94)
         assert len(game.members(room))==group
         now[0]=room['spawn']-SPAWN_WARNING_TIME+.001
         game.combat(room,now[0],0)
-        assert len(room['spawn_warnings'])==early
+        warned=len(room['spawn_warnings'])
+        assert 1<=warned<=early,(group,'fair first-wave placement',warned)
         now[0]=room['spawn']+.001
         game.combat(room,now[0],0)
-        assert len(room['mobs'])==early,(group,'first spawn')
+        assert len(room['mobs'])==warned,(group,'first spawn')
         assert all(m['hp']==2 for m in room['mobs'])
         # Seed the live mob list one under the limit and let the next
         # spawn respect that limit. The extra members still enter and fight.
         room['mobs']=[game.make_mob(room,leader,False,1,now[0]) for _ in range(cap-1)]
+        for idx,m in enumerate(room['mobs']):
+            m.update(x=-495+(idx%18)*26,y=965+(idx//18)*26,s=0)
         now[0]=room['spawn']-SPAWN_WARNING_TIME+.001
         for _,player in peers:
             player['seen']=now[0]
