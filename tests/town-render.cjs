@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const calls=[],requested=[];const c={globalThis:null,Image:class{constructor(){this.complete=true;this.naturalWidth=112;this.naturalHeight=112}set src(v){this.path=v;requested.push(v)}}};c.globalThis=c;c.window=c;
 const ctx=new Proxy({},{get(o,k){if(k in o)return o[k];return (...a)=>calls.push([k,...a]);}});
-ctx.measureText=t=>({width:t.length*8});ctx.createRadialGradient=()=>({addColorStop(){}});const load=f=>vm.runInNewContext(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''),c);
+ctx.measureText=t=>({width:t.length*8});ctx.createRadialGradient=ctx.createLinearGradient=()=>({addColorStop(){}});const load=f=>vm.runInNewContext(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''),c);
 load(process.argv[2]||path.join(__dirname,'../client/town-layout.js'));load(path.join(__dirname,'../client/holiday-town-art.js'));
 const layout=c.NightmareTownLayout;assert.equal(layout.homes.length,35);
 const plaza={cam:{x:-120,y:35,span:610,high:440},now:1,player:{x:180,y:245}};

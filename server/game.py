@@ -31,6 +31,7 @@ DREAMS = WORLD['dreams']
 DREAM_TIERS = {'spider-dream':1,'bat-dream':2,'snake-dream':3,'bone-dream':4,'mirror-dream':5,'alien-dream':6,'school-dream':7}
 SCHOOL_PATH = Path(__file__).with_name('school.json')
 TOWN_PATH = Path(__file__).with_name('town.json')
+TOWN_V2_PATH = Path(__file__).with_name('town-v2.json')
 SPELLS = WORLD['spells']
 BOOK_PATH = Path(__file__).with_name('spellbook.json')
 BOOK = json.loads(BOOK_PATH.read_text(encoding='utf-8')) if BOOK_PATH.exists() else {}
@@ -197,6 +198,12 @@ class SchoolArena:
 
 SCHOOL_ARENA=SchoolArena(json.loads(SCHOOL_PATH.read_text(encoding='utf-8'))) if SCHOOL_PATH.exists() else None
 TOWN_ARENA=SchoolArena(json.loads(TOWN_PATH.read_text(encoding='utf-8'))) if TOWN_PATH.exists() else None
+TOWN_V2_ARENA=SchoolArena(json.loads(TOWN_V2_PATH.read_text(encoding='utf-8'))) if TOWN_V2_PATH.exists() else None
+TOWN_ARENAS={k:v for k,v in ((1,TOWN_ARENA),(2,TOWN_V2_ARENA)) if v is not None}
+
+def town_arena(player,room):
+    return None if room is not None else TOWN_ARENAS.get(player.get('town_ui'))
+
 
 def arena_bounds(room):
     arena=room.get('arena') if room else None
@@ -597,8 +604,9 @@ class Game:
             delta=self.room_delta(room,now,dt)
             if now-p['input_at']<=STALE_INPUT and p['hp']>0 and delta>0:
                 x,y=p['x'],p['y']
+                town=town_arena(p,room)
                 speed=136*(.55 if room and p.get('slow_until',0)>self.room_now(room,now) else 1)
-                move(p,p['mx']*speed*delta,p['my']*speed*delta,collider=TOWN_ARENA.blocked if room is None and p.get('town_ui') else arena_block(room))
+                move(p,p['mx']*speed*delta,p['my']*speed*delta,collider=town.blocked if town else arena_block(room))
                 p.update(vx=round((p['x']-x)/delta,2),vy=round((p['y']-y)/delta,2))
                 if abs(p['mx'])>.06:
                     p['face']=1 if p['mx']>0 else -1
@@ -757,7 +765,8 @@ class Game:
         p['expansion_ui']=type(data.get('expansionUi')) is int and data['expansionUi']==1
         p['school_ui']=type(data.get('schoolUi')) is int and data['schoolUi']==1
         p['gear_v2_ui']=type(data.get('gearV2Ui')) is int and data['gearV2Ui']==1
-        p['town_ui']=TOWN_ARENA is not None and type(data.get('townUi')) is int and data['townUi']==1
+        town_ui=data.get('townUi')
+        p['town_ui']=town_ui if type(town_ui) is int and town_ui in TOWN_ARENAS else 0
         p['pause_ui']=type(data.get('pauseUi')) is int and data['pauseUi']==1
         p['inventory_ui']=bool(character is not None and type(data.get('inventoryUi')) is int and data['inventoryUi']==1)
         if p['inventory_ui']:
@@ -897,8 +906,9 @@ class Game:
             return 200, {'ok':True}
         if action=='inventory':
             if not paused:
+                town=town_arena(p,room)
                 self.inventory.apply(p,room,data,self.room_now(room,now),
-                    TOWN_ARENA.sight if room is None and p.get('town_ui') else arena_sight(room))
+                    town.sight if town else arena_sight(room))
         elif p['room'] is None and action=='enter':
             self.enter(p,now)
         elif p['room'] is None and data.get('room') is None:
@@ -1026,7 +1036,7 @@ class Game:
                       slow=max(0,q.get('slow_until',0)-now)) for q in peers if q is not p]
         snap=dict(me=dict(player_snapshot(p,'kills','xp','level'),slow=max(0,p.get('slow_until',0)-now)),players=players,room=None,simTime=round(real_now-self.started_at,6),ackSeq=p['seq'],slots=p['deck'][:],ranks={k:v.copy() for k,v in p['ranks'].items()},skillPoints=p['points'],cooldowns={k:max(0,v-now) for k,v in p['cd'].items()},shield=max(0,p['shield']-now),message=p['message'])
         if p.get('town_ui'):
-            snap['townLayout']=1
+            snap['townLayout']=p['town_ui']
         snap['starterChoice']=bool(p.get('starter_choice'))
         p['message']=None
         if p.get('character_id'):

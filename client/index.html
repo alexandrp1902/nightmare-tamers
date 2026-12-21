@@ -350,9 +350,9 @@ main.focus-game #inventoryToggle{top:126px}
 <script src="./ward-unique-map.js?v=7" defer></script>
 <script src="./gear-image-art.js?v=12" defer></script>
 <script src="./town-rig.js" defer></script>
-<script src="./town-layout.js?v=1" defer></script>
-<script src="./holiday-town-assets.js?v=1" defer></script>
-<script src="./holiday-town-art.js?v=1" defer></script>
+<script src="./town-layout-v2.js?v=2" defer></script>
+<script src="./holiday-town-assets.js?v=2" defer></script>
+<script src="./holiday-town-art.js?v=2" defer></script>
 <script>
 'use strict';
 const gameRoot=document.querySelector('main');
@@ -1819,10 +1819,10 @@ function dreamInfo(){return dreamSites.find(d=>d.id===activeDream?.id)||firstDre
 const fallbackSchool={"bounds":{"l":-270,"r":630,"u":-440,"d":395},"spawn":{"x":170,"y":78},"solid":[[-270,-440,900,10],[-270,385,900,10],[-270,-440,10,835],[620,-440,10,835],[90,-430,10,98],[90,-246,10,132],[90,-32,10,134],[234,-430,10,105],[234,-239,10,137],[234,-16,10,118],[-260,-210,350,10],[244,-210,376,10],[-260,102,371,10],[225,102,395,10],[-153,-420,118,10],[-155,-187,120,10],[-140,-383,86,25],[-142,-145,86,23],[-219,-335,40,16],[-139,-335,40,16],[-58,-335,40,16],[-219,-285,40,16],[-139,-285,40,16],[-58,-285,40,16],[-219,-90,40,16],[-139,-90,40,16],[-58,-90,40,16],[-219,-35,40,16],[-139,-35,40,16],[-58,-35,40,16],[-219,27,40,16],[-139,27,40,16],[-58,27,40,16],[277,-372,97,15],[451,-372,112,15],[277,-301,97,15],[451,-301,112,15],[366,-254,80,24],[443,-178,155,18],[279,-114,34,19],[375,-114,34,19],[476,-114,34,19],[559,-114,34,19],[279,-57,34,19],[375,-57,34,19],[476,-57,34,19],[559,-57,34,19],[279,12,34,19],[375,12,34,19],[476,12,34,19],[559,12,34,19],[-214,202,35,16],[-214,252,35,16],[-214,303,35,16],[-156,202,35,16],[-156,252,35,16],[-156,303,35,16],[-98,202,35,16],[-98,252,35,16],[-98,303,35,16],[422,202,35,16],[422,252,35,16],[422,303,35,16],[480,202,35,16],[480,252,35,16],[480,303,35,16],[538,202,35,16],[538,252,35,16],[538,303,35,16],[-42,329,451,33]]};
 const inSchool=()=>twilight&&activeDream?.id==='school-dream';
 const schoolLayout=()=>globalThis.NightmareSchool?.layout||fallbackSchool;
-const holidayTownLayout=()=>globalThis.NightmareTownLayout?.version===1?globalThis.NightmareTownLayout:null;
-const inHolidayTown=()=>!twilight&&!!holidayTownLayout()&&(!net||net.s?.townLayout===1);
+const holidayTownLayout=()=>globalThis.NightmareTownLayout?.version===2?globalThis.NightmareTownLayout:null;
+const inHolidayTown=()=>!twilight&&!!holidayTownLayout()&&(!net||net.s?.townLayout===holidayTownLayout().version);
 function paintHolidayTown(){
- if(globalThis.NightmareHolidayTown?.paint(ctx,{cam,now:t,player}))return;
+ if(globalThis.NightmareHolidayTown?.paint(ctx,{cam,now:t,player,sortTrees:true}))return;
  // Keep collision and scenery coherent even if optional art did not load.
  const town=holidayTownLayout(),b=town.bounds;
  ctx.fillStyle='#c0dde5';ctx.fillRect(b.l,b.u,b.r-b.l,b.d-b.u);
@@ -2177,7 +2177,7 @@ function roomArt(){
 function oval(x,y,a,b,col){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()}
 function line(x,y,a,b,col,w=3){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.stroke()}
 function ring(x,y,r,col,w=2){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke()}
-function hero(){const {x,y,face}=player,parts=net?.avatar.parts??liveSprites;if(parts.length===6){const throwPose=emberGesture(x,y,net?.s?.me?.id);drawHeroRig(x,y,throwPose?.face||(selfGearSwing()>0?(net?net.gearFace:localSwingFace)||face:face),parts,stepPhase,moved?1:0,currentGear(),selfGearSwing(),throwPose?.amount||0);if(shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}return}ctx.save();ctx.translate(x,y);if(inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.53;oval(0,9,16,7,'#242d4b99');oval(-5,8,4,6,'#edbf6a');oval(5,8,4,6,'#edbf6a');oval(0,2,10,11,mage==='dark'?'#986ada':'#fb955a');oval(-9,3,4,6,'#dc714f');oval(9,3,4,6,'#dc714f');oval(0,-9,12,13,'#ffc69b');oval(-4+face,-8,1.4,2,'#2a304a');oval(4+face,-8,1.4,2,'#2a304a');line(-1+face,-3,2+face,-3,'#b96868',1.5);oval(-1,-16,13,8,'#51a7a7');oval(-4,-23,5,5,'#88d6c8');line(-11,-12,10,-13,'#337d86',3);ctx.restore();if(shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}}
+function hero(silhouette=false){const {x,y,face}=player,parts=net?.avatar.parts??liveSprites;if(parts.length===6){const throwPose=emberGesture(x,y,net?.s?.me?.id);drawHeroRig(x,y,throwPose?.face||(selfGearSwing()>0?(net?net.gearFace:localSwingFace)||face:face),parts,stepPhase,moved?1:0,currentGear(),selfGearSwing(),throwPose?.amount||0,silhouette);if(!silhouette&&shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}return}ctx.save();ctx.translate(x,y);if(inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.53;if(!silhouette)oval(0,9,16,7,'#242d4b99');oval(-5,8,4,6,'#edbf6a');oval(5,8,4,6,'#edbf6a');oval(0,2,10,11,mage==='dark'?'#986ada':'#fb955a');oval(-9,3,4,6,'#dc714f');oval(9,3,4,6,'#dc714f');oval(0,-9,12,13,'#ffc69b');oval(-4+face,-8,1.4,2,'#2a304a');oval(4+face,-8,1.4,2,'#2a304a');line(-1+face,-3,2+face,-3,'#b96868',1.5);oval(-1,-16,13,8,'#51a7a7');oval(-4,-23,5,5,'#88d6c8');line(-11,-12,10,-13,'#337d86',3);ctx.restore();if(!silhouette&&shield>t){ring(x,y-5,26,'#accbff',3);oval(x,y-5,26,26,'#87c4ff22')}}
 function spider(m){const {x,y}=m,step=Math.sin(t*19+m.phase)*2;oval(x,y+5,12,6,'#30315188');for(const side of [-1,1])for(let i=0;i<4;i++){line(x+side*5,y-5+i*3,x+side*11,y-8+i*5+(i%2?step:-step),'#3a2e57',2.5);line(x+side*11,y-8+i*5+(i%2?step:-step),x+side*14,y-6+i*5,'#583f71',2.3)}oval(x,y-3,9,9,m.flash>t?'#ffdfaa':'#8166a4');oval(x,y+1,8,6,'#b28cd1');oval(x-3,y+1,2.3,2.5,'#fff1db');oval(x+3,y+1,2.3,2.5,'#fff1db');oval(x-3,y+1,.9,1.1,'#362448');oval(x+3,y+1,.9,1.1,'#362448');if(m.id===target){ring(x,y+1,17,'#ffe08a',2.5);line(x-10,y-16,x-10+20*m.hp/m.max,y-16,'#ffd48b',2.5)}}
 function glow(x,y,r,col,a){
  const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'#00000000');
@@ -2387,10 +2387,43 @@ if(pending)for(const side of pending){const a=[[player.x,cam.y+40],[cam.x+cam.sp
 for(const m of marks){oval(m.x,m.y,m.r,m.r,m.earth?'#95e7884d':'#73deff4d');ring(m.x,m.y,m.r,m.earth?'#c5f298':'#97efff',2);ctx.fillStyle='#b9f6ff';ctx.font='25px system-ui';ctx.textAlign='center';ctx.fillText(m.earth?'✿':'❄',m.x,m.y+8)}
 for(const d of drops){oval(d.x,d.y,9,9,'#275e61');ring(d.x,d.y,9,'#a0f5ba');line(d.x-4,d.y,d.x+4,d.y,'#a0f5ba');line(d.x,d.y-4,d.x,d.y+4,'#a0f5ba')}
 if(aim&&cast){const v=catalog[cast],ground=sp[cast][3]==='ground',d=dist(player.x,player.y,aim.x,aim.y),reach=v.range|| (ground?160:250),col=d>reach&&ground?'#ffac92':'#a5f6ff';ctx.setLineDash([6,5]);if(v.mode==='wall'){const wide=Math.abs(aim.y-player.y)>Math.abs(aim.x-player.x),rx=wide?48:7,ry=wide?7:48;ctx.strokeStyle=col;ctx.strokeRect(aim.x-rx,aim.y-ry,rx*2,ry*2)}else if(ground)ring(aim.x,aim.y,v.radius||(v.mode==='blink'?15:cast==='ember'?55:59),col);else if(d>4)line(player.x,player.y,player.x+(aim.x-player.x)/d*reach,player.y+(aim.y-player.y)/d*reach,col);ctx.setLineDash([])}
-paintGroundHazards();paintSpellZones();paintBossAttacks();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y),visiblePeers=[];const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintRisingEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintRisingEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside){visiblePeers.push(p);sprites.push([p.sy,()=>paintPeer(p)]);}}sprites.push([player.y,()=>{hero();if(net?.s?.me?.auraBoost)paintBoostHalo(player.x,player.y);if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
+paintGroundHazards();paintSpellZones();paintBossAttacks();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y),visiblePeers=[];const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintRisingEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintRisingEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside){visiblePeers.push(p);sprites.push([p.sy,()=>paintPeer(p)]);}}sprites.push([player.y,()=>{hero();if(net?.s?.me?.auraBoost)paintBoostHalo(player.x,player.y);if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);
+const townDepth=inHolidayTown()?globalThis.NightmareHolidayTown?.treeSprites?.(ctx,{cam,now:t,player}):null;
+if(townDepth)sprites.push(...townDepth);
+sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
+if(townDepth?.length&&player.hp>0)paintHiddenHero(townDepth);
 for(const f of fx){const p=Math.max(0,(f.end-t)/(f.kind==='ray'?.32:.45));ctx.globalAlpha=Math.min(1,p*1.6);if(f.kind==='ray'){line(f.x,f.y,f.ex,f.ey,f.color||'#fff0a8',10);line(f.x,f.y,f.ex,f.ey,'#fffceb',4)}if(f.kind==='wave')ring(f.x,f.y,15+(1-p)*80,f.color,5);if(f.kind==='pop')for(let i=0;i<6;i++){const a=i*Math.PI/3;oval(f.x+Math.cos(a)*(1-p)*25,f.y+Math.sin(a)*(1-p)*25,3,3,i%2?'#fff0b8':'#dda9f9')}ctx.globalAlpha=1}
  drawWalls();paintEssence();drawMagic();
  if(['play','paused','win','lose'].includes(mode))paintPlayerStatus(visiblePeers,r.width,r.height,dpr);
+}
+let hiddenHeroLayers=null;
+function paintHiddenHero(scene){
+ // Use the same alpha as the overlay so that only the hidden silhouette is outlined.
+ const {x,y}=player,near=scene.filter(([foot,,o])=>{
+  const a=o?.clip||o;return foot>=y&&o?.asset&&a.x<x+36&&a.x+a.w>x-36&&a.y<y+6&&a.y+a.h>y-66;
+ });
+ if(!near.length)return;
+ const width=108,height=92,left=x-width/2,top=y-78,scale=2,W=width*scale,H=height*scale;
+ const make=()=>{const layer=document.createElement('canvas');layer.width=W;layer.height=H;return layer.getContext('2d')};
+ hiddenHeroLayers??=[make(),make(),make()];
+ const [pose,mask,stroke]=hiddenHeroLayers;
+ if(!pose||!mask||!stroke)return;
+ for(const g of hiddenHeroLayers){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,W,H);}
+ pose.setTransform(scale,0,0,scale,-left*scale,-top*scale);
+ const main=ctx;ctx=pose;try{hero(true)}finally{ctx=main}
+ mask.setTransform(scale,0,0,scale,-left*scale,-top*scale);
+ for(const [,,o] of near){
+  mask.save();if(o.clip){const a=o.clip;mask.beginPath();mask.rect(a.x,a.y,a.w,a.h);mask.clip()}
+  mask.drawImage(o.asset,o.x,o.y,o.w,o.h);mask.restore();
+ }
+ for(const [amount,color] of [[5,'#10263eea'],[3,'#eaf8ff']]){
+  stroke.globalCompositeOperation='source-over';stroke.clearRect(0,0,W,H);
+  for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1],[.72,.72],[-.72,.72],[.72,-.72],[-.72,-.72]])stroke.drawImage(pose.canvas,dx*amount,dy*amount);
+  stroke.globalCompositeOperation='source-in';stroke.fillStyle=color;stroke.fillRect(0,0,W,H);
+  stroke.globalCompositeOperation='destination-out';stroke.drawImage(pose.canvas,0,0);
+  stroke.globalCompositeOperation='destination-in';stroke.drawImage(mask.canvas,0,0);
+  main.drawImage(stroke.canvas,left,top,width,height);
+ }
 }
 function paintPlayerStatus(peers,w,h,dpr){
  ctx.save();
@@ -2595,8 +2628,8 @@ function paintWardrobeRig(parts,equip,a,swing,throwing,city=!twilight){
  if(equip.hand&&!draw(equip.hand,'hand',{grip}))paintGearParts({hand:equip.hand},'front',a,swing);
  if(equip.hand&&parts.hands?.[1])base(parts.hands[1],3);
 }
-function drawHeroRig(x,y,face,parts=liveSprites,phase=stepPhase,pace=moved?1:0,equip=null,swing=0,throwing=0){
- oval(x,y+5,16,5,'#20294077');ctx.save();
+function drawHeroRig(x,y,face,parts=liveSprites,phase=stepPhase,pace=moved?1:0,equip=null,swing=0,throwing=0,silhouette=false){
+ if(!silhouette)oval(x,y+5,16,5,'#20294077');ctx.save();
  ctx.translate(x,y-Math.abs(Math.sin(phase))*2*pace);ctx.scale(face*.235,.235);
  ctx.translate(-120,-235);
  if(parts===(net?.avatar.parts??liveSprites)&&inv>t&&Math.floor(t*12)%2)ctx.globalAlpha=.55;
@@ -3019,7 +3052,7 @@ async function onlineJoin(hero=null,resume=false){
  report('Подключаемся к городу…');
  const api=apiRoot(), side=hero?.school||mageSide(), look=characterLook(hero?.look||creation);
  try{
-  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1,townUi:Number(!!holidayTownLayout()),gearV2Ui:1}:{school:side,look,progression:true,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1,townUi:Number(!!holidayTownLayout()),gearV2Ui:1,slots:sets[side].filter(k=>!catalog[k].mode)};
+  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1,townUi:holidayTownLayout()?.version||0,gearV2Ui:1}:{school:side,look,progression:true,hazardUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,expansionUi:1,schoolUi:1,townUi:holidayTownLayout()?.version||0,gearV2Ui:1,slots:sets[side].filter(k=>!catalog[k].mode)};
   const s=await apiPost(api,'join',body);
   if(mode!==expected){
    await apiPost(api,'step',{token:s.token,seq:1,mx:0,my:0,action:'disconnect'},true).catch(()=>{});
