@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
-const calls=[],requested=[];const c={globalThis:null,Image:class{constructor(){this.complete=true;this.naturalWidth=112;this.naturalHeight=112}set src(v){this.path=v;requested.push(v)}}};c.globalThis=c;c.window=c;
+const calls=[],requested=[];const c={globalThis:null,Image:class{constructor(){this.complete=true;this.naturalWidth=112;this.naturalHeight=112}set src(v){this.path=v;if(v.includes("side-profile")){this.naturalWidth=116;this.naturalHeight=799}requested.push(v)}}};c.globalThis=c;c.window=c;
 const ctx=new Proxy({},{get(o,k){if(k in o)return o[k];return (...a)=>calls.push([k,...a]);}});
 ctx.measureText=t=>({width:t.length*8});ctx.createRadialGradient=ctx.createLinearGradient=()=>({addColorStop(){}});const load=f=>vm.runInNewContext(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''),c);
 load(process.argv[2]||path.join(__dirname,'../client/town-layout-v2.js'));load(path.join(__dirname,'../client/holiday-town-assets.js'));load(path.join(__dirname,'../client/holiday-town-art.js'));
@@ -32,18 +32,18 @@ assert.ok(image&&image.w/bakery.w>1.29);
 assert.ok(Math.abs(image.x+image.w*.127-bakery.x)<1e-6);
 assert.ok(Math.abs(image.x+image.w*.885-(bakery.x+bakery.w))<1e-6);
 calls.length=0;api.paint(ctx,{cam,layout:{...L,homes:[h],barriers:[],props:[],festivalProps:[],roads:[],river:null,rink:null,yards:[]},sortTrees:true});
-const sideCalls=calls.filter(([fn,a])=>fn==='drawImage'&&/side-entry-[0-5]\.webp$/.test(a.path));
-assert.equal(sideCalls.length,2,'one inset material panel per side entrance');
-assert.equal(sideCalls[0][1].path,sideCalls[1][1].path,'matching wall materials');
-assert.ok(sideCalls.every(([,a,x,y,w,height])=>w>=27&&w<=34&&height>=53&&y+height===0));
-assert.equal(calls.filter(([fn,a,b])=>fn==='transform'&&a===1&&b===-.66).length,2);
+const sideCalls=calls.filter(([fn,a])=>fn==='drawImage'&&/side-profile-0[.]webp$/.test(a.path));
+assert.equal(sideCalls.length,2,'one approved profile sprite per side entrance');
+assert.ok(sideCalls.every(([,a,x,y,w,height])=>height>=58&&y+height===0&&Math.abs(w/height-116/799)<1e-8&&Math.abs(x+w*.104)<1e-8));
+assert.ok(!calls.some(([fn])=>fn==='transform'||fn==='rotate'),'do not skew the already projected sprite');
 assert.ok(calls.some(([fn,x,y])=>fn==='scale'&&x===-1&&y===1));
 assert.ok(calls.some(([fn,x,y])=>fn==='scale'&&x===1&&y===1));
-assert.ok(!calls.some(([fn])=>fn==='rotate'));
 for(const d of h.doors){
- const dir=d.side==='east'?1:-1,x=dir===1?h.x+h.w:h.x,off=dir*(d.x+d.w/2-x)+13;
- assert.ok(calls.some(([fn,xx,y])=>fn==='translate'&&xx===x&&Math.abs(y-.66*off-d.y-d.h/2-3)<1e-6));
+ const x=d.side==='east'?h.x+h.w:h.x,y=d.y+d.h/2;
+ assert.ok(calls.some(([fn,xx,yy])=>fn==='translate'&&xx===x&&yy===y),'jamb aligns with the wall at its physical opening');
 }
+const houseDraw=calls.findIndex(([fn,a])=>fn==='drawImage'&&/house-\d+\.webp$/.test(a.path));
+assert.ok(houseDraw>=0&&sideCalls.every(call=>calls.indexOf(call)>houseDraw),'facade must not cover the jamb or handle');
 const rear=L.homes.find(h=>h.id==='a13'),d=rear.doors[0],x=d.x+d.w/2,y=d.y+d.h/2;
 const back={...L,homes:[rear],props:[],barriers:[],yards:[],roads:[],festivalProps:[],rink:null,river:null};
 const rc={x:x-180,y:y-190,span:360,high:440};
@@ -54,4 +54,4 @@ for(const p of [{x,y:y-44},{x,y:y-120},{x,y:y+200}]){
  api.treeSprites(ctx,{cam:rc,player:p,layout:back}).forEach(([,draw])=>draw());
  assert.equal(calls.filter(outline).length,p.y===y-44?1:0);
 }
-console.log('PASS calibrated bakery, foreshortened material-specific doors on the actual walls, and rear outline only from nearby behind');
+console.log('PASS calibrated bakery, unskewed side entrances on the actual walls, and rear outline only from nearby behind');
