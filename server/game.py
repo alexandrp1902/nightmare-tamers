@@ -29,6 +29,49 @@ BOUNDS = WORLD['bounds']
 SPAWN = (180, 245)
 DREAMS = WORLD['dreams']
 DREAM_TIERS = {'spider-dream':1,'bat-dream':2,'snake-dream':3,'bone-dream':4,'mirror-dream':5,'alien-dream':6,'school-dream':7}
+# Legacy player spells use 1.0 combat unit = 25 design HP points.
+# Keep this unit conversion at mob construction; damage, healing, saved
+# characters and existing combat formulas require no migration.
+BALANCE = WORLD['progressionBalance']
+BALANCE_TIERS = {t['id']: t for t in BALANCE['tiers']}
+def balance_tier(r):
+    return BALANCE_TIERS[r['dream']['id']]
+def wave_count(r,party,wave):
+    party=max(1,min(10,party))
+    solo=BALANCE['soloCount'][wave-1]
+    if party>=5:
+        count=wave+1+party
+    else:
+        # Interpolate between the easier solo baseline and unchanged 5-player pacing.
+        count=math.floor(solo+(wave+6-solo)*(party-1)/4+.5)
+    return count+(DREAM_TIERS[r['dream']['id']]-1)//3 if wave>=3 else count
+def wave_interval(r,party,wave):
+    party=max(1,min(10,party)); mix=min(1,(party-1)/4)
+    solo=BALANCE['soloInterval'][wave-1]
+    party_delay=max(2.15,5.6-wave*.58)
+    return max(2.15,(solo+(party_delay-solo)*mix)*balance_tier(r)['interval']/100)
+def role_stats(r,wave):
+    tier=balance_tier(r)
+    ranged=False
+    if r.get('ranged_ui'):
+        credit=r.get('ranged_credit',100-tier['ranged'])+tier['ranged']
+        ranged=credit>=100
+        r['ranged_credit']=credit-100 if ranged else credit
+    elite=False
+    if wave>=3:
+        credit=r.get('elite_credit',0)+tier['elite']
+        if not ranged and credit>=100:
+            elite=True;credit-=100
+        r['elite_credit']=credit
+    role='elite' if elite else 'ranged' if ranged else 'normal'
+    points=BALANCE['eliteHP'][wave-3] if elite else BALANCE['rangedHP' if ranged else 'normalHP'][wave-1]
+    hp=round(points*tier['scale']/100/BALANCE['hpPointsPerUnit'],4)
+    return role,hp
+def scaled_boss_damage(r,damage):
+    return damage+balance_tier(r)['bossDamage']
+def boss_health(r,party):
+    return round(balance_tier(r)['bossHP']/BALANCE['hpPointsPerUnit']*(1+BALANCE['bossPartyStep']*(max(1,min(10,party))-1)),4)
+
 SCHOOL_PATH = Path(__file__).with_name('school.json')
 TOWN_PATH = Path(__file__).with_name('town.json')
 TOWN_V2_PATH = Path(__file__).with_name('town-v2.json')
@@ -39,7 +82,71 @@ BOOK = json.loads(BOOK_PATH.read_text(encoding='utf-8')) if BOOK_PATH.exists() e
 
 DURATION = 300
 AMBIENT_WARNINGS = ('meteor','puddle')
-BOSS_STRIPS = ('strip','dragonBreath','iceShard','stormBolt','teacherBeam')
+BOSS_STRIPS = ('strip','dragonBreath','iceShard','stormBolt','teacherBeam','bossSun')
+# Authoritative map-unit geometry and tell times; mirrored by the offline client.
+EXTENDED_BOSS = dict(iceRadius=330,iceDelay=6,iceConeRange=620,iceConeAngle=35,
+                     sunRays=8,sunWidth=18,sunInner=64,sunRange=620,sunDelay=2.5,
+                     coneRange=620,coneAngle=30,coneDelay=3.2,
+                     zoneRadius=32,zoneSpacing=88,zoneDelay=5,zoneMin=4,zoneMax=6)
+BOSS_EXTRA_KINDS = ('bossSun','bossCone','bossZone')
+BOSS_CONES = ('bossCone','iceCone')
+BOSS_EXTENDED = (*BOSS_EXTRA_KINDS,'iceCone')
+def extended_shape_hits(z,x,y,padding=0):
+    """Center-point hit shape; padding expands risk for escape planning only."""
+    dx,dy=x-z['x'],y-z['y']
+    d=math.hypot(dx,dy)
+    if z['kind']=='bossSun' or z['kind'] in BOSS_CONES:
+        u,v=math.cos(z['a']),math.sin(z['a'])
+        along=dx*u+dy*v
+        across=abs(dy*u-dx*v)
+        if z['kind']=='bossSun':
+            return z['inner']-padding<=along<=z['size']+padding and across<=z['r']+padding and z['size']>z['inner']
+        h=z['halfAngle']
+        return d<=z['r']+padding and along>=-padding and across<=max(0,along)*math.tan(h)+padding/math.cos(h)
+    return d<=z['r']+padding
+
+def extended_escape_exists(zones,p,collider,walls):
+    # Intentionally conservative: do not assume a player can rely on line-of-
+    # sight protection, unverified buffs, or spawning another wall. There must
+    # be a physically walkable path outside ALL fixed damage shapes, including
+    # 12 units of margin, at slowed player speed with 0.6s reaction reserve.
+    if not zones:return False
+    delay=min(z['at']-z['start'] for z in zones)
+    budget=max(0.,(delay-.6)*136*.55)
+    x,y=p['x'],p['y']
+    def safe(a,b):return not any(extended_shape_hits(z,a,b,12) for z in zones)
+    if safe(x,y):return True
+    def free(a,b):return not collider(a,b,10,walls)
+    def segment(ax,ay,bx,by):
+        n=max(1,math.ceil(math.hypot(bx-ax,by-ay)/4))
+        return all(free(ax+(bx-ax)*i/n,ay+(by-ay)*i/n) for i in range(1,n+1))
+    # Fast direct spokes first; search a bounded 16u grid if buildings require
+    # a turn. Grid edges are individually collision-checked.
+    for i in range(24):
+        a=i*math.tau/24;dx,dy=math.cos(a),math.sin(a)
+        px,py=x,y
+        for j in range(16,int(budget)+1,16):
+            qx,qy=x+dx*j,y+dy*j
+            if not segment(px,py,qx,qy):break
+            if safe(qx,qy):return True
+            px,py=qx,qy
+    step=16
+    queue=deque([(0,0,0)])
+    visited={(0,0)}
+    while queue and len(visited)<3500:
+        dx,dy,cost=queue.popleft()
+        if cost+step>budget:continue
+        for ox,oy in ((1,0),(-1,0),(0,1),(0,-1)):
+            q=(dx+ox,dy+oy)
+            if q in visited:continue
+            visited.add(q)
+            ax,ay=x+dx*step,y+dy*step
+            bx,by=x+q[0]*step,y+q[1]*step
+            if not segment(ax,ay,bx,by):continue
+            if safe(bx,by):return True
+            queue.append((*q,cost+step))
+    return False
+
 MOB_ANIMATION_SWING = .36
 GRAVE_EMERGENCE = .85
 SPAWN_WARNING_TIME = 1.5
@@ -53,14 +160,14 @@ SPAWN_RETIRE_DIST = 510
 SPAWN_RETIRE_GRACE = 7.5
 GRAVE_SPACING = 156
 DRAGON_WARNINGS = ('dragonBreath','dragonWind','dragonMeteor')
-ELEMENTAL_BOSS_WARNINGS = (*DRAGON_WARNINGS,'iceFreeze','iceShard','stormBolt','stormBurst')
-UPGRADED_BOSSES = ('spider','vampire','dragon','iceking','mirror','alien')
+ELEMENTAL_BOSS_WARNINGS = (*DRAGON_WARNINGS,'iceFreeze','iceShard','stormBolt','stormBurst','iceCone')
+UPGRADED_BOSSES = ('spider','candy','vampire','dragon','iceking','mirror','alien')
 DEFAULT_BOSS_VARIANTS = dict(spider='spider',bat='vampire',snake='dragon',bone='iceking',mirror='mirror',alien='alien')
 # Target-acquisition distances, not the length of a fired ray.
 BOSS_LINE_ENGAGE = 420
-ELEMENTAL_ATTACK_RANGES = {'dragon':(440,116,225),'iceking':(113,400,124),
+ELEMENTAL_ATTACK_RANGES = {'candy':(240,210,260),'dragon':(440,116,225),'iceking':(330,400,620),
                            'mirror':(420,420,208),'teacher':(385,385,385)}
-ELEMENTAL_LINE_CYCLES = {'dragon':(0,), 'iceking':(1,), 'mirror':(0,1), 'teacher':(0,1,2)}
+ELEMENTAL_LINE_CYCLES = {'candy':(), 'dragon':(0,), 'iceking':(1,2), 'mirror':(0,1), 'teacher':(0,1,2)}
 LEASE = 30
 BATTLE_RECONNECT_LEASE = 150
 STALE_INPUT = .55
@@ -782,7 +889,24 @@ class Game:
                     self.players[token]=p
                     p.update(session_hash=self.profiles.key_hash(data['profileKey']),seen=now,input_at=now,
                              seq=0,mx=0,my=0,vx=0,vy=0,message='reconnected')
-                    self.wake_battle(self.rooms[p['room']],now)
+                    room=self.rooms[p['room']]
+                    # An older cached client reconnecting into an active room
+                    # cannot display cones/sun geometry. Downgrade safely,
+                    # cancel any extended tell, don't hit from unseen shapes.
+                    p['extended_boss_ui']=type(data.get('extendedBossUi')) is int and data['extendedBossUi']==1
+                    if room.get('extended_boss_ui') and not p['extended_boss_ui']:
+                        room['extended_boss_ui']=False
+                        room['warnings']=[z for z in room['warnings'] if z['kind'] not in BOSS_EXTENDED and not(z['kind']=='iceFreeze' and z.get('source'))]
+                    p['approved_art_ui']=data.get('approvedArtUi')==1
+                    if room.get('approved_art_ui') and not p['approved_art_ui']:
+                        room['approved_art_ui']=False
+                        room['shots']=[o for o in room.get('shots',[]) if o.get('kind','bolt')=='bolt']
+                        for mob in room['mobs']:
+                            mob.pop('elite_aim',None);mob.pop('ranged_fire',None)
+                            if mob.get('variant')=='candy':
+                                mob.update(variant='vampire',theme='vampire',cycle=0,next=now+1.2)
+                        room['warnings']=[z for z in room['warnings'] if not z.get('candy')]
+                    self.wake_battle(room,now)
                     self.cond.notify_all()
                     return 200,dict(self.state(p),token=token)
                 # Takeover of town, a dead hero, or an expired lease starts in town.
@@ -818,6 +942,8 @@ class Game:
         p['gear_fx_ui']=type(data.get('gearFxUi')) is int and data['gearFxUi']==1
         p['dragon_ui']=type(data.get('dragonUi')) is int and data['dragonUi']==1
         p['boss_ui']=type(data.get('bossUi')) is int and data['bossUi']==1
+        p['approved_art_ui']=data.get('approvedArtUi')==1
+        p['extended_boss_ui']=type(data.get('extendedBossUi')) is int and data['extendedBossUi']==1
         p['expansion_ui']=type(data.get('expansionUi')) is int and data['expansionUi']==1
         p['school_ui']=type(data.get('schoolUi')) is int and data['schoolUi']==1
         p['gear_v2_ui']=type(data.get('gearV2Ui')) is int and data['gearV2Ui']==1
@@ -1073,6 +1199,7 @@ class Game:
                gear_v2_ui=all(q['gear_v2_ui'] and q['loot_ui'] for q in peers),
                expansion_ui=all(q['expansion_ui'] for q in peers),
                gear_fx_ui=all(q['gear_fx_ui'] for q in peers),boss_ui=all(q['boss_ui'] for q in peers),
+               extended_boss_ui=all(q.get('extended_boss_ui') for q in peers),approved_art_ui=all(q.get('approved_art_ui') for q in peers),
                dragon_ui=all(q['dragon_ui'] or q['boss_ui'] for q in peers))
         if d['id']=='school-dream':
             r['arena']=SCHOOL_ARENA
@@ -1135,11 +1262,16 @@ class Game:
         if m.get('variant'):
             snapshot['bossKind']=m['variant']
             if r['dream'].get('bossName'):
-                snapshot['bossName']=r['dream']['bossName']
+                snapshot['bossName']='Граф Дракула' if m['variant']=='vampire' and r['dream'].get('bossKind')=='candy' else r['dream']['bossName']
         if m.get('grave') and m['emerge_until']>now:
             snapshot.update(grave=m['grave'],emerge=max(0.,min(1.,1-(m['emerge_until']-now)/GRAVE_EMERGENCE)))
+        if m.get('elite'):
+            snapshot['elite']=True
+        if (strike:=m.get('elite_aim')) is not None:
+            snapshot['eliteAim']=[round(strike[0],1),round(strike[1],1),round(max(0,strike[2]-now),3)]
         if m.get('ranged'):
             snapshot['ranged']=True
+            if (fire:=m.get('ranged_fire')) is not None and fire[2]>now:snapshot['rangedFire']=[round(fire[0],1),round(fire[1],1),round(fire[2]-now,3)]
             if (aim:=m.get('ranged_aim')) is not None:
                 snapshot['rangedAim']=[round(aim[0],1),round(aim[1],1),round(max(0,aim[2]-now),3)]
         if m.get('frozen_until',0)>now:
@@ -1194,7 +1326,10 @@ class Game:
                   for z in r.get('snowstorms',()) if z['end']>now
               ])
             if r.get('shots'):
-                snap['room']['enemyShots']=[[round(o['x'],1),round(o['y'],1),round(o['vx'],1),round(o['vy'],1),o['theme']] for o in r['shots']]
+                snap['room']['enemyShots']=[
+                    [round(o['x'],1),round(o['y'],1),round(o['vx'],1),round(o['vy'],1),o['theme']]
+                    +([o.get('kind','bolt'),round(o.get('length',0),1),round(o['ticks'],3)] if r.get('approved_art_ui') else [])
+                    for o in r['shots']]
             if r.get('arena'):
                 snap['room']['arena']='school'
             if self.graves_enabled(r):
@@ -1267,7 +1402,7 @@ class Game:
         hard_cap=18+party_size*6
         room_count=lambda group:sum(distance(group[0],m)<=SPAWN_LOCAL_RADIUS for m in r['mobs'])
         group_cap=lambda group:13+2*min(8,len(group))
-        requested=min(wave+1+party_size,sum(max(0,group_cap(group)-room_count(group)) for group in groups))
+        requested=min(wave_count(r,party_size,wave),sum(max(0,group_cap(group)-room_count(group)) for group in groups))
         population=defaultdict(int)
         for m in r['mobs']:
             population[self.spawn_sector(m['x'],m['y'])]+=1
@@ -1354,7 +1489,7 @@ class Game:
             p=min(live,key=lambda q:distance(q,z))
             r['mobs'].append(self.make_mob(r,p,False,z['wave'],now,placement=z))
             population[sector]+=1
-        r['spawn']=now+max(2.15,5.6-wave*.58)
+        r['spawn']=now+wave_interval(r,min(MAX_SCALING_PLAYERS,len(self.members(r))),wave)
 
     def make_mob(self,r,p,is_boss,wave,now,placement=None):
         d=r['dream']
@@ -1373,6 +1508,7 @@ class Game:
         variant=None
         if is_boss:
             declared=d.get('bossKind',DEFAULT_BOSS_VARIANTS.get(th))
+            if declared=='candy' and not r.get('approved_art_ui'):declared='vampire'
             if r.get('arena'):
                 variant=th='teacher'
             elif declared in UPGRADED_BOSSES and (r.get('boss_ui') or (declared=='dragon' and r.get('dragon_ui'))
@@ -1384,8 +1520,12 @@ class Game:
             th='hand' if r.get('expansion_ui') else 'vampire'
         if not is_boss and th=='bone' and r.get('hazard_ui') and wave>=3 and self.rng.random()<.24:
             th='zombie'
-        hp=d['hp'] if is_boss else (3 if wave>=4 else 2)+(th in ('bone','vampire','hand','zombie'))+(th=='zombie')
+        role,hp=('boss',d['hp']) if is_boss else role_stats(r,wave)
+        # Keep the pre-existing slower, tougher zombie subtype independently of role.
+        if not is_boss and th=='zombie':hp=round(hp+1,4)
         speed=d['s'] if is_boss else 43+self.rng.random()*19+wave*4+d['pace']
+        if role=='elite':
+            speed*=.84
         if th=='zombie':
             speed*=.68
         elif th=='book':
@@ -1395,14 +1535,15 @@ class Game:
         mob=dict(id=self.next_id(),x=x,y=y,theme=th,hp=hp,max=hp,s=speed,phase=self.rng.random()*9,boss=is_boss,variant=variant,next=now+1.2,cycle=0,slow=0)
         if not is_boss:
             # Home is the birth sector; never teleport a pursuer back there.
-            role=r.get('pursuit_cursor',0)%5
-            r['pursuit_cursor']=role+1
-            mob.update(home_x=x,home_y=y,pursuit_role=role)
-        if not is_boss and r.get('ranged_ui'):
-            count=r.get('ranged_cursor',0)
-            r['ranged_cursor']=count+1
-            if count%5==0:
+            pursuit_role=r.get('pursuit_cursor',0)%5
+            r['pursuit_cursor']=pursuit_role+1
+            mob.update(home_x=x,home_y=y,pursuit_role=pursuit_role)
+        if not is_boss:
+            mob['role']=role
+            if role=='ranged':
                 mob.update(ranged=True,ranged_ready=now+0.9)
+            elif role=='elite':
+                mob['elite']=True
         if grave:
             mob.update(grave=grave['id'],emerge_until=now+GRAVE_EMERGENCE)
         return mob
@@ -1475,6 +1616,7 @@ class Game:
         return goal or p,False
 
     def ranged_turn(self,r,m,p,d,seeing,now,wave):
+        if m.get('ranged_fire',(0,0,0))[2]>now:return True
         aim=m.get('ranged_aim')
         if aim:
             if now>=aim[2]:
@@ -1484,8 +1626,18 @@ class Game:
                 if dx or dy:
                     shots=r.setdefault('shots',[])
                     if len(shots)<24:
-                        shots.append(dict(x=m['x'],y=m['y'],vx=dx*168,vy=dy*168,ticks=1.48,
-                                          theme=r['dream']['theme'],damage=5+wave))
+                        theme=r['dream']['theme']
+                        kind={'spider':'stinger','bat':'beam','snake':'venom','bone':'ember','mirror':'ball','alien':'orb','school':'chalk'}.get(theme,'bolt') if r.get('approved_art_ui') else 'bolt'
+                        damage=5+wave+balance_tier(r)['damage']
+                        # Actual gameplay geometry projects the mouth/stinger onto the ground;
+                        # the canvas draws the corresponding elevated anatomical sprite anchor.
+                        if kind=='beam':
+                            length=min(190.,self.boss_line(r,m['x'],m['y'],math.atan2(dy,dx)))
+                            m['ranged_fire']=(aim[0],aim[1],now+.42)
+                            shots.append(dict(x=m['x'],y=m['y'],vx=dx,vy=dy,ticks=.42,theme=theme,kind=kind,length=length,damage=damage,hit=set()))
+                        else:
+                            shots.append(dict(x=m['x'],y=m['y'],vx=dx*168,vy=dy*168,ticks=1.48,
+                                              theme=theme,kind=kind,damage=damage))
             return True
         if 48<=d<=167 and (seeing or arena_sight(r)(m['x'],m['y'],p['x'],p['y'],sustained.projectile_walls(r))):
             if now>=m['ranged_ready']:
@@ -1502,6 +1654,18 @@ class Game:
         for o in r['shots']:
             age=min(dt,o['ticks'])
             o['ticks']-=dt
+            if o.get('kind')=='beam':
+                # One hit per target per beam; warning direction fixed, narrow safe sides,
+                # actual ray is clipped by intervening cover and arena border.
+                length=min(o['length'],self.boss_line(r,o['x'],o['y'],math.atan2(o['vy'],o['vx'])))
+                o['length']=length
+                for p in live:
+                    xx,yy=p['x']-o['x'],p['y']-o['y']
+                    if p.get('id') not in o['hit'] and 0<=xx*o['vx']+yy*o['vy']<=length and abs(yy*o['vx']-xx*o['vy'])<=12 and p['hp']>0:
+                        o['hit'].add(p.get('id'))
+                        if p['inv']<=now and p['shield']<=now:p.update(hp=hurt_player(p,o['damage']),inv=now+.65)
+                if o['ticks']>0:waiting.append(o)
+                continue
             dx,dy=o['vx']*age,o['vy']*age
             n=max(1,math.ceil(math.hypot(dx,dy)/3))
             stopped=False
@@ -1522,6 +1686,35 @@ class Game:
             if not stopped and o['ticks']>0:
                 waiting.append(o)
         r['shots']=waiting
+
+    def elite_turn(self,r,m,p,d,seeing,live,now,wave):
+        # A brief fixed-direction windup replaces instant touch hits for approved elites.
+        # Damage stays at the existing elite budget, and each strike can hit at most one
+        # player, preserving party balancing rather than adding free area damage.
+        aim=m.get('elite_aim')
+        if aim:
+            if now>=aim[2]:
+                m.pop('elite_aim')
+                m['elite_ready']=now+.90
+                dx,dy=direction(aim[0]-m['x'],aim[1]-m['y'])
+                if not dx and not dy:dx=1.
+                theme=r['dream']['theme']
+                reach,width=(38,18) if theme in ('bone','school','alien') else (31,14)
+                sight=arena_sight(r)
+                choices=[]
+                for q in live:
+                    xx,yy=q['x']-m['x'],q['y']-m['y'];along=xx*dx+yy*dy
+                    if q['hp']>0 and -5<=along<=reach and abs(yy*dx-xx*dy)<=width and sight(m['x'],m['y'],q['x'],q['y'],r['walls']):
+                        choices.append(q)
+                if choices:
+                    q=min(choices,key=lambda q:distance(q,m))
+                    if q['inv']<=now and q['shield']<=now:q.update(hp=hurt_player(q,8+wave+balance_tier(r)['damage']),inv=now+.84)
+                m['swing']=(aim[0],aim[1],now+MOB_ANIMATION_SWING)
+            return True
+        if d<=26 and seeing and now>=m.get('elite_ready',0):
+            m['elite_aim']=(p['x'],p['y'],now+.52)
+            return True
+        return False
 
     def boss_line(self,r,x,y,a,*,temporary=True):
         # Ray-to-rect slab test: no stepping across thin cover or corners.
@@ -1555,6 +1748,63 @@ class Game:
         maximum=self.boss_line(r,x,y,a,temporary=False)
         return dict(size=self.boss_line(r,x,y,a) if r['walls'] else maximum,maxSize=maximum)
 
+    def extended_attack(self,r,m,p,now,kind):
+        c=EXTENDED_BOSS
+        x,y=m['x'],m['y']
+        a=math.atan2(p['y']-y,p['x']-x)
+        source=m.get('variant') or m['theme']
+        zones=[]
+        def zone(k,xx,yy,rad,delay,damage,**shape):
+            zones.append(dict(kind=k,x=xx,y=yy,r=rad,start=now,at=now+delay,
+                              damage=scaled_boss_damage(r,damage),source=source,**shape))
+        if kind=='iceFreeze':
+            zone(kind,x,y,c['iceRadius'],c['iceDelay'],12,slow=2.3)
+        elif kind in BOSS_CONES:
+            ice=kind=='iceCone'
+            reach=c['iceConeRange'] if ice else c['coneRange']
+            angle=c['iceConeAngle'] if ice else c['coneAngle']
+            zone(kind,x,y,reach,c['coneDelay'],12 if ice else 16,
+                 a=a,halfAngle=math.radians(angle),**({'slow':2.3} if ice else {}))
+        elif kind=='bossSun':
+            for i in range(c['sunRays']):
+                q=a+i*math.tau/c['sunRays']
+                cap=min(c['sunRange'],self.boss_line(r,x,y,q,temporary=False))
+                length=min(cap,self.boss_line(r,x,y,q))
+                if length<=c['sunInner']:continue
+                zone(kind,x,y,c['sunWidth'],c['sunDelay'],16,a=q,inner=c['sunInner'],size=length,maxSize=cap)
+        elif kind in ('candyScatter','candyRing','candyCluster'):
+            collider=arena_block(r);count=6 if kind=='candyScatter' else 5 if kind=='candyRing' else 4
+            for i in range(200):
+                q=a+i*math.tau/count if i<count else self.rng.random()*math.tau
+                distance=90 if kind=='candyRing' else 45+self.rng.random()*(125 if kind=='candyCluster' else 175)
+                xx,yy=p['x']+math.cos(q)*distance,p['y']+math.sin(q)*distance
+                if collider(xx,yy,30,r['walls']) or any(math.hypot(xx-z['x'],yy-z['y'])<64 for z in zones):continue
+                zone('bossZone',xx,yy,25,3+.048*len(zones),16,candy=True,originX=x,originY=y)
+                if len(zones)>=count:break
+            if len(zones)<4:return False
+        elif kind=='bossZone':
+            # Random fixed circles in the target's reachable neighborhood,
+            # never on blocked terrain or overlapping one another. A cramped
+            # arena can skip this attack instead of inventing impossible exits.
+            collider=arena_block(r)
+            target_count=min(c['zoneMax'],c['zoneMin']+max(0,len(self.members(r))-1)//2)
+            for _ in range(240):
+                q=self.rng.random()*math.tau
+                distance=math.sqrt(self.rng.random())*340
+                xx,yy=p['x']+math.cos(q)*distance,p['y']+math.sin(q)*distance
+                if collider(xx,yy,c['zoneRadius']+10,r['walls']):continue
+                if any(math.hypot(xx-z['x'],yy-z['y'])<c['zoneSpacing'] for z in zones):continue
+                zone(kind,xx,yy,c['zoneRadius'],c['zoneDelay'],16)
+                if len(zones)>=target_count:break
+            if len(zones)<c['zoneMin']:return False
+        else:return False
+        peers=[q for q in self.members(r) if q['hp']>0 and self.now()-q['seen']<8]
+        if p not in peers:peers.append(p)
+        if not zones or not all(extended_escape_exists(zones,q,arena_block(r),r['walls']) for q in peers):
+            return False
+        r['warnings'].extend(zones)
+        return True
+
     def elemental_warnings(self,r,m,p,now):
         mx,my=m['x'],m['y']
         px,py=p['x'],p['y']
@@ -1562,13 +1812,15 @@ class Game:
         cycle=m['cycle']%3
         m['cycle']+=1
         def zone(kind,x,y,radius,delay,damage,**shape):
-            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=damage,**shape))
+            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=scaled_boss_damage(r,damage),**shape))
         def beam(kind,q,radius,delay,damage):
             zone(kind,mx,my,radius,delay,damage,a=q,**self.boss_band(r,mx,my,q))
         if m['variant']=='iceking':
             if cycle==1:
                 for offset in (-.27,0.,.27):
                     beam('iceShard',a+offset,14,1.50,14)
+            elif r.get('extended_boss_ui'):
+                self.extended_attack(r,m,p,now,'iceFreeze' if cycle==0 else 'iceCone')
             else:
                 zone('iceFreeze',mx,my,110 if cycle==0 else 124,1.65 if cycle==0 else 1.82,12,slow=2.3)
         elif cycle==0:
@@ -1582,7 +1834,7 @@ class Game:
                 if not blocked(x,y,8,r['walls']) and line_of_sight(mx,my,x,y,r['walls']):
                     zone('stormBurst',x,y,27,1.55+i*.13,16)
         due=[z['at'] for z in r['warnings'] if z['kind'] in ELEMENTAL_BOSS_WARNINGS]
-        m['next']=(max(due)+1.1) if due else now+.8
+        m['next']=(max(due)+balance_tier(r)['recovery']) if due else now+.8
 
     def dragon_warnings(self,r,m,p,now):
         mx,my=m['x'],m['y']
@@ -1592,7 +1844,7 @@ class Game:
         cycle=m['cycle']%3
         m['cycle']+=1
         def warning(kind,x,y,radius,delay,damage,**shape):
-            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=damage,**shape))
+            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=scaled_boss_damage(r,damage),**shape))
         if cycle==0:
             warning('dragonBreath',mx,my,25,1.65,18,a=a,**self.boss_band(r,mx,my,a))
         elif cycle==1:
@@ -1623,7 +1875,7 @@ class Game:
                 if len(spots)==4:
                     break
         due=[z['at'] for z in r['warnings'] if z['kind'] in DRAGON_WARNINGS]
-        m['next']=(max(due)+1.1) if due else now+.8
+        m['next']=(max(due)+balance_tier(r)['recovery']) if due else now+.8
 
     def teacher_warnings(self,r,m,p,now):
         a=math.atan2(p['y']-m['y'],p['x']-m['x'])
@@ -1642,11 +1894,27 @@ class Game:
             if blocked(x,y,4,r['walls']):
                 x,y=m['x'],m['y']
             q=a+off
-            r['warnings'].append(dict(kind='teacherBeam',x=x,y=y,a=q,r=9,damage=17,
+            r['warnings'].append(dict(kind='teacherBeam',x=x,y=y,a=q,r=9,damage=scaled_boss_damage(r,17),
                                       start=now,at=now+delay,eye=eye,**self.boss_band(r,x,y,q)))
-        m['next']=max(z['at'] for z in r['warnings'] if z['kind']=='teacherBeam')+1.14
+        m['next']=max(z['at'] for z in r['warnings'] if z['kind']=='teacherBeam')+balance_tier(r)['recovery']
 
     def add_warnings(self,r,m,p,now):
+        # Keep each boss's original attack order; append three shared variants.
+        # The long wind-up blocks all other attacks using the existing warning gate.
+        base=3 if m.get('variant') in ELEMENTAL_ATTACK_RANGES else 4
+        slot=m['cycle']%(base+(len(BOSS_EXTRA_KINDS) if r.get('extended_boss_ui') else 0))
+        if slot>=base:
+            m['cycle']+=1
+            self.extended_attack(r,m,p,now,BOSS_EXTRA_KINDS[slot-base])
+            due=[z['at'] for z in r['warnings'] if z['kind'] in BOSS_EXTRA_KINDS]
+            m['next']=max(due)+balance_tier(r)['recovery'] if due else now+.8
+            return
+        if m.get('variant')=='candy':
+            m['cycle']+=1
+            self.extended_attack(r,m,p,now,('candyScatter','candyRing','candyCluster')[slot])
+            due=[z['at'] for z in r['warnings'] if z.get('candy')]
+            m['next']=max(due)+balance_tier(r)['recovery'] if due else now+.8
+            return
         if m.get('variant')=='teacher':
             self.teacher_warnings(r,m,p,now)
             return
@@ -1658,29 +1926,29 @@ class Game:
             return
         a=math.atan2(p['y']-m['y'],p['x']-m['x'])
         th='bat' if m['theme']=='vampire' else m['theme']
-        cycle=m['cycle']%4
+        cycle=m['cycle']%(4+(len(BOSS_EXTRA_KINDS) if r.get('extended_boss_ui') else 0))
         m['cycle']+=1
         def circle(x,y,rad,delay,kind):
-            r['warnings'].append(dict(x=x,y=y,r=rad,at=now+delay,start=now,kind=kind,damage=16))
+            r['warnings'].append(dict(x=x,y=y,r=rad,at=now+delay,start=now,kind=kind,damage=scaled_boss_damage(r,16)))
         if cycle==0:
             patterns={'spider':(-.30,0,.30),'bat':(-.38,.38),'snake':(0,.31),'bone':(0,math.pi/2,math.pi,-math.pi/2),'mirror':(-.46,0,.46),'alien':(-.36,0,.36)}
             for offset in patterns[th]:
                 q=a+offset
                 r['warnings'].append(dict(x=m['x'],y=m['y'],r=18,at=now+1.43,start=now,kind='strip',a=q,
-                                          damage=16,**self.boss_band(r,m['x'],m['y'],q)))
+                                          damage=scaled_boss_damage(r,16),**self.boss_band(r,m['x'],m['y'],q)))
         elif cycle==1:
             circle(p['x'],p['y'],48,1.55,'web' if th=='spider' else th)
         elif cycle==2:
             circle(m['x']+math.cos(a)*34,m['y']+math.sin(a)*34,40,1.12,'paw')
         else:
             circle(p['x'],p['y'],40,1.7,'web' if th=='spider' else th)
-            n={'spider':8,'bat':7,'snake':5,'bone':8,'mirror':6,'alien':6}[th]
+            n=min(7,3+DREAM_TIERS[r['dream']['id']])
             for j in range(n):
                 q=a+2*math.pi*j/n
                 x,y=m['x']+math.cos(q)*96,m['y']+math.sin(q)*96
                 if not blocked(x,y,4) and line_of_sight(m['x'],m['y'],x,y):
                     circle(x,y,27,1.63+(j%3)*.08,'web' if th=='spider' else th)
-        m['next']=max(z['at'] for z in r['warnings'] if z['kind'] not in AMBIENT_WARNINGS)+1.1
+        m['next']=max(z['at'] for z in r['warnings'] if z['kind'] not in AMBIENT_WARNINGS)+balance_tier(r)['recovery']
 
     def telegraph_ambient(self,r,live,now):
         kind=AMBIENT_WARNINGS[r['hazard_index']%2]
@@ -1758,9 +2026,8 @@ class Game:
         party_size=min(MAX_SCALING_PLAYERS,len(peers))
         if elapsed>=DURATION and not r['boss']:
             m=self.make_mob(r,self.rng.choice(live),True,wave,now)
-            # An additive fifth of base HP per extra player, rounded to
-            # whole HP; snapshot the multiplier once when the boss spawns.
-            m['hp']=m['max']=(m['max']*(4+party_size)+2)//5
+            # Lock party multiplier once; deaths/disconnects don't resize the boss.
+            m['hp']=m['max']=boss_health(r,party_size)
             r.pop('spawn_warnings',None)
             r.update(boss=True,mobs=[m],shots=[])
         elif not r['boss']:
@@ -1798,16 +2065,20 @@ class Game:
                     reach=min(reach,self.boss_line(r,z['x'],z['y'],z['a']))
             for p in live:
                 x,y=p['x']-z['x'],p['y']-z['y']
-                if strip:
+                if z['kind'] in BOSS_EXTENDED:
+                    shape={**z,'size':reach} if strip else z
+                    hit=extended_shape_hits(shape,p['x'],p['y'])
+                elif strip:
                     off=x*u+y*v
                     hit=0<=off<=reach and abs(-x*v+y*u)<=z['r']
                 elif z['kind']=='dragonWind':
                     hit=z['inner']<=math.hypot(x,y)<=z['r']
                 else:
                     hit=math.hypot(x,y)<=z['r']
-                walls=r['walls'] if z['kind'] in ('meteor','teacherBeam') or z['kind'] in ELEMENTAL_BOSS_WARNINGS else ()
+                walls=(sustained.projectile_walls(r) if z['kind'] in BOSS_EXTENDED else
+                    r['walls'] if z['kind'] in ('meteor','teacherBeam') or z['kind'] in ELEMENTAL_BOSS_WARNINGS else ())
                 if hit and p['inv']<=now and p['shield']<=now:
-                    if strip:
+                    if strip or z['kind'] in BOSS_CONES:
                         # Recheck lateral cover and stone walls placed after
                         # the warning; neither can be hit through.
                         if math.hypot(x,y)>self.boss_line(r,z['x'],z['y'],math.atan2(y,x))+1e-8:
@@ -1845,9 +2116,19 @@ class Game:
                     continue
                 variant=m.get('variant')
                 custom=ELEMENTAL_ATTACK_RANGES.get(variant)
-                cycle=m['cycle']%(3 if custom else 4)
-                line_attack=cycle in ELEMENTAL_LINE_CYCLES[variant] if custom else cycle==0
-                attack_range=custom[cycle] if custom else (BOSS_LINE_ENGAGE if line_attack else 66 if cycle==2 else 216)
+                base=3 if custom else 4
+                extended=r.get('extended_boss_ui')
+                cycle=m['cycle']%(base+(len(BOSS_EXTRA_KINDS) if extended else 0))
+                if cycle>=base:
+                    extra=BOSS_EXTRA_KINDS[cycle-base]
+                    line_attack=extra=='bossCone'
+                    attack_range=EXTENDED_BOSS['coneRange'] if line_attack else 360
+                else:
+                    line_attack=cycle in ELEMENTAL_LINE_CYCLES[variant] if custom else cycle==0
+                    attack_range=custom[cycle] if custom else (BOSS_LINE_ENGAGE if line_attack else 66 if cycle==2 else 216)
+                    if variant=='iceking' and not extended:
+                        line_attack=cycle==1
+                        attack_range=(113,400,124)[cycle]
                 if not r['warnings'] and now>=m['next'] and d<=attack_range:
                     clear=(d<=self.boss_line(r,m['x'],m['y'],math.atan2(p['y']-m['y'],p['x']-m['x']))+1e-8
                            if line_attack else seeing)
@@ -1855,7 +2136,9 @@ class Game:
                         self.add_warnings(r,m,p,now)
                         continue
             goal,patrol=(p,False) if m['boss'] else self.pursuit(r,m,p,d,seeing,now,blocked,line_of_sight)
-            if m.get('ranged') and (not patrol or m.get('ranged_aim')) and self.ranged_turn(r,m,p,d,seeing,now,wave):
+            if m.get('ranged') and (m.get('ranged_fire',(0,0,0))[2]>now or not patrol or m.get('ranged_aim')) and self.ranged_turn(r,m,p,d,seeing,now,wave):
+                continue
+            if m.get('elite') and r.get('approved_art_ui') and (not patrol or m.get('elite_aim')) and self.elite_turn(r,m,p,d,seeing,live,now,wave):
                 continue
             speed=m['s']*dt*((.65 if m['boss'] else .5) if m['slow']>now else 1)*(.58 if patrol else 1)
             if m['theme']=='book':
@@ -1869,9 +2152,9 @@ class Game:
                 if math.hypot(ox-m['x'],oy-m['y'])<speed*.2:
                     sign=-1 if m['id']%2 else 1
                     move(m,-dy*speed*sign,dx*speed*sign,7,r['walls'],blocked)
-            if not m['boss'] and not patrol and d<22 and seeing and p['inv']<=now and p['shield']<=now:
+            if not m['boss'] and not (m.get('elite') and r.get('approved_art_ui')) and not patrol and d<22 and seeing and p['inv']<=now and p['shield']<=now:
                 m['swing']=(p['x'],p['y'],now+MOB_ANIMATION_SWING)
-                p.update(hp=hurt_player(p,6+wave),inv=now+.84)
+                p.update(hp=hurt_player(p,6+wave+balance_tier(r)['damage']+(2 if m.get('elite') else 0)),inv=now+.84)
         # The boss gets first choice of each telegraph window. Do not schedule
         # a weather warning over a boss warning or another weather warning.
         if (r['dream']['theme']=='bone' and r['hazard_ui'] and wave>=4 and now>=r['hazard_at']

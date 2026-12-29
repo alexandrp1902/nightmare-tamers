@@ -1,0 +1,469 @@
+{
+  "schema": 1,
+  "mobAtlas": {
+    "version": 8,
+    "commit": "d5a77e26bba51537b1eb8707ee0795d2f362593f"
+  },
+  "bossAtlas": {
+    "version": 5,
+    "commit": "8e79b686471c9e37360a5d57c281cee5bbf9da4b"
+  },
+  "mobs": [
+    {
+      "key": "wasp-stinger",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 12,
+      "mode": "nominal",
+      "name": "Оса-жаломёт",
+      "role": "Дальник",
+      "group": "01",
+      "fx": "stinger",
+      "duration": 0.99,
+      "scale": 0.73,
+      "desc": "Взмахи крыльев, разворот брюшка и выстрел жалом.",
+      "sheet": "mobs/wasp-stinger.png"
+    },
+    {
+      "key": "stag-beetle",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 10,
+      "mode": "nominal",
+      "name": "Жук-олень",
+      "role": "Элита",
+      "group": "01",
+      "fx": "charge",
+      "duration": 1.29,
+      "scale": 0.92,
+      "desc": "Перебирает лапами, набирает ход и смыкает жвалы.",
+      "sheet": "mobs/stag-beetle.png"
+    },
+    {
+      "key": "beam-pumpkin",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 8,
+      "mode": "nominal",
+      "name": "Тыква-огнемёт",
+      "role": "Дальник",
+      "group": "02",
+      "fx": "beam",
+      "duration": 1.5,
+      "scale": 0.77,
+      "desc": "Прыгает, замирает и выпускает огненный луч.",
+      "sheet": "mobs/beam-pumpkin.png"
+    },
+    {
+      "key": "halloween-vampire",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 9,
+      "mode": "nominal",
+      "name": "Вампир",
+      "role": "Элита",
+      "group": "02",
+      "fx": "lunge",
+      "duration": 1.36,
+      "scale": 0.92,
+      "desc": "Бежит, распахивает плащ и делает выпад.",
+      "sheet": "mobs/halloween-vampire.png"
+    },
+    {
+      "key": "candy-thief",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 10,
+      "mode": "nominal",
+      "name": "Крадун Сладостей",
+      "role": "Босс",
+      "group": "02",
+      "fx": "candy",
+      "duration": 3.65,
+      "scale": 0.96,
+      "desc": "Бежит с мешком и разбрасывает конфеты с задержкой взрыва.",
+      "sheet": "mobs/candy-thief.png"
+    },
+    {
+      "key": "spitting-cobra",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 10,
+      "mode": "nominal",
+      "name": "Плюющаяся кобра",
+      "role": "Дальник",
+      "group": "03",
+      "fx": "venom",
+      "duration": 1.1,
+      "scale": 0.85,
+      "desc": "Перекладывает витки, раскрывает капюшон и плюётся ядом.",
+      "sheet": "mobs/spitting-cobra.png"
+    },
+    {
+      "key": "swamp-crocodile",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 8,
+      "mode": "nominal",
+      "name": "Крокодил",
+      "role": "Элита",
+      "group": "03",
+      "fx": "bite",
+      "duration": 1.39,
+      "scale": 0.93,
+      "desc": "Ползёт, раскрывает пасть и резко смыкает челюсти.",
+      "sheet": "mobs/swamp-crocodile.png"
+    },
+    {
+      "key": "ember-imp",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 11,
+      "mode": "nominal",
+      "name": "Чёрный чёртик",
+      "role": "Дальник",
+      "group": "04",
+      "fx": "ember",
+      "duration": 1.11,
+      "scale": 0.79,
+      "desc": "Семенит и бросает огонёк с замахом.",
+      "sheet": "mobs/ember-imp.png"
+    },
+    {
+      "key": "marsh-troll",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 6,
+      "mode": "nominal",
+      "name": "Болотный тролль",
+      "role": "Элита",
+      "group": "04",
+      "fx": "gas",
+      "duration": 1.67,
+      "scale": 1.0,
+      "desc": "Тяжело шагает, бьёт кулаком и выдыхает зелёную дымку.",
+      "sheet": "mobs/marsh-troll.png"
+    },
+    {
+      "key": "shadow-footballer",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 11,
+      "mode": "nominal",
+      "name": "Тень-футболист",
+      "role": "Дальник",
+      "group": "05",
+      "fx": "ball",
+      "duration": 1.16,
+      "scale": 0.8,
+      "desc": "Бежит с мячом и бьёт по нему с замахом.",
+      "sheet": "mobs/shadow-footballer.png"
+    },
+    {
+      "key": "yard-hound",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 12,
+      "mode": "nominal",
+      "name": "Дворняга",
+      "role": "Элита",
+      "group": "05",
+      "fx": "bite",
+      "duration": 1.2,
+      "scale": 0.88,
+      "desc": "Бежит галопом, бросается и кусает.",
+      "sheet": "mobs/yard-hound.png"
+    },
+    {
+      "key": "tall-alien",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [
+        [
+          1,
+          0,
+          "small",
+          [
+            162,
+            26,
+            236,
+            317
+          ]
+        ]
+      ],
+      "fps": 8,
+      "mode": "nominal",
+      "name": "Высокий Долговяз",
+      "role": "Дальник",
+      "group": "06",
+      "fx": "orb",
+      "duration": 1.21,
+      "scale": 0.94,
+      "desc": "Длинными шагами подходит и выпускает плазменный шар.",
+      "sheet": "mobs/tall-alien.png"
+    },
+    {
+      "key": "walking-octopus",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 7,
+      "mode": "nominal",
+      "name": "Шагающий осьминог",
+      "role": "Элита",
+      "group": "06",
+      "fx": "slam",
+      "duration": 1.6,
+      "scale": 1.05,
+      "desc": "Переставляет щупальца, затем с размаху бьёт двумя.",
+      "sheet": "mobs/walking-octopus.png"
+    },
+    {
+      "key": "blackboard-shadow",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 7,
+      "mode": "nominal",
+      "name": "Призрак у доски",
+      "role": "Дальник",
+      "group": "07",
+      "fx": "chalk",
+      "duration": 1.49,
+      "scale": 0.82,
+      "desc": "Плывёт, прочерчивает линию и запускает мел.",
+      "sheet": "mobs/blackboard-shadow.png"
+    },
+    {
+      "key": "hallway-ghost",
+      "cols": 4,
+      "rows": 3,
+      "cell": [
+        160,
+        144
+      ],
+      "pivot": [
+        80,
+        133
+      ],
+      "warnings": [],
+      "fps": 7,
+      "mode": "nominal",
+      "name": "Коридорный призрак",
+      "role": "Элита",
+      "group": "07",
+      "fx": "ward",
+      "duration": 1.54,
+      "scale": 0.99,
+      "desc": "Дрейфует и широко раскрывает руки поперёк прохода.",
+      "sheet": "mobs/hallway-ghost.png"
+    }
+  ],
+  "bosses": [
+    {
+      "kind": "spider",
+      "status": "approved",
+      "mapping": "existing same boss"
+    },
+    {
+      "kind": "candy-thief",
+      "status": "approved",
+      "mapping": "pending explicit Candy replaces Dracula"
+    },
+    {
+      "kind": "dragon",
+      "status": "approved",
+      "mapping": "existing same boss"
+    },
+    {
+      "kind": "iceking",
+      "status": "approved",
+      "mapping": "existing same boss"
+    },
+    {
+      "kind": "mirror",
+      "status": "approved",
+      "mapping": "existing same boss"
+    },
+    {
+      "kind": "alien",
+      "status": "approved",
+      "mapping": "existing same boss"
+    },
+    {
+      "kind": "teacher",
+      "status": "approved",
+      "mapping": "existing same boss"
+    }
+  ],
+  "hashes": {
+    "bosses/gait.js": "bdba0fc17774c3d524c77f580b51d959f26f14b48fad490d5d7c2e8fa21fe213",
+    "bosses/dragon-side.png": "ac35ab99577ad60453da9754fa7c9ef7c131336dd9da70911d2b09170bf0d8ae",
+    "bosses/dragon-original.png": "d341ca5c9c9ec4f5f2e463833a5502bbd55d7fae2ea35697bcd87f18358045bc",
+    "bosses/teacher-side-8.png": "cf4dbda0a85608ab2af9cde06452f412a9ab6c51707d3f898e47ee2e391d93f2",
+    "bosses/dragon-front.png": "693893cc27ac4d0a43431caa0c648291d9f8503de166c1b19110ede1b01133d2",
+    "bosses/mirror-side-8.png": "dd01137595c8167b041761cd3800c1fd54b024b3b36f2473992bcfe806211469",
+    "bosses/spider-front.png": "270df1ab498e87a09c8958f57b9978f3a72da15e34c64185b9de12c78f76fc9e",
+    "bosses/iceking-side-8.png": "eebfbc165425e1f696e5b66ec23a7617381c8aaffb6d425ddfd22a27107d3d77",
+    "bosses/current-boss-art.js": "07b062aef2cda9fefd89fdb93c893b7aa389cfab924e0e8c35b9d3efc21258f7",
+    "bosses/teacher-front-8.png": "6ab5f81782739526bc415be0893b1afa5993d0f1a9f2794d77ec4532dfb9f93a",
+    "bosses/candy-approved.png": "f6ba251914155e47cd788841084bf9fca53b510e08b35e82db2c53a3ec470eae",
+    "bosses/mirror-front-8.png": "3b62ba07a0a6397ded202de8751f631a8fc208bca34d2f4fce5e8435881aac75",
+    "bosses/spider-original.png": "4a9ccd5d0cc2f84807db3a104043de636e0793f1110aa3c5250ec4c500b989a0",
+    "bosses/teacher-original.png": "2dcceaf7eac912b286f1eb63a2b6777bd6f385455cb5bb50678e89a70fa27ac9",
+    "bosses/iceking-front-8.png": "10480f70dd251ee737eb21fb3224cf6fe2432f0af837aba0fb110225c667b92a",
+    "bosses/mirror-original.png": "d8acbcae862f683f02eb936c0bf9801d50797a957ffa9976ff82d24f76b2fafb",
+    "bosses/spider-side.png": "703375f162af304ed66549d03b587b88b79a5a7bc32e09dc15b76f7f3cf272b1",
+    "bosses/iceking-original.png": "4dc64fa0ef5587ddf8280d27b5bd436feef9bcda9e0cf192ff9e9ab55de5fb5e",
+    "mobs/tall-alien.png": "6a7078d0d9fa6afc014cdd4f1ccec56e55244f5c244609b898cc7fde1d9397e6",
+    "mobs/swamp-crocodile.png": "0d2c1710cf23f853e958556a7a222a974d02f00880e6be992d871fd2615c0d42",
+    "mobs/yard-hound.png": "1d7393e0c597218179d7f905053577c71798491a45f3091e5de4e6252ed5ecec",
+    "mobs/hallway-ghost.png": "4d5a4ba154be52a6e85613c084ee4a30cb8d07fb8d91619f16a18f7b8b7f4b68",
+    "mobs/ember-imp.png": "98ab673706d77332bdc9969d6d8d2c0e1e32afe7b6e8006cc7e551f0bbde2886",
+    "mobs/beam-pumpkin.png": "b20cbb601511efef0b0570c1866c32995967d7dba9d8e60317413e4ac177764e",
+    "mobs/blackboard-shadow.png": "fdfab05dedc6dd7eb9dc20dc4ac69eb1aec3014ce2560ec4e2560367c0801c2e",
+    "mobs/marsh-troll.png": "b48404ece4deb10a455beb8734b29931e6aa2b435fbd33ab381ff34de00470ab",
+    "mobs/walking-octopus.png": "67f175a54ee9fb59ea8903aff15336a4925dcfe24b9cae93fa33dec4cf019db8",
+    "mobs/halloween-vampire.png": "af14233eb65fd6bfaa1f14105e68d74f734451f4813263013c21d9c694655e40",
+    "mobs/spitting-cobra.png": "b4faefa7b8eb294c76e8d660ea2c16098609a2278d48ef4af1279c6371bcbfed",
+    "mobs/candy-thief.png": "f13e49481a40de55d1c357b104289e4950ac6dacaf1951ea6f05d69ac74f253d",
+    "mobs/shadow-footballer.png": "9b93747b5b14adf0891bbbb714159ddb1e3cfe34242bbe84c5425f7cc9873b34",
+    "mobs/stag-beetle.png": "1aa771a07e49edd791c922b3148a58e2c1484988da7ed8bcb10fde1655a41b04",
+    "mobs/wasp-stinger.png": "3b10ac809e337e96517a9b936043a65acb5ed67f3d710ccc49f27a5eeb3d4552",
+    "mobs/gait-v6/front-ember-imp.png": "5f956ae0f3fc357e52e171d7e3e9911ad6e2baff4d9a7b2b8e781bdd587a1a96",
+    "mobs/gait-v6/front-marsh-troll.png": "2d6920ac3b216e049853e417e8c68c18634a08030542fbea2802b8cc8381bbfb",
+    "mobs/gait-v5/tall-alien.png": "201663133f727c3cd7899aca400af7850e516ede8fc3b46ab6506d8f3b0f6cc7",
+    "mobs/gait-v5/ember-imp.png": "771f7eee552d4c1b328b172135ddb2a7228f033290e96a85dd7758c0f53694b6",
+    "mobs/gait-v5/marsh-troll.png": "be33bbacdc892491a7578780e5ede909bdadbf28fb0e22e2895d3c932d463207",
+    "mobs/gait-v5/halloween-vampire.png": "419f3fe60f29c90b5fb13e2d23261f744dcbbc9e8997d0a7baa2e6f14173601f",
+    "mobs/gait-v5/candy-thief.png": "0e0dd9d1e1195153c29938574ad22d1498520387c3f231155c276defb64ebaa3",
+    "mobs/gait-v5/shadow-footballer.png": "d5997f1ca76754bafd6e1ff84d85b93d8d13e8a44f226046d363f38d29ffdc2e",
+    "mobs/gait-v7/side-marsh-troll-between.png": "d210a04bd734618d7648dac3e92fe639eb0b52325fbed4370273e676aeb7bc06",
+    "mobs/gait-v7/front-candy-thief.png": "950272e7fc5260e5405ff73fe8d18e9a6135baa50f396242680ddfca5f7d287b",
+    "mobs/gait-v7/front-halloween-vampire.png": "246aecbe99014b300d1f293f399a6e1dd0d7e4584ddabac4d72a6f1d9a72ba77",
+    "mobs/gait-v7/side-marsh-troll.png": "910a08c923225b9f3a4f1736cfeb072cfb9d167f77d56119eabe838800ddd6d6"
+  }
+}

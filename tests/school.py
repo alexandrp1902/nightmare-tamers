@@ -120,7 +120,7 @@ def run(path):
         assert still['room']['warnings']==warn and still['me']['hp']==100
         step(b,'resume')
         hit_at(r,max(z['at'] for z in warn))
-        assert p['hp']==83 and q['hp']==100
+        assert p['hp']==77 and q['hp']==100 # 17 base + 6 final-tier damage
 
         # Draw a beam into the corridor wall: it clips before the adjacent
         # classroom, and the person beyond it cannot take an eye-beam hit.

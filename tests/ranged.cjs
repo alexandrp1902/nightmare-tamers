@@ -12,15 +12,15 @@ for(const d of dreamSites){
   if(!blocked(x,y,10)&&!blocked(x+100,y,10)&&!blocked(x+100,y+25,10)&&trace(x,y,x+100,y,shotBlocked,4)&&trace(x,y,x+100,y+25,shotBlocked,4))pos={x,y};
  const {x,y}=pos;
  const made=Array.from({length:6},()=>dreamMob(x,y)),m=made[0];
- assert.equal(JSON.stringify(made.map(m=>m.ranged)),'[true,false,false,false,false,true]');
+ assert.equal(JSON.stringify(made.map(m=>m.ranged)),['spider','bat','snake'].includes(d.theme)?'[true,false,false,false,false,true]':'[true,false,false,false,true,false]');
  player.x=x+100;player.y=y;cast='';m.rangedReady=t;
  assert.ok(soloRangedTurn(m,100));assert.equal(m.rangedAim.x,player.x);assert.equal(enemyShots.length,0);
  t+=.67;soloRangedTurn(m,100);
  assert.equal(enemyShots[0].theme,d.theme);
- assert.equal(enemyShots[0].vx,168);assert.equal(enemyShots[0].vy,0);
+ assert.equal(enemyShots[0].vx,d.theme==='bat'?1:168);assert.equal(enemyShots[0].vy,0);
  player.y=y+25;t+=.71;assert.ok(stepEnemyShots(.71));assert.equal(player.hp,100);
  enemyShots=[];player.y=y;m.rangedAim={x:x+100,y,end:t};soloRangedTurn(m,100);
- t+=.71;assert.ok(stepEnemyShots(.71));assert.equal(player.hp,94);
+ t+=.71;assert.ok(stepEnemyShots(.71));assert.equal(player.hp,94-({spider:0,bat:1,snake:1,bone:2,mirror:2,alien:3,school:3}[d.theme]));
  if(d.theme==='spider')assert.ok(playerSlowUntil>t);
  assert.equal(enemyShots.length,0);
  player.hp=100;inv=0;walls=[{x:x+53,y:y-12,w:8,h:24,end:t+7}];

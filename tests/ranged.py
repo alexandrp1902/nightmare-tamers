@@ -54,7 +54,7 @@ try:
             r.update(spawn=1e9,med=1e9)
             p.update(x=x+100,y=y,hp=100,inv=0,shield=0)
             created=[g.make_mob(r,p,False,1,now) for _ in range(6)]
-            assert [bool(m.get('ranged')) for m in created]==[True,False,False,False,False,True]
+            assert [bool(m.get('ranged')) for m in created]==([True,False,False,False,False,True] if d['theme'] in ('spider','bat','snake') else [True,False,False,False,True,False])
             m=created[0];m.update(x=x,y=y,ranged_ready=now,emerge_until=0)
             r['mobs']=[m]
         telegraph=step(token)
@@ -70,7 +70,7 @@ try:
                 shot=state['room']['enemyShots'][0]
                 break
         assert shot is not None
-        assert shot[-1]==d['theme'] and shot[2]==168 and shot[3]==0
+        assert len(shot)==5 and shot[-1]==d['theme'] and shot[2]==168 and shot[3]==0
         with g.cond:
             g.ranged_shots(r,[p],clock[0],.72,arena_block(r))
             assert p['hp']==100,'Player can side-step a locked projectile'
@@ -79,7 +79,7 @@ try:
             m.update(ranged_aim=(x+100,y,clock[0]-.1))
             g.ranged_turn(r,m,p,100,True,clock[0],1)
             g.ranged_shots(r,[p],clock[0],.72,arena_block(r))
-            assert p['hp']==94 and not r['shots'],'Stationary target is hit, projectile consumed'
+            assert p['hp']==94-{'spider':0,'bat':1,'snake':1,'bone':2,'mirror':2,'alien':3,'school':3}[d['theme']] and not r['shots'],'Stationary target is hit, projectile consumed'
             if d['theme']=='spider':
                 assert p['slow_until']>clock[0]
             m.update(ranged_aim=(x+100,y,clock[0]-.1))

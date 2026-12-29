@@ -25,8 +25,8 @@ press('wave');assert.ok(fx.some(x=>x.kind==='wave'));
 $('veil').onclick();if($('dreamConfirm').open)$('dreamConfirmApply').onclick();assert.equal(twilight,0);assert.equal(player.x,firstDream.x+5);assert.equal(player.y,firstDream.y);assert.equal(activeDream,null);assert.equal(mobs.length,0);assert.equal(clock,300);assert.equal(cd.shield,undefined);
 sets.light[2]='spark';begin(45);testEnter();press('spark');assert.equal(cd.spark,undefined);
 mobs.push({id:999,x:player.x+40,y:player.y,hp:2});target=999;press('spark');assert.equal(kills,1);
-t=44.99;tick(.02);assert.equal(mode,'play');assert.ok(boss&&boss.hp===24);hit(boss,boss.hp);tick(.02);assert.equal(mode,'play');assert.equal(twilight,1);assert.ok(soloWon);assert.equal(groundGear().length,1);tick(.02);assert.equal(groundGear().length,1);$('veil').onclick();if($('dreamConfirm').open)$('dreamConfirmApply').onclick();assert.equal(twilight,0);assert.equal(player.x,firstDream.x+5);assert.equal(mode,'play');assert.equal(activeDream,null);assert.equal(player.x,firstDream.x+5);assert.equal(clock,45);
-begin(300);testEnter();t=299.97;tick(.01);assert.equal(boss,null);tick(.04);assert.equal(mode,'play');assert.equal(clock,0);assert.equal(boss.hp,36);assert.equal(mobs.length,1);assert.equal(mobs[0],boss);
+t=44.99;tick(.02);assert.equal(mode,'play');assert.ok(boss&&Math.abs(boss.hp-firstDream.hp*.67)<1e-8);hit(boss,boss.hp);tick(.02);assert.equal(mode,'play');assert.equal(twilight,1);assert.ok(soloWon);assert.equal(groundGear().length,1);tick(.02);assert.equal(groundGear().length,1);$('veil').onclick();if($('dreamConfirm').open)$('dreamConfirmApply').onclick();assert.equal(twilight,0);assert.equal(player.x,firstDream.x+5);assert.equal(mode,'play');assert.equal(activeDream,null);assert.equal(player.x,firstDream.x+5);assert.equal(clock,45);
+begin(300);testEnter();t=299.97;tick(.01);assert.equal(boss,null);tick(.04);assert.equal(mode,'play');assert.equal(clock,0);assert.equal(boss.hp,firstDream.hp);assert.equal(mobs.length,1);assert.equal(mobs[0],boss);
 const bossRun=boss;for(let i=0;i<10;i++)tick(.05);assert.equal(mobs[0],bossRun);
 boss.x=180;boss.y=245;player.x=220;player.y=245;boss.next=t+100;
 armBoss(boss,'web');const web=bossWarnings[0];assert.equal(web.x,220);assert.ok(Math.abs(web.at-t-1.5)<.001);
@@ -36,7 +36,7 @@ armBoss(boss,'web');t=bossWarnings[0].at-.01;tick(.03);assert.equal(player.hp,he
 armBoss(boss,'strip');assert.equal(bossWarnings.length,3);assert.ok(inBossZone(bossWarnings[1],player.x,player.y));
 bossWarnings=[];armBoss(boss,'paw');assert.equal(bossWarnings[0].kind,'paw');bossWarnings=[];
 armBoss(boss,'spray');assert.ok(bossWarnings.length>3);assert.ok(bossWarnings.every(z=>z.at>=t+1.8));bossWarnings=[];
-player.x=220;player.y=245;boss.x=180;boss.y=245;fire('ray',{x:170,y:245});assert.ok(boss.hp<36);
+player.x=220;player.y=245;boss.x=180;boss.y=245;fire('ray',{x:170,y:245});assert.ok(boss.hp<firstDream.hp);
 $('veil').onclick();if($('dreamConfirm').open)$('dreamConfirmApply').onclick();assert.equal(boss,null);assert.equal(bossWarnings.length,0);assert.equal(player.x,firstDream.x+5);
 begin(300);testEnter();player.hp=1;mobs.push({x:player.x,y:player.y,s:50});tick(.02);assert.equal(mode,'lose');
 begin(300);testEnter();pause();assert.equal(mode,'paused');$('start').onclick();assert.equal(mode,'play');
@@ -216,7 +216,7 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
   if(kind==='teacher'){
    assert.deepEqual([player.x,player.y],[170,78]);assert.equal(schoolPainted,false);draw();assert.equal(schoolPainted,true);
    boss.x=145;boss.y=32;player.x=215;player.y=32;bossWarnings=[];armBoss(boss,'teacherBeam');
-   assert.equal(bossWarnings.length,2);assert.ok(bossWarnings.every(z=>z.kind==='teacherBeam'&&z.at-t>=1.47&&z.r===9&&z.damage===17&&z.size===bossRayLength(z.x,z.y,z.a)));
+   assert.equal(bossWarnings.length,2);assert.ok(bossWarnings.every(z=>z.kind==='teacherBeam'&&z.at-t>=1.47&&z.r===9&&z.damage===23&&z.size===bossRayLength(z.x,z.y,z.a)));
    const [beam,other]=bossWarnings;assert.equal(Math.abs(beam.y-other.y),14);
    assert.ok(inBossZone(beam,beam.x+5,beam.y)&&!inBossZone(beam,beam.x+5,beam.y-30));
    const toWall={x:215,y:-30};player.x=toWall.x;player.y=toWall.y;paintBossAttacks();

@@ -74,8 +74,9 @@ try:
     zombies=[m for m in later if m['theme']=='zombie']
     bones=[m for m in later if m['theme']=='bone']
     assert 10<len(zombies)<60
-    assert all(m['max']==bones[0]['max']+1 for m in zombies)
-    assert max(m['s'] for m in zombies)<min(m['s'] for m in bones)
+    assert all(any(m['role']==b['role'] and abs(m['max']-b['max']-1)<1e-8 for b in bones) for m in zombies)
+    for role in {m['role'] for m in zombies}:
+        assert max(m['s'] for m in zombies if m['role']==role)<min(m['s'] for m in bones if m['role']==role)
 
     tick(start+179.5)
     assert step(a)['room']['warnings']==[]

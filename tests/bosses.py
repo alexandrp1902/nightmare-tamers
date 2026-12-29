@@ -77,7 +77,7 @@ try:
     assert g.players[old]['room'] is None and not step(old)['room']
     boss=step(a)['room']['mobs'][0]
     assert boss['bossKind']==boss['theme']=='dragon'
-    assert boss['max']==(DREAMS[2]['hp']*6+2)//5
+    assert boss['max']==41.6 # 800 design HP × 1.30 party scale / 25 units
     assert all(g.make_mob(r,p,False,5,clock[0])['theme']=='snake' for _ in range(8))
     m=r['mobs'][0]
     telegraph(r,m,p,q,0)
@@ -91,14 +91,14 @@ try:
     assert still['warnings']==[breath] and p['hp']==q['hp']==100
     assert not step(a,'resume')['room']['paused']
     event(r,breath['at'])
-    assert p['hp']==82 and q['hp']==100
+    assert p['hp']==80 and q['hp']==100
 
     # A conjured obstacle dropped after the warning prevents damage behind it.
     telegraph(r,m,p,q,0)
     repeat=step(a)['room']['warnings'][0]
     r['walls']=[dict(id=g.next_id(),x=205,y=245,rect=(200,219,10,57),end=g.room_now(r,clock[0])+15)]
     event(r,repeat['at'])
-    assert p['hp']==82 and q['hp']==100
+    assert p['hp']==80 and q['hp']==100
     r['walls']=[]
 
     telegraph(r,m,p,q,1)
@@ -107,7 +107,7 @@ try:
     p.update(x=260,y=245)
     q.update(x=170,y=245)
     event(r,wind['at'])
-    assert p['hp']==67 and q['hp']==100
+    assert p['hp']==63 and q['hp']==100
 
     telegraph(r,m,p,q,2)
     meteors=step(a)['room']['warnings']
@@ -120,7 +120,7 @@ try:
     p.update(x=safe[0],y=safe[1])
     q.update(x=meteors[0]['x'],y=meteors[0]['y'])
     event(r,max(z['at'] for z in meteors))
-    assert p['hp']==67 and q['hp']==84
+    assert p['hp']==63 and q['hp']==82
     leave(a,b)
 
     r=enter(DREAMS[3],(a,b))
@@ -133,7 +133,7 @@ try:
     q.update(x=305,y=245)
     event(r,frost['at'])
     cold=step(a)
-    assert cold['me']['hp']==88 and q['hp']==100 and cold['me']['slow']>2
+    assert cold['me']['hp']==85 and q['hp']==100 and cold['me']['slow']>2
     qpeer=step(b)['players'][0]
     assert qpeer['slow']>2
     step(a,mx=1)
@@ -161,7 +161,7 @@ try:
     bolt=step(a)['room']['warnings'][0]
     assert bolt['kind']=='stormBolt' and 'a' in bolt
     event(r,bolt['at'])
-    assert p['hp']==84 and q['hp']==100
+    assert p['hp']==80 and q['hp']==100
     telegraph(r,m,p,q,2)
     assert {z['kind'] for z in step(a)['room']['warnings']}=={'stormBurst'}
     leave(a,b)
@@ -183,5 +183,5 @@ try:
 finally:
     http.shutdown()
     http.server_close()
-print('PASS: modern boss variants, legacy fallback, dragon attack geometry and cover, freeze speed and pause, mirror lightning, unchanged waves/scale')
+print('PASS: modern boss variants, legacy fallback, dragon attack geometry and cover, freeze speed and pause, mirror lightning, approved party HP and tier damage scaling')
 

@@ -44,7 +44,7 @@ print('PASS: server waves, shared timed boss, permitted spell hit, group win, le
 
 
 # Use real join/enter and snapshots, with test time advanced to the boss.
-for group,early,cap,boss_hp in [(1,3,24,36),(2,4,30,43),(5,7,48,65),(9,11,72,94),(10,12,78,101),(11,12,78,101),(40,12,78,101)]:
+for group,early,cap,boss_hp in [(1,2,24,24),(2,3,30,31.2),(5,7,48,52.8),(9,11,72,81.6),(10,12,78,88.8),(11,12,78,88.8),(40,12,78,88.8)]:
     now=[100.]
     game=Game(clock=lambda:now[0],rng=random.Random(19))
     with game.cond:

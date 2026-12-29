@@ -1,0 +1,3 @@
+globalThis.NightmareApprovedSaucer=globalThis.NightmareBossArt;
+globalThis.NightmareBossArt=globalThis.__approvedLegacyBossArt;
+delete globalThis.__approvedLegacyBossArt;
