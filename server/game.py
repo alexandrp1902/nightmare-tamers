@@ -2286,12 +2286,13 @@ class Game:
         power=1+ally_damage_boost(p,r,self.members(r),arena_sight(r),self.now()) if r.get('gear_v2_ui') else 1
         budget=life_cap
         recovered=0
+        v3_context=skillv3.damage_context(self,r,p) if p.get('tree_v3') or any(q.get('tree_v3') for q in self.members(r)) else None
         for i,m in enumerate(targets):
             if now<m.get('emerge_until',0):
                 continue
             if slow:
                 m['slow']=max(m['slow'],now+slow)
-            mul,extra=skillv3.damage_multiplier(self,r,p,m,now) if p.get('tree_v3') or any(q.get('tree_v3') for q in self.members(r)) else (1,0)
+            mul,extra=skillv3.damage_multiplier(self,r,p,m,now,v3_context) if v3_context is not None else (1,0)
             damage=max(0,(amount(i)*mul+extra)*power)
             removed=min(max(0,m['hp']),damage)
             m['hp']-=damage

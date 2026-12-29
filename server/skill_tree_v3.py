@@ -55,7 +55,7 @@ def _shield(q,amount,now,duration):
 def _heal(g,r,p,q,amount,now,active=True):
  if q['hp']<=0:return
  own=stats('light:lightness',rank(p,'light:lightness'))['bonusHeal'] if rank(p,'light:lightness') else 0
- team=max([s['bonusHeal'] for owner in g.members(r) if owner['hp']>0 for k,s in learned(owner) if s['mode']=='teamHealBonus' and _distance(owner,q)<=s['radius']*METRE] or [0])
+ team=max([v['bonusHeal'] for owner in g.members(r) if owner['hp']>0 and rank(owner,'light:harbor') for v in [stats('light:harbor',rank(owner,'light:harbor'))] if _distance(owner,q)<=v['radius']*METRE] or [0])
  q['hp']=min(100,q['hp']+amount*(1+(own+team)/100 if active else 1))
 
 def _slow(m,ratio,until,now):
@@ -172,14 +172,27 @@ def cast(g,r,p,k,data,now):
  else:raise AssertionError('unhandled active V3 mode '+mode)
  p['hp']-=s.get('healthCost',0);p['cd'][k]=now+s['cd'];_effect(g,r,p,k,x,y,now,targets,radius=radius);return True
 
-def damage_multiplier(g,r,p,m,now):
+def damage_context(g,r,p):
+ own=stats('dark:pulse',rank(p,'dark:pulse'))['bonusDmg'] if rank(p,'dark:pulse') else 0
+ team=oath=0
+ for q in g.members(r):
+  if q['hp']<=0:continue
+  distance=_distance(p,q)
+  for key in ('light:banner','dark:oath'):
+   rr=rank(q,key)
+   if not rr:continue
+   s=stats(key,rr)
+   if distance<=s['radius']*METRE:
+    if key=='light:banner':team=max(team,s['bonusDmg'])
+    else:oath=max(oath,s['bonusDmg'])
+ return own,team,oath
+
+def damage_multiplier(g,r,p,m,now,context=None):
  low=m['hp']<m['max']/3
- own=stats('dark:pulse',rank(p,'dark:pulse'))['bonusDmg'] if low and rank(p,'dark:pulse') else 0
- team=max([s['bonusDmg'] for q in g.members(r) if q['hp']>0 for _,s in learned(q) if s['mode']=='teamDamage' and _distance(p,q)<=s['radius']*METRE] or [0])
- oath=max([s['bonusDmg'] for q in g.members(r) if low and q['hp']>0 for _,s in learned(q) if s['mode']=='teamLowHpDamage' and _distance(p,q)<=s['radius']*METRE] or [0])
+ own,team,oath=damage_context(g,r,p) if context is None else context
  mark=m.get('v3_marks',{}).get(p['id']);extra=0
  if mark and mark[1]>0:extra=mark[0];mark[1]-=1
- return 1+(own+max(team,oath))/100,extra
+ return 1+((own if low else 0)+max(team,oath if low else 0))/100,extra
 
 def damage_passives(p,removed,now):
  if not p.get('tree_v3') or not removed:return
@@ -222,19 +235,26 @@ def actors(r,peers,now):
 def tick(g,r,live,now,dt):
  from game import arena_sight,arena_block
  if not any(p.get('tree_v3') for p in live):return
- sight=arena_sight(r);block=arena_block(r);owners={p['id']:p for p in live if p['hp']>0};peers=g.members(r)
+ base_sight=arena_sight(r);block=arena_block(r);owners={p['id']:p for p in live if p['hp']>0};peers=g.members(r)
+ sight_cache={}
+ def sight(x,y,xx,yy):
+  key=(x,y,xx,yy)
+  if key not in sight_cache:sight_cache[key]=base_sight(x,y,xx,yy)
+  return sight_cache[key]
+ aura_sources=[(q,s) for q in owners.values() for _,s in learned(q) if s['mode'] in ('teamResist','teamWard','teamPromise','healAura')]
  for p in live:
   p['v3_now']=now;p['v3_team_resist']=0;p['v3_resist_map']={}
   for k,s in learned(p):
    if s['mode']=='resist':p['v3_resist_map'][s['element']]=s['resist']
   if p['hp']<=0:continue
-  for q in owners.values():
-   for k,s in learned(q):
-    mode=s['mode']
-    if mode=='teamResist' and _distance(p,q)<=s['radius']*METRE:p['v3_team_resist']=max(p['v3_team_resist'],s['resist'])
-    if mode=='teamWard' and _distance(p,q)<=s['radius']*METRE and now>=p.get('v3_ward_ready',0):_shield(p,s['shield'],now,s['interval']);p['v3_ward_ready']=now+s['interval']
-    if mode=='teamPromise' and p['hp']<30 and _distance(p,q)<=s['radius']*METRE and now>=p.get('v3_promise_ready',0):_shield(p,s['shield'],now,s['duration']);p['v3_promise_ready']=now+s['interval']
-  healrate=max([s['healRate'] for q in owners.values() for _,s in learned(q) if s['mode']=='healAura' and _distance(p,q)<=s['radius']*METRE] or [0])
+  healrate=0
+  for q,s in aura_sources:
+   if _distance(p,q)>s['radius']*METRE:continue
+   mode=s['mode']
+   if mode=='teamResist':p['v3_team_resist']=max(p['v3_team_resist'],s['resist'])
+   if mode=='teamWard' and now>=p.get('v3_ward_ready',0):_shield(p,s['shield'],now,s['interval']);p['v3_ward_ready']=now+s['interval']
+   if mode=='teamPromise' and p['hp']<30 and now>=p.get('v3_promise_ready',0):_shield(p,s['shield'],now,s['duration']);p['v3_promise_ready']=now+s['interval']
+   if mode=='healAura':healrate=max(healrate,s['healRate'])
   if rank(p,'earth:moss') and now-p.get('v3_last_hit',0)>=3:healrate+=stats('earth:moss',rank(p,'earth:moss'))['healRate']
   if healrate:_heal(g,r,p,p,healrate*dt,now,False)
  for p in owners.values():
