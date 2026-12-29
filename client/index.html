@@ -410,6 +410,11 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <script src="./nightmare-music.js?v=1" defer></script>
 <script src="./nightmare-sfx.js?v=3" defer></script>
 <script src="./nightmare-audio.js?v=4" defer></script>
+<style id="skill-tree-v3-style">.v3-tree-scroll{overflow-x:auto;max-width:100%;padding-bottom:8px}.v3-tree-grid{position:relative;display:grid;grid-template-columns:repeat(var(--v3-cols),minmax(84px,1fr));grid-template-rows:repeat(var(--v3-rows),minmax(105px,auto));gap:22px 5px;min-width:calc(var(--v3-cols)*89px);padding:5px}.v3-tree-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.v3-talent{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:space-between;text-align:center;gap:5px;border:1px solid #79718a;border-radius:8px;padding:6px;color:#faf6ff;background:#29243c;white-space:normal;min-width:0;font-size:12px}.v3-talent.locked{background:#282337b0;opacity:.77}.v3-talent.selected{border-color:var(--v3-tone);box-shadow:0 0 0 1px var(--v3-tone)}.v3-cardstats{border-top:1px solid #666075;padding-top:4px;font-size:11px}.v3-rank-table{display:flex;flex-wrap:wrap;gap:6px}.v3-rank-table span{padding:5px 9px;border:1px solid #665b79;border-radius:6px}.v3-rank-table .active{border-color:var(--tone);color:var(--tone)}.v3-radii{display:flex;align-items:center;gap:12px}.v3-radii svg{width:90px;height:90px}.v3-passive-list{display:flex;flex-wrap:wrap;gap:4px}</style>
+<script src="./skill-tree-v3-data.js"></script>
+<script src="./skill-tree-v3-rules.js"></script>
+<script src="./skill-tree-v3-runtime.js"></script>
+<script src="./skill-tree-v3-solo.js"></script>
 <script>
 'use strict';
 const gameRoot=document.querySelector('main');
@@ -468,6 +473,7 @@ function spellDirectDamage(k,{career=true,online=false,jump=false,frozen=false,s
 const SPELL_NUMBERS=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3});
 const spellAmount=n=>SPELL_NUMBERS.format(n);
 function spellFacts(k,career=false,online=false){
+ if(globalThis.NightmareSkillV3Runtime?.nodes[k]){const f=globalThis.NightmareSkillV3Runtime.fact(k,career?Math.max(1,allocation(k).power):1);return {primary:f,text:f}}
  const spec=catalog[k],sustain=SUSTAIN_SPECS[k],base=spellDirectDamage(k,{career,online});
  const aura=career&&online?clamp(net?.s?.me?.auraBoost||0,0,.1):0;
  const value=spec?.mode||online?base*(1+aura):base;
@@ -522,6 +528,7 @@ function spellFacts(k,career=false,online=false){
 }
 // Name the actual affected shape, not just how the player aims.
 function spellTargetLabel(k){
+ if(globalThis.NightmareSkillV3Runtime?.nodes[k])return globalThis.NightmareSkillV3Runtime.types[globalThis.NightmareSkillV3Runtime.nodes[k].type];
  if(k==='stoneWall')return 'Преграда: враги, снаряды и лучи';
  if(k==='thornWall')return 'Преграда для врагов · урон при касании';
  if(k==='chain')return 'Цепь целей';
@@ -552,6 +559,8 @@ for(const [k,v] of Object.entries(catalog))if(v.mode){
  sp[k]=[v.icon,v.label,v.cd,type];spellText[k]=[({ground:'В точку',line:'По направлению',target:'В цель',self:'Одно нажатие'})[type],v.note,schoolTones[v.school]];
  if(v.school==='light'||v.school==='dark')academy[v.school].push(k);else shared.push(k);
 }
+const V3=globalThis.NightmareSkillV3Runtime;V3?.install(catalog,sp,spellText);
+const v3Mode=()=>!!V3&&(!net||!net.s||net.s.skillTreeVersion===3);
 const presets={
  balance:['ice','@ray','@push','@guard'],
  control:['earth','shards','chain','@guard'],
@@ -885,7 +894,7 @@ function syncSpellButton(button,k){
  button.dataset.spellFacts=key;button.title=sp[k][1]+' · '+spellTargetLabel(k)+' · '+spellFacts(k,true,!!net).text;
  button.setAttribute('aria-label',button.title);
 }
-function bindSlots(){buttons.replaceChildren();for(const [i,k] of slots.entries()){const b=document.createElement('button');b.dataset.hotkey=DESKTOP_KEYS[i];if(i>=2)b.setAttribute('aria-keyshortcuts',DESKTOP_KEYS[i]);if(!k){b.disabled=true;const sealed=i===3&&starterPending();b.className='spell empty'+(sealed?' starter-slot-locked':'');b.textContent=sealed?'🔒 Позже':'· Пусто';if(sealed)b.setAttribute('aria-label','Четвёртый слот закрыт на время стартового выбора');buttons.append(b);continue}b.type='button';b.className='spell';b.dataset.spell=k;syncSpellButton(b,k);b.innerHTML='<i aria-hidden="true">'+sp[k][0]+'</i><span>'+sp[k][1]+'</span><strong hidden></strong>';// iOS may not dispatch click for a non-primary touch during stick capture.
+function bindSlots(){buttons.replaceChildren();for(const [i,k] of slots.entries()){const b=document.createElement('button');b.dataset.hotkey=DESKTOP_KEYS[i];if(i>=2)b.setAttribute('aria-keyshortcuts',DESKTOP_KEYS[i]);if(!k){b.disabled=true;const sealed=i===3&&(starterPending()||v3Mode()&&!localPractice&&!dreamWins.size);b.className='spell empty'+(sealed?' starter-slot-locked':'');b.textContent=sealed?'🔒 Позже':'· Пусто';if(sealed)b.setAttribute('aria-label','Четвёртый слот закрыт на время стартового выбора');buttons.append(b);continue}b.type='button';b.className='spell';b.dataset.spell=k;syncSpellButton(b,k);b.innerHTML='<i aria-hidden="true">'+sp[k][0]+'</i><span>'+sp[k][1]+'</span><strong hidden></strong>';// iOS may not dispatch click for a non-primary touch during stick capture.
 let directPointer=false;
 b.addEventListener('pointerdown',e=>{if(e.button>0)return;directPointer=e.pointerType==='touch'||e.pointerType==='pen';if(directPointer){e.preventDefault();press(k)}});
 b.addEventListener('click',e=>{if(e.detail===0||(!directPointer&&!e.sourceCapabilities?.firesTouchEvents))press(k);directPointer=false});
@@ -956,7 +965,7 @@ function gameplayAudio(now){
 document.addEventListener('DOMContentLoaded',()=>globalThis.NightmareAudio?.attach($('sound'),$('homeSound')));
 
 function hit(m,damage,knock=0){if(emergeProgress(m)<1)return;m.hp-=damage;m.flash=t+.15;if(knock&&!m.boss){let a=Math.atan2(m.y-player.y,m.x-player.x);moveWorld(m,Math.cos(a)*knock,Math.sin(a)*knock,7)}if(m.hp<=0&&!m.gone){m.gone=true;kills++;if(progression)essence.push({x:m.x,y:m.y,ready:t+.42});fx.push({kind:'pop',x:m.x,y:m.y,end:t+.45});if(kills%10===0)drops.push({x:m.x,y:m.y,end:t+16});if(target===m.id)target=null}}
-function fire(k,q){if(player.hp<=0||(cd[k]||0)>t)return;if(net){if(player.hp>0&&twilight){const enemyId=target!=null&&mobs.some(m=>m.id===target&&!m.gone&&m.hp>0)?target:null;if(enemyId==null)target=null;const revive=catalog[k]?.mode==='reviveTarget';if(revive&&!(net.peers?.get(allyTarget)?.hp<=0)){cast=k;hint('Выбери павшего союзника рядом');return}if(networkAction('cast',{spell:k,x:q.x,y:q.y,target:enemyId,ally:allyTarget})&&revive)cast='';aim=null;}return;}const spellStart=k==='glacier'?activateSnowstorm(q):activateSustained(k,q),upgraded=spellStart===null?newMagic(k,q):spellStart,extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){spellSound(k);cd[k]=t+cooldown(k);if(!catalog[k]?.lifesteal)tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59&&sight(q.x,q.y,m.x,m.y)){slowEnemy(m,k);if(k==='ice')hit(m,spellDirectDamage(k));}aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
+function fire(k,q){if(player.hp<=0||(cd[k]||0)>t)return;if(!net&&V3?.nodes[k]){globalThis.NightmareSkillV3Solo.cast(k,q);return;}if(net){if(player.hp>0&&twilight){const enemyId=target!=null&&mobs.some(m=>m.id===target&&!m.gone&&m.hp>0)?target:null;if(enemyId==null)target=null;const revive=catalog[k]?.mode==='reviveTarget';if(revive&&!(net.peers?.get(allyTarget)?.hp<=0)){cast=k;hint('Выбери павшего союзника рядом');return}if(networkAction('cast',{spell:k,x:q.x,y:q.y,target:enemyId,ally:allyTarget})&&revive)cast='';aim=null;}return;}const spellStart=k==='glacier'?activateSnowstorm(q):activateSustained(k,q),upgraded=spellStart===null?newMagic(k,q):spellStart,extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){spellSound(k);cd[k]=t+cooldown(k);if(!catalog[k]?.lifesteal)tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59&&sight(q.x,q.y,m.x,m.y)){slowEnemy(m,k);if(k==='ice')hit(m,spellDirectDamage(k));}aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
 if(['ray','shadow','fire','frostline','voltline'].includes(k)){const len=dist(q.x,q.y,player.x,player.y);if(len<10){hint('Покажи направление чуть дальше');return}const dx=(q.x-player.x)/len,dy=(q.y-player.y)/len,[ex,ey]=spellBeamEnd(player.x,player.y,dx,dy,250);if(k==='ray'||k==='shadow')fx.push({kind:'ray',color:k==='shadow'?'#c084fa':'#fff0a8',x:player.x,y:player.y,ex,ey,end:t+.32});elementalBeam(k,player.x,player.y,ex,ey);for(const m of mobs){const x=m.x-player.x,y=m.y-player.y;if(x*dx+y*dy>=0&&x*dx+y*dy<=250&&Math.abs(x*dy-y*dx)<(m.boss?34:21)&&combatSight(player.x,player.y,m.x,m.y)){if(k==='frostline')slowEnemy(m,k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,spellText[k][2],6,22)}sparkBurst(player.x,player.y,spellText[k][2],8,21)}}
 if(k==='wave'||k==='mist'){fx.push({kind:'wave',color:k==='mist'?'#ddabff':'#ffdc9f',x:player.x,y:player.y,end:t+.45});for(const m of mobs)if(dist(m.x,m.y,player.x,player.y)<95)hit(m,spellDirectDamage(k),38)}
 if(k==='shield'||k==='veil'){shield=t+3.5+bonus(k)*1.4;aura(player.x,player.y,spellText[k][2],35);sparkBurst(player.x,player.y,spellText[k][2],14,33)}
@@ -997,7 +1006,7 @@ function fmt(s){s=Math.ceil(s);return String(Math.floor(s/60)).padStart(2,'0')+'
 let bossPose=null,playerSlowUntil=0,boss=null,bossWarnings=[],bossImpacts=[],groundHazards=[],hazardAt=0,hazardTurn=0,soloWon=false;
 function rewardPhase(){return net?!!net.s?.room?.completed:soloWon}
 const ambientHazard=z=>z.kind==='meteor'||z.kind==='puddle';
-function clearBoss(){clearRangedMobs();boss=null;bossPose=null;playerSlowUntil=0;bossWarnings=[];bossImpacts=[];groundHazards=[];hazardAt=0;hazardTurn=0;soloWon=false;clearSustained();}
+function clearBoss(){globalThis.NightmareSkillV3Solo?.reset();clearRangedMobs();boss=null;bossPose=null;playerSlowUntil=0;bossWarnings=[];bossImpacts=[];groundHazards=[];hazardAt=0;hazardTurn=0;soloWon=false;clearSustained();}
 function soloHazards(){
  if(dreamInfo().theme!=='bone'||wave<4)return true;
  bossImpacts=bossImpacts.filter(z=>z.end>t);
@@ -1415,7 +1424,7 @@ function tickBoss(dt){
    ((BOSS_STRIPS.has(z.kind)||BOSS_CONES.has(z.kind))?
     dist(z.x,z.y,player.x,player.y)<=bossRayLength(z.x,z.y,Math.atan2(player.y-z.y,player.x-z.x))+1e-8:
     z.kind==='paw'?sight(b.x,b.y,player.x,player.y):(SPECIAL_BOSS_ATTACKS[b.theme]||BOSS_EXTENDED.has(z.kind))?combatSight(z.x,z.y,player.x,player.y):sight(z.x,z.y,player.x,player.y))){
-   localDamage(z.damage);if(z.slow)playerSlowUntil=Math.max(playerSlowUntil,t+z.slow);inv=t+.72;
+   localDamage(z.damage,z.kind.startsWith('ice')?'ice':z.kind.startsWith('dragon')?'fire':null);if(z.slow)playerSlowUntil=Math.max(playerSlowUntil,t+z.slow);inv=t+.72;
    if(player.hp===0){finish(false);return}
   }
  }
@@ -1616,7 +1625,7 @@ function stepEnemyShots(dt){
  for(const o of enemyShots){
   if(o.kind==='beam'){
    const length=Math.min(o.length,mobBeamLength(o.x,o.y,o.vx,o.vy)),xx=player.x-o.x,yy=player.y-o.y;o.length=length;
-   if(!o.hit&&player.hp>0&&xx*o.vx+yy*o.vy>=0&&xx*o.vx+yy*o.vy<=length&&Math.abs(yy*o.vx-xx*o.vy)<=12){o.hit=true;if(t>=inv&&t>=shield){localDamage(o.damage);inv=t+.65}}
+   if(!o.hit&&player.hp>0&&xx*o.vx+yy*o.vy>=0&&xx*o.vx+yy*o.vy<=length&&Math.abs(yy*o.vx-xx*o.vy)<=12){o.hit=true;if(t>=inv&&t>=shield){localDamage(o.damage,o.kind==='beam'?'fire':o.theme==='bone'?'ice':null);inv=t+.65}}
    if(o.end>t)remaining.push(o);continue;
   }
   const age=Math.min(dt,Math.max(0,o.end-(t-dt))),dx=o.vx*age,dy=o.vy*age,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/3));let stopped=false;
@@ -1624,7 +1633,7 @@ function stepEnemyShots(dt){
    o.x+=dx/n;o.y+=dy/n;
    if(shotBlocked(o.x,o.y,4)){stopped=true;break;}
    if(player.hp>0&&dist(player.x,player.y,o.x,o.y)<=13){
-    if(t>=inv&&t>=shield){localDamage(o.damage);inv=t+.65;if(o.theme==='spider')playerSlowUntil=Math.max(playerSlowUntil,t+1.1);}
+    if(t>=inv&&t>=shield){localDamage(o.damage,o.kind==='beam'?'fire':o.theme==='bone'?'ice':null);inv=t+.65;if(o.theme==='spider')playerSlowUntil=Math.max(playerSlowUntil,t+1.1);}
     stopped=true;break;
    }
   }
@@ -2209,7 +2218,7 @@ function paintDreamWorld(d){
  }
 }
 
-function tick(dt){t+=dt;if(twilight){clock=Math.max(0,total-t);if(clock===0&&!boss&&!soloWon)startBoss()}const progress=twilight?t/total:0;wave=Math.min(5,1+Math.floor(progress*5));let x=stick.x+Number(!!(key.KeyD||key.ArrowRight))-Number(!!(key.KeyA||key.ArrowLeft)),y=stick.y+Number(!!(key.KeyS||key.ArrowDown))-Number(!!(key.KeyW||key.ArrowUp)),n=Math.max(1,Math.hypot(x,y));const runSpeed=playerSlowUntil>t?136*.55:136,oldX=player.x,oldY=player.y;moveWorld(player,x/n*runSpeed*dt,y/n*runSpeed*dt,10);if(twilight&&dt>0){const ease=Math.min(1,dt*11);pursuitVX+=((player.x-oldX)/dt-pursuitVX)*ease;pursuitVY+=((player.y-oldY)/dt-pursuitVY)*ease;}if(Math.abs(x)>.1)player.face=Math.sign(x);moved=Math.hypot(x,y)>.09;if(moved)stepPhase+=dt*14;if(!twilight)return;if(soloWon){fx=fx.filter(f=>f.end>t);return}if(walls.some(o=>o.end<=t)){walls=walls.filter(o=>o.end>t);fields.clear()}xpStep();
+function tick(dt){t+=dt;if(twilight&&!net&&v3Mode())globalThis.NightmareSkillV3Solo?.tick(dt);if(twilight){clock=Math.max(0,total-t);if(clock===0&&!boss&&!soloWon)startBoss()}const progress=twilight?t/total:0;wave=Math.min(5,1+Math.floor(progress*5));let x=stick.x+Number(!!(key.KeyD||key.ArrowRight))-Number(!!(key.KeyA||key.ArrowLeft)),y=stick.y+Number(!!(key.KeyS||key.ArrowDown))-Number(!!(key.KeyW||key.ArrowUp)),n=Math.max(1,Math.hypot(x,y));const runSpeed=playerSlowUntil>t?136*.55:136,oldX=player.x,oldY=player.y;moveWorld(player,x/n*runSpeed*dt,y/n*runSpeed*dt,10);if(twilight&&dt>0){const ease=Math.min(1,dt*11);pursuitVX+=((player.x-oldX)/dt-pursuitVX)*ease;pursuitVY+=((player.y-oldY)/dt-pursuitVY)*ease;}if(Math.abs(x)>.1)player.face=Math.sign(x);moved=Math.hypot(x,y)>.09;if(moved)stepPhase+=dt*14;if(!twilight)return;if(soloWon){fx=fx.filter(f=>f.end>t);return}if(walls.some(o=>o.end<=t)){walls=walls.filter(o=>o.end>t);fields.clear()}xpStep();
 if(!boss)trackSpawnDistance();
 if(!boss&&!pending&&t>=spawnAt-SPAWN_WARNING_TIME&&t+SPAWN_WARNING_TIME<total){
  pending=planWave(wave,pursuitVX,pursuitVY);
@@ -2233,7 +2242,7 @@ localAutoAttack();tickSoloThorns();tickSustained();tickSnowstorms();
 if(boss){tickBoss(dt);return}
 if(!stepEnemyShots(dt))return;
 patrolFieldsLeft=2;
-for(let i=0;i<mobs.length;i++){const m=mobs[i];if(emergeProgress(m)<1||m.frozenUntil>t)continue;const d=dist(m.x,m.y,player.x,player.y),seeing=sight(m.x,m.y,player.x,player.y),plan=soloPursuit(m,d,seeing);if(m.ranged&&(!plan.patrol||m.rangedAim||m.rangedFire?.end>t)&&soloRangedTurn(m,d))continue;if(m.elite&&(!plan.patrol||m.eliteAim)&&soloEliteTurn(m,d,seeing)){if(player.hp===0){finish(false);return}continue}let rx=0,ry=0;for(let j=0;j<mobs.length;j++){if(i===j)continue;const b=mobs[j],a=m.x-b.x,z=m.y-b.y,s=a*a+z*z;if(s<289&&s>.03){rx+=a/17;ry+=z/17}}const trap=marks.find(z=>dist(m.x,m.y,z.x,z.y)<z.r),slow=trap?(trap.earth&&t-trap.born<1.6?0:.40):(m.chill>t?.50:1);steer(m,dt,rx,ry,plan,slow*(m.theme==='bat'?1+Math.max(0,Math.sin(t*3+m.phase))*.29:m.theme==='snake'?1+Math.sin(t*5+m.phase)*.22:m.theme==='book'?.31+1.17*Math.max(0,Math.sin(t*9.5+m.phase)):1));if(!m.elite&&!plan.patrol&&d<21&&t>=inv&&t>=shield&&seeing&&trace(m.x,m.y,player.x,player.y,magicWallAt,1)){m.artHit={x:player.x,y:player.y,end:t+ART_ATTACK};localDamage(6+wave+balanceTier().damage+(m.elite?2:0));inv=t+.82;if(player.hp===0){finish(false);return}}}
+for(let i=0;i<mobs.length;i++){const m=mobs[i];if(emergeProgress(m)<1||m.frozenUntil>t)continue;const d=dist(m.x,m.y,player.x,player.y),seeing=sight(m.x,m.y,player.x,player.y),plan=soloPursuit(m,d,seeing);if(m.ranged&&(!plan.patrol||m.rangedAim||m.rangedFire?.end>t)&&soloRangedTurn(m,d))continue;if(m.elite&&(!plan.patrol||m.eliteAim)&&soloEliteTurn(m,d,seeing)){if(player.hp===0){finish(false);return}continue}let rx=0,ry=0;for(let j=0;j<mobs.length;j++){if(i===j)continue;const b=mobs[j],a=m.x-b.x,z=m.y-b.y,s=a*a+z*z;if(s<289&&s>.03){rx+=a/17;ry+=z/17}}const trap=marks.find(z=>dist(m.x,m.y,z.x,z.y)<z.r),slow=Math.min(trap?(trap.earth&&t-trap.born<1.6?0:.40):(m.chill>t?.50:1),m.v3RootUntil>t?0:m.v3SlowUntil>t?1-m.v3Slow:1);steer(m,dt,rx,ry,plan,slow*(m.theme==='bat'?1+Math.max(0,Math.sin(t*3+m.phase))*.29:m.theme==='snake'?1+Math.sin(t*5+m.phase)*.22:m.theme==='book'?.31+1.17*Math.max(0,Math.sin(t*9.5+m.phase)):1));if(!m.elite&&!plan.patrol&&d<21&&t>=inv&&t>=shield&&seeing&&trace(m.x,m.y,player.x,player.y,magicWallAt,1)){m.artHit={x:player.x,y:player.y,end:t+ART_ATTACK};localDamage(6+wave+balanceTier().damage+(m.elite?2:0));inv=t+.82;if(player.hp===0){finish(false);return}}}
 }
 const bounds={l:-540,r:900,u:-735,d:1225}, TILE=24, NX=60, NY=82;
 const cover=[
@@ -2647,6 +2656,7 @@ function flowTo(x,y,patrol=false){
  fields.set(id,d);return d
 }
 function soloPursuit(m,d,canSee){
+ const decoy=v3Mode()&&!m.boss?globalThis.NightmareSkillV3Solo?.decoy(m):null;if(decoy)return {x:decoy.x,y:decoy.y,patrol:true};
  const hx=m.homeX??m.x,hy=m.homeY??m.y,home=dist(hx,hy,player.x,player.y);
  if(m.patrol&&((d<=145&&canSee)||(home<=255&&d<=235))){m.patrol=false;m.lastX=null;}
  else if(!m.patrol&&d>175&&(d>395||home>395)){m.patrol=true;m.patrolGoal=null;}
@@ -3140,7 +3150,7 @@ paintSpawnWarnings();
 for(const m of marks){oval(m.x,m.y,m.r,m.r,m.earth?'#95e7884d':'#73deff4d');ring(m.x,m.y,m.r,m.earth?'#c5f298':'#97efff',2);ctx.fillStyle='#b9f6ff';ctx.font='25px system-ui';ctx.textAlign='center';ctx.fillText(m.earth?'✿':'❄',m.x,m.y+8)}
 for(const d of drops){oval(d.x,d.y,9,9,'#275e61');ring(d.x,d.y,9,'#a0f5ba');line(d.x-4,d.y,d.x+4,d.y,'#a0f5ba');line(d.x,d.y-4,d.x,d.y+4,'#a0f5ba')}
 if(aim&&cast){const v=catalog[cast],ground=sp[cast][3]==='ground',d=dist(player.x,player.y,aim.x,aim.y),reach=v.range|| (ground?160:250),col=d>reach&&ground?'#ffac92':'#a5f6ff';ctx.setLineDash([6,5]);if(v.mode==='wall'){const wide=Math.abs(aim.y-player.y)>Math.abs(aim.x-player.x),rx=wide?48:7,ry=wide?7:48;ctx.strokeStyle=col;ctx.strokeRect(aim.x-rx,aim.y-ry,rx*2,ry*2)}else if(ground)ring(aim.x,aim.y,v.radius||(v.mode==='blink'?15:cast==='ember'?55:59),col);else if(d>4)line(player.x,player.y,player.x+(aim.x-player.x)/d*reach,player.y+(aim.y-player.y)/d*reach,col);ctx.setLineDash([])}
-paintGroundHazards();paintSpellZones();paintSnowstorms();paintBossAttacks();paintRangedMobs();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y),visiblePeers=[];const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintControlledEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintControlledEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside){visiblePeers.push(p);sprites.push([p.sy,()=>paintPeer(p)]);}}sprites.push([player.y,()=>{hero();if(net?.s?.me?.auraBoost)paintBoostHalo(player.x,player.y);if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);
+paintGroundHazards();globalThis.NightmareSkillV3Solo?.paint();paintSpellZones();paintSnowstorms();paintBossAttacks();paintRangedMobs();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y),visiblePeers=[];const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintControlledEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintControlledEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside){visiblePeers.push(p);sprites.push([p.sy,()=>paintPeer(p)]);}}sprites.push([player.y,()=>{hero();if(net?.s?.me?.auraBoost)paintBoostHalo(player.x,player.y);if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);
 const townDepth=inHolidayTown()?globalThis.NightmareHolidayTown?.treeSprites?.(ctx,{cam,now:t,player}):null;
 if(townDepth)sprites.push(...townDepth);
 sprites.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
@@ -3329,7 +3339,7 @@ function openCreator(forProfile=false){
  $('heroProfileFields').hidden=!makingHero;$('saveHero').hidden=!makingHero;
  $('creatorBack').textContent=makingHero?'← Герои':'← Меню';syncProfileSchools();onlineLabels('');
 }
-function launchCreator(seconds,chooseSpells=false){initLocalGear(seconds===45);if(seconds===300)resetProgress(mageSide(),chooseSpells);else{progression=false;essence=[]}activeLook={...creation};displayFront('play');begin(seconds);if(starterPending())openTree()}
+function launchCreator(seconds,chooseSpells=false){initLocalGear(seconds===45);if(seconds===300)resetProgress(mageSide(),chooseSpells);else if(V3){resetProgress(mageSide(),false);starterChoice=true;skillPoints=400;const picks=[V3.starter(mageSide()),'fire:spark','ice:frost'];ranks=Object.fromEntries(picks.map(k=>[k,{power:1,haste:0}]));learnedSlots=[...picks,null];}else{progression=false;essence=[]}activeLook={...creation};displayFront('play');begin(seconds);if(starterPending())openTree()}
 $('homePlay').onclick=()=>openCreator();$('creatorBack').onclick=()=>{if(profileBusy)return;if(makingHero){openRoster();return}mode='menu';panel()};
 $('roll').onclick=()=>updateCreator(true);$('launch').onclick=()=>launchCreator(300,true);
 function launchPractice(preview=false){
@@ -3403,15 +3413,15 @@ const trees={
 };
 let progression=false,level=1,xp=0,skillPoints=0,ranks={},learnedSlots=[],essence=[],treeOpen=false, branch='light', allyTarget=null, walls=[];
 const xpNeed=()=>4+(level-1)*3;
-const canStudy=k=>catalog[k]&&(!['light','dark'].includes(catalog[k].school)||catalog[k].school===mage);
+const canStudy=k=>v3Mode()?V3.permitted(mage,k):catalog[k]&&!V3?.nodes[k]&&(!['light','dark'].includes(catalog[k].school)||catalog[k].school===mage);
 const allocation=k=>ranks[k]||{power:0,haste:0};
-const cooldown=k=>Math.max(catalog[k]?.minCooldown||0,sp[k][2]*(1-.10*allocation(k).haste));
+const cooldown=k=>V3?.nodes[k]?V3.stats(k,Math.max(1,allocation(k).power)).cd:Math.max(catalog[k]?.minCooldown||0,sp[k][2]*(1-.10*allocation(k).haste));
 function reviveHealth(spec,scale=1){return Math.min(spec.reviveMax,Math.round(spec.reviveHp*(1+(scale-1)*.32)))}
 function slowEnemy(m,k){const duration=catalog[k]?.slow||LEGACY_SLOWS[k];if(duration&&emergeProgress(m)>=1)m.chill=Math.max(m.chill||0,t+duration*rankScale(k));}
 const rankScale=k=>1+.22*Math.max(0,allocation(k).power-1);
 let starterChoice=false,starterGuide=false,starterDraft=null,starterDetail=null;
 function starterPending(){return progression&&starterChoice&&level===1&&Object.keys(ranks).length<3;}
-function resetProgress(side,choose=false){const start=side==='dark'?'shadow':'ray';starterChoice=choose;starterGuide=false;starterDraft=null;starterDetail=null;progression=true;level=1;xp=0;skillPoints=choose?3:0;branch=side;ranks=choose?{}:{[start]:{power:1,haste:0}};learnedSlots=[choose?null:start,null,null,null];essence=[]}
+function resetProgress(side,choose=false){const start=V3?V3.starter(side):side==='dark'?'shadow':'ray';starterChoice=choose;starterGuide=false;starterDraft=null;starterDetail=null;progression=true;level=1;xp=0;skillPoints=choose?3:0;branch=side;ranks=choose?{}:{[start]:{power:1,haste:0}};learnedSlots=[choose?null:start,null,null,null];essence=[]}
 function xpStep(){if(!progression)return;essence=essence.filter(o=>{
  if(t<o.ready||dist(player.x,player.y,o.x,o.y)>16)return true;
  xp++;let ding=false;while(xp>=xpNeed()){xp-=xpNeed();level++;skillPoints++;ding=true}
@@ -3421,14 +3431,15 @@ function skillMenuAllowed(){return progression&&mode==='play'&&player.hp>0&&!roo
 function purchase(k,field='power'){
  const a=allocation(k);
  if(starterPending())return false;
+ if(v3Mode()&&(field!=='power'||!V3.permitted(mage,k)))return false;
  if(!skillMenuAllowed()||!treeOpen||skillPoints<1||!canStudy(k)||level<(catalog[k].minLevel||1)||a.power+a.haste>=5||!['power','haste'].includes(field)||!a.power&&field==='haste'||!catalog[k].requires.every(p=>allocation(p).power))return false;
  if(net){if(net.q||net.training)return false;net.training=networkAction('upgrade',{spell:k,upgrade:field});return net.training;}
  ranks[k]={...a,[field]:a[field]+1};skillPoints--;
- if(!a.power&&learnedSlots.includes(null)){learnedSlots[learnedSlots.indexOf(null)]=k;slots=[...learnedSlots];bindSlots()}
+ if(!a.power&&!catalog[k].passive&&(v3Mode()&&!localPractice&&!dreamWins.size?learnedSlots.slice(0,3).includes(null):learnedSlots.includes(null))){learnedSlots[learnedSlots.indexOf(null)]=k;slots=[...learnedSlots];bindSlots()}
  return true;
 }
 function assignLearned(k,i){
- if(!k||!allocation(k).power||!canStudy(k)||!treeOpen||!skillMenuAllowed())return;
+ if(!k||!allocation(k).power||!canStudy(k)||catalog[k].passive||!treeOpen||!skillMenuAllowed()||(v3Mode()&&!localPractice&&!dreamWins.size&&i===3))return;
  const next=slotChange(learnedSlots,k,i);
  if(next.every((v,j)=>v===learnedSlots[j])){renderTree();return}
  if(net){if(net.q||net.training)return;net.training=networkAction('loadout',{slots:next})}
@@ -3462,13 +3473,14 @@ function resetSkills(){
  equippedChoice=null;treeDetail=null;cast='';aim=null;target=null;allyTarget=null;
  if(net)net.training=networkAction('resetSkills');
  else{
-  const start=mage==='dark'?'shadow':'ray';
+  const start=v3Mode()?V3.starter(mage):mage==='dark'?'shadow':'ray';
   skillPoints+=refund;ranks=starterChoice?{}:{[start]:{power:1,haste:0}};
   learnedSlots=[starterChoice?null:start,null,null,null];slots=[...learnedSlots];bindSlots();
  }
  renderTree();
 }
 function renderTree(){
+ if(v3Mode()&&!starterPending()&&!starterGuide)return V3.render();
  if(activeDeckGesture?.deck===$('learnedDeck')){activeDeckGesture.refresh=true;return;}
  $('treeStatus').textContent='Уровень '+level+' · Опыт '+xpText(xp)+'/'+xpNeed()+' · Очки: '+skillPoints;
  $('treeReset').disabled=!refundableSkills()||!!net?.training;
@@ -3538,6 +3550,7 @@ function renderTree(){
  detail.append(actions);area.append(detail)
 }
 function starterOptions(){
+ if(v3Mode())return V3.roots(mage);
  return [mage==='dark'?'shadow':'ray','firefly','fire','frostline','ice','earth','thorn','spark','staticTap'];
 }
 function applyStarterDraft(){
@@ -3590,7 +3603,7 @@ function renderStarterSpells(known){
  const confirm=tap('skill-node starter-confirm',locked?'Подтверждаем…':'Подтвердить 3 удара',applyStarterDraft);
  confirm.id='starterConfirm';confirm.disabled=locked||count!==3;area.append(confirm);
 }
-function openTree(){if(!skillMenuAllowed())return;closeInventory();stopContacts();$('treePanel').classList.toggle('during-fight',!!twilight);$('treeClose').textContent=twilight?'← К бою':'← В город';if(!trees[branch]||['light','dark'].includes(branch)&&branch!==mage)branch=mage;treeOpen=true;$('treePanel').hidden=false;$('treeScroll').scrollTop=0;renderTree()}
+function openTree(){if(!skillMenuAllowed())return;closeInventory();stopContacts();$('treePanel').classList.toggle('during-fight',!!twilight);$('treeClose').textContent=twilight?'← К бою':'← В город';if((!v3Mode()&&!trees[branch])||['light','dark'].includes(branch)&&branch!==mage)branch=mage;treeOpen=true;$('treePanel').hidden=false;$('treeScroll').scrollTop=0;renderTree()}
 function closeTree(){if(activeDeckGesture?.deck===$('learnedDeck'))activeDeckGesture.cancel();treeOpen=false;starterGuide=false;starterDraft=null;starterDetail=null;equippedChoice=null;treeDetail=null;showSkillReset(false);$('treeResetError').hidden=true;$('treePanel').hidden=true;last=0}
 $('skillsToggle').onclick=openTree;$('treeClose').onclick=()=>{if(twilight||!starterPending())closeTree()};
 $('treeReset').onclick=()=>showSkillReset($('treeResetConfirm').hidden);
@@ -3606,7 +3619,7 @@ function closestTarget(limit=180){
 }
 function bonus(k){return progression?Math.max(0,allocation(k).power-1)*.62:0}
 
-function magicWallAt(x,y,r=0,projectiles=false){return walls.some(o=>o.end>t&&(!projectiles||o.kind!=='thornWall')&&(x-clamp(x,o.x,o.x+o.w))**2+(y-clamp(y,o.y,o.y+o.h))**2<=r*r)}
+function magicWallAt(x,y,r=0,projectiles=false){return walls.some(o=>o.end>t&&(!projectiles||!['thornWall','grove'].includes(o.kind))&&(x-clamp(x,o.x,o.x+o.w))**2+(y-clamp(y,o.y,o.y+o.h))**2<=r*r)}
 const projectileWallAt=(x,y,r=0)=>magicWallAt(x,y,r,true);
 function trace(x,y,a,b,block,r=0){const n=Math.max(1,Math.ceil(dist(x,y,a,b)/4));for(let i=1;i<=n;i++)if(block(x+(a-x)*i/n,y+(b-y)*i/n,r))return false;return true}
 function addWall(q,v,k){
@@ -3894,7 +3907,7 @@ async function saveHero(){
  if(!name||name.length>24){onlineLabels('Придумай псевдоним от 1 до 24 символов.');return}
  profileBusy=true;$('saveHero').disabled=true;onlineLabels('Сохраняем героя…');
  try{
-  await apiPost(apiRoot(),'character',{profileKey:savedProfile.profileKey,name,school:$('creatorSchool').value,look:characterLook(creation),starterUi:1});
+  await apiPost(apiRoot(),'character',{profileKey:savedProfile.profileKey,name,school:$('creatorSchool').value,look:characterLook(creation),starterUi:1,skillTreeV3Ui:1});
   if(mode==='creator'&&makingHero)await openRoster('Герой сохранён. Нажми на его карточку, чтобы войти.');
  }catch(e){if(mode==='creator'&&makingHero)onlineLabels(profileError(e))}
  finally{profileBusy=false;$('saveHero').disabled=false;renderRoster()}
@@ -3940,7 +3953,7 @@ async function onlineJoin(hero=null,resume=false){
  report('Подключаемся к городу…');
  const api=apiRoot(), side=hero?.school||mageSide(), look=characterLook(hero?.look||creation);
  try{
-  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,reconnectUi:1,hazardUi:1,rangedUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,extendedBossUi:1,approvedArtUi:1,expansionUi:1,schoolUi:1,townUi:holidayTownLayout()?.version||0,gearV2Ui:1}:{school:side,look,progression:true,hazardUi:1,rangedUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,extendedBossUi:1,approvedArtUi:1,expansionUi:1,schoolUi:1,townUi:holidayTownLayout()?.version||0,gearV2Ui:1,slots:sets[side].filter(k=>!catalog[k].mode)};
+  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,reconnectUi:1,hazardUi:1,rangedUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,extendedBossUi:1,approvedArtUi:1,skillTreeV3Ui:V3?1:0,expansionUi:1,schoolUi:1,townUi:holidayTownLayout()?.version||0,gearV2Ui:1}:{school:side,look,progression:true,hazardUi:1,rangedUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,extendedBossUi:1,approvedArtUi:1,skillTreeV3Ui:V3?1:0,expansionUi:1,schoolUi:1,townUi:holidayTownLayout()?.version||0,gearV2Ui:1,slots:sets[side].filter(k=>!catalog[k].mode)};
   const s=await apiPost(api,'join',body);
   if(mode!==expected){
    // Leaving a roster while the request is in flight must not destroy a resumed battle.
@@ -3953,7 +3966,7 @@ async function onlineJoin(hero=null,resume=false){
   applySnapshot(s);if(starterPending())openTree();if(!s.room)hint('Общий город · встань в круг и войди в сон.',4);
   quality=1.55;slowFrames=0;frameMs=16.7;
   if(!openLive(net))schedulePoll(net,95);
- }catch(e){if(hero&&e.code==='battle_reconnect'){changingHero=hero;$('switchDevice').textContent='Вернуться в тот же бой';report('У героя есть незавершённый бой. Нажми кнопку ниже, чтобы вернуться.');}else if(hero&&(e.code==='character_active'||e.status===409)){changingHero=hero;report('Этот герой уже в игре. Нажми «Войти этим героем здесь», чтобы переключиться.');}else report(profileError(e));}
+ }catch(e){if(hero&&e.code==='battle_reconnect'){changingHero=hero;$('switchDevice').textContent='Вернуться в тот же бой';report('У героя есть незавершённый бой. Нажми кнопку ниже, чтобы вернуться.');}else if(e.code==='update_required'){report('Обнови страницу: этот герой уже перенесён на новое дерево навыков.');}else if(hero&&(e.code==='character_active'||e.status===409)){changingHero=hero;report('Этот герой уже в игре. Нажми «Войти этим героем здесь», чтобы переключиться.');}else report(profileError(e));}
  finally{joining=false;renderRoster();}
 }
 function networkInput(){
@@ -4108,7 +4121,7 @@ function applySnapshot(s,received=performance.now(),rtt=0){
   for(const id of n.actors.keys())if(!activeIds.has(id))n.actors.delete(id);
   for(const m of mobs)trackEnemy(n,m,sec);
   boss=mobs.find(m=>m.boss)||null;
-  enemyShots=(room.enemyShots||[]).map(([x,y,vx,vy,theme,kind,length,ticks])=>({x,y,vx,vy,theme,kind,length,ticks}));
+  globalThis.NightmareSkillV3Solo?.onlineZones(room.skillV3Zones||[],room.skillV3Actors);enemyShots=(room.enemyShots||[]).map(([x,y,vx,vy,theme,kind,length,ticks])=>({x,y,vx,vy,theme,kind,length,ticks}));
   const warningKey=z=>[z.kind,z.at,z.x,z.y,z.a].join(':');
   const liveWarning=new Set(room.warnings.map(warningKey));
   bossImpacts=bossImpacts.filter(z=>z.end>t);
@@ -4146,6 +4159,7 @@ function showGearPulse(f){
  addElementPulse(f.element,x,y,f.radius||38,f.points||[]);
 }
 function showOnlineSpell(f){
+ if(V3?.nodes[f.spell]){globalThis.NightmareSkillV3Solo.onlineEffect(f);return;}
  const soundFresh=!Number.isFinite(f.at)||Math.abs(t-f.at)<.66;
  const x=f.ox??f.x,y=f.oy??f.y;
  if(f.spell==='gear-strike'){
@@ -4476,7 +4490,7 @@ function gearBonus(meta,id=meta.id??'t'+meta.tier+'-'+meta.slot){
 function armorSum(e){
  return Object.keys(GEAR_SLOTS).reduce((sum,slot)=>sum+(statsForGear(e?.[slot]?.kind??e?.[slot])?.armor||0),0);
 }
-function localDamage(amount){if(frostArmorUntil>t)return;soundAt('impact',{element:'earth'},player.x,player.y,140,.68);player.hp=Math.max(0,player.hp-amount*(1-Math.min(30,armorSum(localGear?.equipped))/100));}
+function localDamage(amount,element=null){if(frostArmorUntil>t)return;if(v3Mode()&&!net)amount=globalThis.NightmareSkillV3Solo?.incoming(amount,element)??amount;soundAt('impact',{element:'earth'},player.x,player.y,140,.68);player.hp=Math.max(0,player.hp-amount*(1-Math.min(30,armorSum(localGear?.equipped))/100));}
 const GEAR_LOCAL='nightmare-solo-gear:v1';
 const startingStash={x:180,y:245,r:42};
 let inventoryOpen=false,gearTab='bag',gearSelected=null,lootBookTier=1,localGear=null,localPractice=false,localDropLayers={city:[],dream:[]},localSwingAt=0,localSwingEnd=0,localSwingFace=0,localGearNext={},gearUid=0,practiceFilter='hand',practiceAffinity='all',practicePreview=null,practiceCity=false,localGearHealAt=0;
@@ -4547,7 +4561,7 @@ function localAutoAttack(){
    localSwingAt=t+1.25;localSwingEnd=t+.31;localSwingFace=Math.sign(nearest.x-player.x)||player.face;
    fx.push({kind:'gear-strike',x:nearest.x,y:nearest.y,ox:player.x,oy:player.y,element,style,end:t+.32});
    soundAt('cast',{element,shape:'melee'},player.x,player.y,145,.61);
-   hit(nearest,statsForGear(e.hand.kind)?.damage??1);
+   if(v3Mode())globalThis.NightmareSkillV3Solo.weaponHit(nearest,statsForGear(e.hand.kind)?.damage??1);else hit(nearest,statsForGear(e.hand.kind)?.damage??1);
    if(element==='ice')nearest.chill=Math.max(nearest.chill||0,t+.75);
   }
  }

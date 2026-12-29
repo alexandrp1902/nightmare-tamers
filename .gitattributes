@@ -1,2 +1,5 @@
 client/approved-art/bosses/gait.js text eol=lf
 client/approved-art/bosses/current-boss-art.js text eol=lf
+docs/approved-skill-tree-v3.html -text -diff
+server/skill-tree-v3.json text eol=lf
+client/skill-tree-v3-*.js text eol=lf

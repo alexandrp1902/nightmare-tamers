@@ -105,7 +105,15 @@ def armor_points(p):
             points+=EFFECTIVE_TIERS[tier]*(3 if slot=='body' else 1)
     return min(30,points)
 
-def hurt_player(p, amount):
+def hurt_player(p, amount, element=None):
+    now=p.get('v3_now',0)
+    if p.get('tree_v3') or 'v3_now' in p:
+        p['v3_last_hit']=now
+        active=p.get('v3_active_resist',(0,0))
+        reduction=max(p.get('v3_team_resist',0),active[0] if active[1]>now else 0,p.get('v3_resist_map',{}).get(element,0))
+        amount*=1-reduction/100
+        if p.get('v3_shield_until',0)>now:
+            absorbed=min(amount,p.get('v3_shield',0));p['v3_shield']-=absorbed;amount-=absorbed
     protection=armor_points(p)
     if not protection:
         return max(0,p['hp']-amount)
@@ -349,6 +357,9 @@ def _hand_strike(game, room, p, gear, now, sight, elemental):
             element=element,style=style,x=target['x'],y=target['y'],ox=p['x'],oy=p['y'],at=now-room['start']))
     damage=v2['damage'] if v2 else HAND_DAMAGE[tier-1] if tier else 1
     game.damage_mobs(p,room,[target],lambda _:damage,.75 if (elemental or v2 and room.get('gear_v2_ui')) and element=='ice' else 0,now)
+    if p.get('tree_v3') and target['hp']>0:
+        import skill_tree_v3
+        skill_tree_v3.weapon_proc(game,room,p,target,now)
 
 def _passive_strikes(game, room, p, equipped, now, sight):
     times=room.setdefault('gear_cooldowns',{}).setdefault(p['id'],{})

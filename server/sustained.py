@@ -10,7 +10,7 @@ def activates(kind):
     return kind in ('stormCharge','fireOrbit','fireTrail','fireWall','stormCloud',*HEAL_ZONES)
 
 def projectile_walls(r):
-    return [w for w in r['walls'] if w.get('kind')!='thornWall']
+    return [w for w in r['walls'] if w.get('kind') not in ('thornWall','grove')]
 
 def segment_contact(x,y,x0,y0,x1,y1):
     dx,dy=x1-x0,y1-y0

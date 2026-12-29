@@ -23,6 +23,7 @@ import time
 import unicodedata
 from inventory import ALIEN_GEAR, SCHOOL_GEAR, V2_ITEMS, Inventory, ally_damage_boost, hurt_player, melee
 import sustained
+import skill_tree_v3 as skillv3
 
 WORLD = json.loads(Path(__file__).with_name('world.json').read_text(encoding='utf-8'))
 BOUNDS = WORLD['bounds']
@@ -548,6 +549,8 @@ class Profiles:
         columns={c['name'] for c in self.conn.execute('PRAGMA table_info(characters)')}
         if 'starter_choice' not in columns:
             self.conn.execute('ALTER TABLE characters ADD COLUMN starter_choice INTEGER NOT NULL DEFAULT 0')
+        if 'skill_tree_version' not in columns:
+            self.conn.execute('ALTER TABLE characters ADD COLUMN skill_tree_version INTEGER NOT NULL DEFAULT 1')
         if 'dream_wins' not in columns:
             self.conn.execute("ALTER TABLE characters ADD COLUMN dream_wins TEXT NOT NULL DEFAULT '[]'")
         self.conn.commit()
@@ -631,7 +634,7 @@ class Profiles:
     @staticmethod
     def view(row):
         return dict(id=row['id'],name=row['name'],school=row['school'],look=json.loads(row['look']),
-                    xp=row['xp'],level=row['level'],skillPoints=row['skill_points'],starterChoice=bool(row['starter_choice']),
+                    xp=row['xp'],level=row['level'],skillPoints=row['skill_points'],starterChoice=bool(row['starter_choice']),skillTreeVersion=row['skill_tree_version'],
                     ranks=json.loads(row['ranks']),slots=json.loads(row['slots']),dreamWins=json.loads(row['dream_wins']))
 
     def list(self,owner):
@@ -643,19 +646,19 @@ class Profiles:
         c=self.conn.execute('SELECT * FROM characters WHERE owner_hash=? AND id=?',(owner,character_id)).fetchone()
         return self.view(c) if c else None
 
-    def create(self,owner,name,school,look,starter_choice=False):
+    def create(self,owner,name,school,look,starter_choice=False,tree_version=1):
         if self.conn.execute('SELECT count(*) FROM characters WHERE owner_hash=?',(owner,)).fetchone()[0]>=MAX_CHARACTERS:
             return 409,{'error':'character_limit'}
         name_key=unicodedata.normalize('NFKC',name.casefold())
         if self.conn.execute('SELECT 1 FROM characters WHERE owner_hash=? AND name_key=?',(owner,name_key)).fetchone():
             return 409,{'error':'name_taken'}
         cid=secrets.token_urlsafe(12)
-        initial='shadow' if school=='dark' else 'ray'
+        initial=skillv3.root(school) if tree_version==3 else 'shadow' if school=='dark' else 'ray'
         ranks={} if starter_choice else {initial:{'power':1,'haste':0}}
         deck=[None]*4 if starter_choice else [initial]
         with self.conn:
-            self.conn.execute('INSERT INTO characters(id,owner_hash,name,name_key,school,look,ranks,slots,skill_points,starter_choice) VALUES (?,?,?,?,?,?,?,?,?,?)',
-                (cid,owner,name,name_key,school,json.dumps(look),json.dumps(ranks),json.dumps(deck),3 if starter_choice else 0,int(starter_choice)))
+            self.conn.execute('INSERT INTO characters(id,owner_hash,name,name_key,school,look,ranks,slots,skill_points,starter_choice,skill_tree_version) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                (cid,owner,name,name_key,school,json.dumps(look),json.dumps(ranks),json.dumps(deck),3 if starter_choice else 0,int(starter_choice),tree_version))
         return 201,{'character':self.read(owner,cid)}
 
     def progress(self,p,xp,level,points,ranks,deck,dream_wins):
@@ -862,7 +865,7 @@ class Game:
         if school not in ('light','dark'):
             return 400,{'error':'school'}
         look=sanitize_look(data.get('look'))
-        return self.profiles.create(owner,name,school,look if look is not None else dict.fromkeys(LOOK_OPTIONS,0),data.get('starterUi')==1)
+        return self.profiles.create(owner,name,school,look if look is not None else dict.fromkeys(LOOK_OPTIONS,0),data.get('starterUi')==1,3 if data.get('skillTreeV3Ui')==1 else 1)
 
     def join(self,data):
         character=None
@@ -876,6 +879,8 @@ class Game:
             character=self.profiles.read(owner,data.get('characterId'))
             if not character:
                 return 404,{'error':'character'}
+            if character['skillTreeVersion']==3 and data.get('skillTreeV3Ui')!=1:
+                return 409,{'error':'update_required'}
             prior=next(((token,q) for token,q in self.players.items() if q.get('character_id')==character['id']),None)
             if prior:
                 old_token,p=prior
@@ -925,7 +930,8 @@ class Game:
             if isinstance(name,str) and name in allowed and name not in deck:
                 deck.append(name)
         progression=data.get('progression') is True
-        starter='shadow' if shade else 'ray'
+        tree_v3=data.get('skillTreeV3Ui')==1
+        starter=skillv3.root('dark' if shade else 'light') if tree_v3 else 'shadow' if shade else 'ray'
         if progression:
             deck=[starter]
         elif not deck:
@@ -933,7 +939,11 @@ class Game:
         p=dict(id=self.next_id(),x=SPAWN[0],y=SPAWN[1],hp=100,face=1,color=self.rng.randrange(6),mx=0,my=0,seen=now,input_at=now,seq=0,room=None,origin=SPAWN,deck=deck,cd={},inv=0,shield=0,message=None,kills=0,side='dark' if shade else 'light',progression=progression,xp=0,level=1,points=0,ranks={starter:{'power':1,'haste':0}} if progression else {})
         p.update(vx=0,vy=0,dream_wins=[],look=sanitize_look(data.get('look')),
                  hazard_ui=type(data.get('hazardUi')) is int and data['hazardUi']==1)
+        p['tree_v3']=tree_v3
+        if tree_v3 and progression and character is None:
+            p.update(deck=[None]*4,starter_choice=True,points=3,ranks={})
         if character is not None:
+            p['tree_v3']=character['skillTreeVersion']==3
             p.update(character_id=character['id'],owner_hash=owner,character_name=character['name'],session_hash=self.profiles.key_hash(data['profileKey']),
                      side=character['school'],look=character['look'],progression=True,xp=character['xp'],
                      level=character['level'],points=character['skillPoints'],ranks=character['ranks'],deck=character['slots'],starter_choice=character['starterChoice'],dream_wins=character['dreamWins'])
@@ -974,6 +984,8 @@ class Game:
         return [p for p in self.players.values() if p['room']==r['id']]
 
     def spell_allowed(self,p,k):
+        if p.get('tree_v3') or k in skillv3.NODES:
+            return bool(p.get('tree_v3')) and skillv3.allowed(p['side'],k)
         if k in BOOK:
             school=BOOK[k].get('school')
             if school in ('light','dark'):
@@ -1005,6 +1017,13 @@ class Game:
         if not p['progression'] or p['points']<1 or not isinstance(k,str) or not self.spell_allowed(p,k) or stat not in ('power','haste'):
             return
         ranks=p['ranks']
+        if p.get('tree_v3'):
+            if stat!='power' or self.starter_pending(p) or not skillv3.can_learn(p,k):return
+            rr=skillv3.rank(p,k)+1; deck=(p['deck']+[None]*4)[:4]
+            if rr==1 and not skillv3.NODES[k]['passive']:
+                count=4 if p['dream_wins'] else 3
+                if None in deck[:count]:deck[deck.index(None)]=k
+            self.save_progress(p,points=p['points']-1,ranks={**ranks,k:{'power':rr,'haste':0}},deck=deck);return
         if p['level']<BOOK.get(k,{}).get('minLevel',1):
             return
         if self.starter_pending(p) and (k in ranks or BOOK.get(k,{}).get('requires')):
@@ -1025,7 +1044,7 @@ class Game:
     def select_starter_skills(self,p,picks):
         if not p['progression'] or p['hp']<=0 or not self.starter_pending(p):
             return
-        roots={'shadow' if p['side']=='dark' else 'ray','firefly','fire','frostline','ice','earth','thorn','spark','staticTap'}
+        roots=set(skillv3.roots(p['side'])) if p.get('tree_v3') else {'shadow' if p['side']=='dark' else 'ray','firefly','fire','frostline','ice','earth','thorn','spark','staticTap'}
         if not isinstance(picks,list) or len(picks)!=3 or any(not isinstance(k,str) or k not in roots for k in picks) or len(set(picks))!=3:
             return
         # Older clients saved each pick immediately. Credit those already spent
@@ -1038,7 +1057,7 @@ class Game:
     def reset_skills(self,p):
         if not p['progression'] or p['hp']<=0:
             return
-        starter='shadow' if p['side']=='dark' else 'ray'
+        starter=skillv3.root(p['side']) if p.get('tree_v3') else 'shadow' if p['side']=='dark' else 'ray'
         # The initial spell is free; all other power and haste ranks cost one point.
         free=not p.get('starter_choice')
         refund=sum(r['power']+r['haste'] for r in p['ranks'].values())-int(free)
@@ -1050,12 +1069,13 @@ class Game:
     def loadout(self,p,slots):
         if not p['progression'] or not isinstance(slots,list) or not 1<=len(slots)<=4:
             return
+        if p.get('tree_v3') and not p['dream_wins'] and len(slots)>3 and slots[3] is not None:return
         new=[]
         for k in slots:
             if k is None:
                 new.append(None)
             elif (isinstance(k,str) and k not in new and self.spell_allowed(p,k)
-                    and p['ranks'].get(k,{}).get('power',0)>0):
+                    and p['ranks'].get(k,{}).get('power',0)>0 and not (p.get('tree_v3') and skillv3.NODES[k]['passive'])):
                 new.append(k)
             else:
                 return
@@ -1205,6 +1225,7 @@ class Game:
             r['arena']=SCHOOL_ARENA
         self.rooms[rid]=r
         for q in peers:
+            skillv3.reset_player(q)
             q.update(origin=(q['x'],q['y']),room=rid,hp=100,battle_downed=False,mx=0,my=0,vx=0,vy=0,cd={},inv=0,shield=0,frost_armor_until=0,frost_armor_ready=0,slow_until=0,grave_layout_packets=0,message='entered',kills=0)
             if r.get('arena'):
                 q.update(r['arena'].spawn)
@@ -1214,6 +1235,7 @@ class Game:
                 q.update(x=d['x'],y=d['y'])
 
     def leave_dream(self,p,r,reason):
+        skillv3.reset_player(p)
         sustained.drop_owner(r,p['id'])
         if r.get('snowstorms'):
             r['snowstorms']=[z for z in r['snowstorms'] if z['owner']!=p['id']]
@@ -1239,7 +1261,7 @@ class Game:
         if not r['reward_ui']:
             self.finish(r,'win')
             return
-        r.update(mobs=[],warnings=[],hazards=[],walls=[],drops=[],orbs=[],magic=[],shots=[])
+        r.update(mobs=[],warnings=[],hazards=[],walls=[],drops=[],orbs=[],magic=[],shots=[],skillv3_events=[],v3_decoys=[],v3_companions={})
         if any(p.get('item_inventory') for p in peers):
             blocked,line_of_sight=arena_block(r),arena_sight(r)
             # Keep the actual drop on the boss if a living player can approach
@@ -1293,7 +1315,7 @@ class Game:
         if p.get('town_ui'):
             snap['townLayout']=p['town_ui']
         snap['me']['frostArmor']=max(0,p.get('frost_armor_until',0)-now)
-        snap['starterChoice']=bool(p.get('starter_choice'))
+        snap['starterChoice']=bool(p.get('starter_choice'));snap['skillTreeVersion']=3 if p.get('tree_v3') else 1
         snap['dreamWins']=p.get('dream_wins',[])[:]
         p['message']=None
         if p.get('character_id'):
@@ -1325,6 +1347,11 @@ class Game:
                   {**{k:z[k] for k in ('id','kind','owner','x','y','radius')},'start':z['start']-r['start'],'end':z['end']-r['start']}
                   for z in r.get('snowstorms',()) if z['end']>now
               ])
+            if p.get('tree_v3'):
+                snap['room']['skillV3Zones']=skillv3.zones(r,now)
+                snap['room']['skillV3Actors']=skillv3.actors(r,peers,now)
+            else:
+                snap['room']['effects']=[f for f in snap['room']['effects'] if f.get('spell') not in skillv3.NODES]
             if r.get('shots'):
                 snap['room']['enemyShots']=[
                     [round(o['x'],1),round(o['y'],1),round(o['vx'],1),round(o['vy'],1),o['theme']]
@@ -1663,7 +1690,7 @@ class Game:
                     xx,yy=p['x']-o['x'],p['y']-o['y']
                     if p.get('id') not in o['hit'] and 0<=xx*o['vx']+yy*o['vy']<=length and abs(yy*o['vx']-xx*o['vy'])<=12 and p['hp']>0:
                         o['hit'].add(p.get('id'))
-                        if p['inv']<=now and p['shield']<=now:p.update(hp=hurt_player(p,o['damage']),inv=now+.65)
+                        if p['inv']<=now and p['shield']<=now:p.update(hp=hurt_player(p,o['damage'],'fire' if o.get('kind')=='beam' else 'ice' if o.get('theme')=='bone' else None),inv=now+.65)
                 if o['ticks']>0:waiting.append(o)
                 continue
             dx,dy=o['vx']*age,o['vy']*age
@@ -1678,7 +1705,7 @@ class Game:
                 chosen=next((p for p in live if p['hp']>0 and distance(o,p)<=13),None)
                 if chosen is not None:
                     if chosen['inv']<=now and chosen['shield']<=now:
-                        chosen.update(hp=hurt_player(chosen,o['damage']),inv=now+.65)
+                        chosen.update(hp=hurt_player(chosen,o['damage'],'fire' if o.get('theme')=='bone' else None),inv=now+.65)
                         if o['theme']=='spider':
                             chosen['slow_until']=max(chosen.get('slow_until',0),now+1.1)
                     stopped=True
@@ -2085,7 +2112,7 @@ class Game:
                             continue
                     elif not line_of_sight(z['x'],z['y'],p['x'],p['y'],walls):
                         continue
-                    p.update(hp=hurt_player(p,z['damage']),inv=now+.72)
+                    p.update(hp=hurt_player(p,z['damage'],'ice' if z['kind'].startswith('ice') else 'fire' if z['kind'].startswith('dragon') else None),inv=now+.72)
                     if z.get('slow'):
                         p['slow_until']=max(p.get('slow_until',0),now+z['slow'])
             r['warnings'].remove(z)
@@ -2094,6 +2121,8 @@ class Game:
         if r['completed'] or r['id'] not in self.rooms:
             return
         sustained.update(self,r,live,now,blocked,line_of_sight)
+        skillv3.tick(self,r,live,now,dt)
+        if r['completed'] or r['id'] not in self.rooms:return
         self.snowstorm_tick(r,live,now,line_of_sight)
         if r['completed'] or r['id'] not in self.rooms:
             return
@@ -2136,11 +2165,14 @@ class Game:
                         self.add_warnings(r,m,p,now)
                         continue
             goal,patrol=(p,False) if m['boss'] else self.pursuit(r,m,p,d,seeing,now,blocked,line_of_sight)
+            decoy=next((z for z in r.get('v3_decoys',[]) if not m['boss'] and distance(z,m)<168 and line_of_sight(m['x'],m['y'],z['x'],z['y'],r['walls'])),None)
+            if decoy:goal,patrol=decoy,True
             if m.get('ranged') and (m.get('ranged_fire',(0,0,0))[2]>now or not patrol or m.get('ranged_aim')) and self.ranged_turn(r,m,p,d,seeing,now,wave):
                 continue
             if m.get('elite') and r.get('approved_art_ui') and (not patrol or m.get('elite_aim')) and self.elite_turn(r,m,p,d,seeing,live,now,wave):
                 continue
-            speed=m['s']*dt*((.65 if m['boss'] else .5) if m['slow']>now else 1)*(.58 if patrol else 1)
+            speed=m['s']*dt*min((.65 if m['boss'] else .5) if m['slow']>now else 1,1-m.get('v3_slow',0) if m.get('v3_slow_until',0)>now else 1)*(.58 if patrol and not decoy else 1)
+            if m.get('v3_root_until',0)>now:speed=0
             if m['theme']=='book':
                 speed*=.31+1.17*max(0,math.sin(elapsed*9.5+m['phase']))
             if distance(goal,m)>(33 if m['boss'] else 11):
@@ -2167,6 +2199,8 @@ class Game:
         k=data.get('spell')
         if not isinstance(k,str) or k not in p['deck'] or p['cd'].get(k,0)>now:
             return
+        if p.get('tree_v3'):
+            skillv3.cast(self,r,p,k,data,now);return
         trained=p['ranks'].get(k,{})
         bonus=1+.22*max(0,trained.get('power',1)-1)
         haste=1-.10*trained.get('haste',0)
@@ -2257,9 +2291,11 @@ class Game:
                 continue
             if slow:
                 m['slow']=max(m['slow'],now+slow)
-            damage=max(0,amount(i)*power)
+            mul,extra=skillv3.damage_multiplier(self,r,p,m,now) if p.get('tree_v3') or any(q.get('tree_v3') for q in self.members(r)) else (1,0)
+            damage=max(0,(amount(i)*mul+extra)*power)
             removed=min(max(0,m['hp']),damage)
             m['hp']-=damage
+            skillv3.damage_passives(p,removed,now)
             if m['hp']>0:
                 if push:
                     self.push_mob(r,m,*push)
@@ -2290,6 +2326,9 @@ class Game:
             if hits:
                 for m in hits:
                     ready[m['id']]=now+1.
+                if 'v3_cap' in wall:
+                    hits=[m for m in hits if wall['v3_hits'].get(m['id'],0)<wall['v3_cap']]
+                    for m in hits:wall['v3_hits'][m['id']]=wall['v3_hits'].get(m['id'],0)+wall['contact_damage']
                 self.damage_mobs(p,r,hits,lambda _:wall['contact_damage'],0,now)
                 if r['completed'] or r['id'] not in self.rooms:
                     return

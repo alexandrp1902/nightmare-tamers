@@ -1,0 +1,318 @@
+# Authoritative fixed-axis skill rules derived from approved V3 HTML.
+from pathlib import Path
+import json,math
+DATA=json.loads(Path(__file__).with_name('skill-tree-v3.json').read_text(encoding='utf8'))
+NODES={n['id']:n for t in DATA['trees'] for n in t['nodes']}
+METRE=32.; HP_UNIT=25.
+FIRE='fire'; ICE='ice'; VOLT='volt'; EARTH='earth'; LIGHT='light'; DARK='dark'
+# Explicit per-node gameplay values not encoded as the changing stat in the HTML.
+# Runtime types are not UI labels; the canonical HTML node data remains unchanged.
+R={}
+def define(tree,entries):
+ for key,spec in entries.items():R[tree+':'+key]=spec
+
+def cfg(mode,**kw):return dict(mode=mode,**kw)
+define(FIRE,dict(spark=cfg('target'),coal=cfg('target',damage=12),needle=cfg('target'),ball=cfg('area',damage=30),ash=cfg('resist',element='fire'),flame=cfg('line',range=150,width=18),trail=cfg('trail',duration=2.5,burn=1.5),crown=cfg('pulse',damage=8,interval=2,softCap=4),hearth=cfg('target',delay=.7),burst=cfg('firewall',duration=4,burn=2),seal=cfg('meteors',interval=3,range=3,radius=.6,delay=.5,count=2),rift=cfg('line',range=250,width=12,falloff=.45)))
+define(ICE,dict(frost=cfg('target',slow=.25,slowTime=1.4),lash=cfg('target',damage=18,push=.8),shard=cfg('target',frozenBonus=.2),pond=cfg('iceTrail',slow=.30,freeze=.6,freezeCD=4),shell=cfg('resist',element='ice'),breath=cfg('line',damage=36,range=160,width=20,slow=.35,slowTime=1.5),mist=cfg('pulse',damage=7,interval=2,slow=.2,slowTime=1),veil=cfg('teamResist',resist=8),blizzard=cfg('areaTicks',radius=1.8,duration=3,freeze=1),wave=cfg('line',range=160,width=36,push=1.8),still=cfg('target',damage=55),tide=cfg('line',range=180,width=36,push=1.8,freeze=1)))
+define(VOLT,dict(spark=cfg('target',damage=10),jump=cfg('chain',ratios=[1,.65,.4]),snap=cfg('target'),wire=cfg('line',range=250,width=10,falloff=.65),fan=cfg('selfArea',radius=2.4,damage=22),rhythm=cfg('targetTicks',damage=48,duration=1.2,ticks=3),step=cfg('weaponProc',interval=3),rod=cfg('areaTicks',radius=1.8,duration=4),flash=cfg('target'),ring=cfg('pulse',damage=7,interval=2,count=2),cloud=cfg('pulse',damage=9,interval=2.4),storm=cfg('chain',ratios=[1,.8,.65,.55,.45])))
+define(EARTH,dict(flint=cfg('target'),root=cfg('target',damage=15,immobilize=.8),split=cfg('line',range=200,width=20),moss=cfg('selfHeal',quiet=3),wall=cfg('stoneWall',duration=4),thorns=cfg('thornWall',duration=4,damage=16,cap=32),flower=cfg('healAreaTicks',heal=12,duration=4),shift=cfg('line',range=180,width=40,push=1.5),sap=cfg('rotate',interval=1.6,radius=2.8,slow=.2,slowTime=1),tree=cfg('healAreaTicks',radius=2.7,duration=6),meteor=cfg('golem',interval=2.6,radius=4),grove=cfg('grove',duration=5,heal=18)))
+define(LIGHT,dict(palm=cfg('healTarget'),sign=cfg('shieldTarget',duration=3),spark=cfg('target'),thread=cfg('healTargetTicks',heal=28,duration=2),lightness=cfg('bonusHeal'),chime=cfg('cleanse',radius=2.4),seal=cfg('target',delay=.3),wash=cfg('healAreaTicks',heal=19,duration=4),door=cfg('resistArea',duration=3,radius=2.4),ray=cfg('line',range=250,width=18,falloff=.6),presence=cfg('healAura',radius=2.6),well=cfg('healAreaTicks',radius=2.4,duration=5),ward=cfg('shieldArea',radius=2.6,duration=4,cleanse=True),arrow=cfg('target',damage=72),roof=cfg('teamWard',shield=10,interval=8),sun=cfg('area',radius=2.5),spear=cfg('target',delay=.7),harbor=cfg('teamHealBonus',bonusHeal=10),banner=cfg('teamDamage',radius=3)))
+define(DARK,dict(bite=cfg('target',life=.2,lifeCap=5),mark=cfg('target',damage=12,mark=5,markHits=2),slice=cfg('line',range=132,width=18,falloff=.5),black=cfg('target',life=.25,lifeCap=12),pulse=cfg('lowHpDamage'),sticky=cfg('areaTicks',damage=20,duration=3,slow=.35,slowTime=1),dash=cfg('blink',range=2),ring=cfg('selfArea',damage=27,life=.25,lifeCap=12),mirror=cfg('decoy',duration=2.5),price=cfg('target',healthCost=8),hunger=cfg('lifePassive',life=.15,interval=3),draw=cfg('selfArea',radius=2.2,pull=1.8),double=cfg('echo'),heart=cfg('target',life=.3,lifeCap=24),eclipse=cfg('line',range=240,width=20,falloff=.6,slow=.2,slowTime=2),debt=cfg('revive',delay=2,teamCD=60,healthCost=20),silent=cfg('pulse',damage=9,interval=2,count=3),oath=cfg('teamLowHpDamage',bonusDmg=8),feast=cfg('selfArea',radius=2.5,life=.25,lifeCap=24),promise=cfg('teamPromise',shield=14,duration=3,interval=18)))
+R['light:raise']=cfg('revive',delay=2,teamCD=60)
+assert set(R)==set(NODES)
+
+def allowed(side,k):return k in NODES and (k.split(':')[0] not in ('light','dark') or k.split(':')[0]==side)
+def root(side):return 'dark:bite' if side=='dark' else 'light:spark'
+def rank(p,k):return p.get('ranks',{}).get(k,{}).get('power',0)
+def stats(k,rr):
+ n=NODES[k];r=dict(R[k]);r.update(id=k,rank=rr,school=k.split(':')[0],passive=n['passive'],cd=n['cd'] or r.get('cd',0));r[n['stat']]=n['ranks'][max(0,min(4,rr-1))];return r
+
+def roots(side):return [k for k,n in NODES.items() if allowed(side,k) and not n['requires'] and not n['passive']]
+def can_learn(p,k):return allowed(p['side'],k) and rank(p,k)<5 and all(rank(p,a)>=1 for a in NODES[k]['requires'])
+def learned(p):
+    ranks=p.get('ranks',{})
+    if p.get('v3_cache_ref') is not ranks:
+        p['v3_cache_ref']=ranks
+        p['v3_cache_stats']=[(k,stats(k,rank(p,k))) for k in ranks if allowed(p['side'],k) and NODES[k]['passive'] and rank(p,k)>0]
+    return p['v3_cache_stats']
+def radial(x,y,qx,qy,r):return math.hypot(x-qx,y-qy)<=r
+def _distance(a,b):return math.hypot(a['x']-b['x'],a['y']-b['y'])
+def _unit(dx,dy):
+ d=math.hypot(dx,dy);return (dx/d,dy/d) if d>1e-9 else (0.,0.)
+def _mobs(r,p,now,x=None,y=None,radius=180,sight=None):
+ x=p['x'] if x is None else x;y=p['y'] if y is None else y
+ return sorted([m for m in r['mobs'] if m['hp']>0 and now>=m.get('emerge_until',0) and radial(x,y,m['x'],m['y'],radius) and (sight is None or sight(x,y,m['x'],m['y']))],key=lambda m:(math.hypot(m['x']-x,m['y']-y),m['id']))
+def _peers(g,r,p,x,y,radius):return [q for q in g.members(r) if q['hp']>0 and radial(x,y,q['x'],q['y'],radius)]
+def _effect(g,r,p,k,x,y,now,targets=(),**kw):
+ if len(r['fx'])<80:r['fx'].append(dict(id=g.next_id(),spell=k,x=x,y=y,ox=p['x'],oy=p['y'],at=now-r['start'],caster=p['id'],targets=[m['id'] for m in targets],**kw))
+def _schedule(r,**event):
+ es=r.setdefault('skillv3_events',[])
+ if len(es)>=400:return False
+ es.append(event);return True
+def _shield(q,amount,now,duration):
+ if q.get('v3_shield_until',0)<=now or amount>=q.get('v3_shield',0):q['v3_shield']=amount;q['v3_shield_until']=now+duration
+
+def _heal(g,r,p,q,amount,now,active=True):
+ if q['hp']<=0:return
+ own=stats('light:lightness',rank(p,'light:lightness'))['bonusHeal'] if rank(p,'light:lightness') else 0
+ team=max([s['bonusHeal'] for owner in g.members(r) if owner['hp']>0 for k,s in learned(owner) if s['mode']=='teamHealBonus' and _distance(owner,q)<=s['radius']*METRE] or [0])
+ q['hp']=min(100,q['hp']+amount*(1+(own+team)/100 if active else 1))
+
+def _slow(m,ratio,until,now):
+ if ratio>0:
+  if m.get('v3_slow_until',0)<=now or ratio>=m.get('v3_slow',0):m['v3_slow']=ratio;m['v3_slow_until']=until
+
+def _damage(g,r,p,k,s,targets,now,ratios=None):
+ if not targets:return
+ damage=s.get('damage',0)/HP_UNIT;ratios=ratios or [1]*len(targets)
+ before=[max(0,m['hp']) for m in targets]
+ values=[]
+ for i,m in enumerate(targets):
+  amount=damage*ratios[i]
+  if s.get('frozenBonus') and m.get('frozen_until',0)>now:amount*=1+s['frozenBonus']
+  if s.get('echoScale'):amount*=s['echoScale']
+  values.append(amount)
+  if s.get('slow'):_slow(m,s['slow'],now+s.get('slowTime',1),now)
+  if s.get('immobilize') and not m['boss']:m['v3_root_until']=max(m.get('v3_root_until',0),now+s['immobilize'])
+  duration=s.get('freezeTime',s.get('freeze',0))
+  if duration and not s.get('echoScale'):
+   if g.freeze_mob(m,duration,now) and not m['boss']:
+    m.pop('ranged_aim',None);m.pop('elite_aim',None)
+  if not s.get('echoScale') and (s.get('push') or s.get('pull')):
+   u,v=_unit(m['x']-p['x'],m['y']-p['y']);mult=-1 if s.get('pull') else 1
+   g.push_mob(r,m,u*mult,v*mult,abs(s.get('push',s.get('pull',0)))*METRE)
+ g.damage_mobs(p,r,targets,lambda i:values[i],0,now)
+ removed=sum(max(0,min(b,b-max(0,m['hp']))) for b,m in zip(before,targets))*HP_UNIT
+ if s.get('life') and not s.get('echoScale'):_heal(g,r,p,p,min(removed*s['life'],s.get('lifeCap',0)),now,False)
+ if s.get('mark') and targets[0]['hp']>0:targets[0].setdefault('v3_marks',{})[p['id']]=[s['mark']/HP_UNIT,s['markHits']]
+ if p.get('v3_echo',0)>0 and not s.get('echoScale') and damage>0 and not s.get('passive'):
+  echo=p.pop('v3_echo')/100
+  _schedule(r,owner=p['id'],k=k,kind='echo',at=now+.22,ids=[m['id'] for m in targets],ratios=ratios,spec={**s,'echoScale':echo,'slow':0,'freeze':0,'freezeTime':0,'push':0,'pull':0,'life':0,'mark':0})
+
+def cast(g,r,p,k,data,now):
+ from game import arena_bounds,arena_block,arena_sight,number
+ import sustained
+ if not allowed(p['side'],k) or not rank(p,k) or NODES[k]['passive'] or k not in p['deck'] or p['hp']<=0 or p['cd'].get(k,0)>now:return False
+ s=stats(k,rank(p,k));mode=s['mode'];B=arena_bounds(r);sight=arena_sight(r);block=arena_block(r)
+ proj_sight=lambda ax,ay,bx,by:sight(ax,ay,bx,by,sustained.projectile_walls(r))
+ x=number(data,'x',B['l']-800,B['r']+800,p['x']);y=number(data,'y',B['u']-800,B['d']+800,p['y']);d=math.hypot(x-p['x'],y-p['y']);targets=[];radius=s.get('radius',1.8)*METRE
+ if s.get('healthCost',0)>=p['hp']:return False
+ if mode in ('target','chain','targetTicks'):
+  available=_mobs(r,p,now,radius=180,sight=proj_sight)
+  if not available:return False
+  m=next((m for m in available if m['id']==data.get('target')),available[0]);targets=[m];x,y=m['x'],m['y']
+  if mode=='chain':
+   for _ in range(len(s['ratios'])-1):
+    rest=[m for m in _mobs(r,p,now,targets[-1]['x'],targets[-1]['y'],90,proj_sight) if m not in targets]
+    if not rest:break
+    targets.append(rest[0])
+  if mode=='targetTicks' or s.get('delay'):
+   count=s.get('ticks',1);interval=s.get('duration',0)/count
+   for i in range(count):_schedule(r,owner=p['id'],k=k,kind='damage',at=now+s.get('delay',0)+interval*(i+1),ids=[m['id'] for m in targets],spec={**s,'damage':s.get('damage',0)/count})
+  else:_damage(g,r,p,k,s,targets,now,s.get('ratios'))
+ elif mode=='line':
+  if d<5:return False
+  u,v=_unit(x-p['x'],y-p['y']);L=min(s.get('range',200),g.boss_line(r,p['x'],p['y'],math.atan2(v,u)));width=s.get('width',18)
+  targets=sorted([m for m in _mobs(r,p,now,radius=L,sight=proj_sight) if 0<=(m['x']-p['x'])*u+(m['y']-p['y'])*v<=L and abs((m['y']-p['y'])*u-(m['x']-p['x'])*v)<=width],key=lambda m:_distance(m,p))
+  x,y=p['x']+u*L,p['y']+v*L;_damage(g,r,p,k,s,targets,now,[1]+[s.get('falloff',1)]*(max(0,len(targets)-1)))
+ elif mode in ('area','selfArea','areaTicks'):
+  if mode=='selfArea':x,y=p['x'],p['y']
+  elif d>192 or not sight(p['x'],p['y'],x,y):return False
+  if mode=='areaTicks':
+   _schedule(r,owner=p['id'],k=k,kind='areaTicks',at=now+1,end=now+s['duration'],interval=1,x=x,y=y,radius=radius,spec={**s,'damage':s['damage']/s['duration']})
+  else:
+   targets=_mobs(r,p,now,x,y,radius,sight);_damage(g,r,p,k,s,targets,now)
+ elif mode in ('healTarget','healTargetTicks','shieldTarget','revive'):
+  living=mode!='revive';available=[q for q in g.members(r) if (q['hp']>0)==living and _distance(q,p)<=160 and sight(p['x'],p['y'],q['x'],q['y'])]
+  if not available:return False
+  q=next((q for q in available if q['id']==data.get('ally')),min(available,key=lambda q:q['hp']));x,y=q['x'],q['y'];targets=[q]
+  if mode=='healTarget':_heal(g,r,p,q,s['heal'],now)
+  elif mode=='shieldTarget':_shield(q,s['shield'],now,s['duration'])
+  elif mode=='healTargetTicks':
+   _schedule(r,owner=p['id'],k=k,kind='healTargetTicks',at=now+1,end=now+s['duration'],interval=1,ids=[q['id']],spec={**s,'heal':s['heal']/s['duration']})
+  elif mode=='revive':
+   if q is p or r.get('v3_revive_ready',0)>now:return False
+   r['v3_revive_ready']=now+s['teamCD'];_schedule(r,owner=p['id'],k=k,kind='revive',at=now+s['delay'],ids=[q['id']],spec=s)
+ elif mode in ('healAreaTicks','resistArea','shieldArea','cleanse'):
+  if mode in ('shieldArea','cleanse'):x,y=p['x'],p['y']
+  elif d>192 or not sight(p['x'],p['y'],x,y):return False
+  targets=_peers(g,r,p,x,y,radius)
+  if mode=='healAreaTicks':_schedule(r,owner=p['id'],k=k,kind='healAreaTicks',at=now+1,end=now+s['duration'],interval=1,x=x,y=y,radius=radius,spec={**s,'heal':s['heal']/s['duration']})
+  for q in targets:
+   if mode=='resistArea':q['v3_active_resist']=(s['resist'],now+s['duration'])
+   if mode=='shieldArea':_shield(q,s['shield'],now,s['duration'])
+   if mode=='cleanse' or s.get('cleanse'):q['slow_until']=now
+ elif mode in ('stoneWall','thornWall'):
+  if d>192:return False
+  spec={'duration':s['duration'],'length':96,'thickness':14,'damage':s.get('damage',0)/HP_UNIT}
+  if not g.put_wall(r,p,x,y,spec,now,1,'thornWall' if mode=='thornWall' else 'stoneWall'):return False
+  if mode=='thornWall':r['walls'][-1]['v3_cap']=s['cap']/HP_UNIT;r['walls'][-1]['v3_hits']={}
+ elif mode=='firewall':
+  if d>192 or not sight(p['x'],p['y'],x,y):return False
+  _schedule(r,owner=p['id'],k=k,kind='firewall',at=now,end=now+s['duration'],interval=.18,x=x,y=y,dx=(1 if abs(x-p['x'])<=abs(y-p['y']) else 0),radius=1.5*METRE,spec=s,hit=set())
+ elif mode=='grove':
+  if d>192 or not sight(p['x'],p['y'],x,y):return False
+  # Three wall segments, leave the side nearest caster open. Reject whole placement if any segment collides.
+  from game import overlap,WORLD,hit_rect
+  half=radius;th=8;rects=[(x-half,y-half,2*half,th),(x-half,y-half,th,2*half),(x+half-th,y-half,th,2*half)]
+  if len(r['walls'])+3>14:return False
+  solid=r['arena'].solid if r.get('arena') else WORLD['solid']
+  if any(any(overlap(rect,z,2) for z in solid) or any(overlap(rect,z['rect'],2) for z in r['walls']) or any(hit_rect(m['x'],m['y'],9,rect) for m in r['mobs']) for rect in rects):return False
+  for rect in rects:r['walls'].append(dict(id=g.next_id(),x=x,y=y,rect=rect,end=now+s['duration'],kind='grove'))
+  _schedule(r,owner=p['id'],k=k,kind='healAreaTicks',at=now+1,end=now+s['duration'],interval=1,x=x,y=y,radius=radius,spec={**s,'heal':s['heal']/s['duration']})
+ elif mode=='blink':
+  if d<8:return False
+  u,v=_unit(x-p['x'],y-p['y']);length=min(d,s['range']*METRE);x,y=p['x']+u*length,p['y']+v*length
+  if not sight(p['x'],p['y'],x,y,radius=10) or block(x,y,10):return False
+  p.update(x=x,y=y,vx=0,vy=0)
+ elif mode=='decoy':
+  if d>192 or not sight(p['x'],p['y'],x,y):return False
+  r.setdefault('v3_decoys',[]).append(dict(id=g.next_id(),x=x,y=y,owner=p['id'],end=now+s['duration']))
+ elif mode=='echo':p['v3_echo']=s['echo'];x,y=p['x'],p['y']
+ else:raise AssertionError('unhandled active V3 mode '+mode)
+ p['hp']-=s.get('healthCost',0);p['cd'][k]=now+s['cd'];_effect(g,r,p,k,x,y,now,targets,radius=radius);return True
+
+def damage_multiplier(g,r,p,m,now):
+ low=m['hp']<m['max']/3
+ own=stats('dark:pulse',rank(p,'dark:pulse'))['bonusDmg'] if low and rank(p,'dark:pulse') else 0
+ team=max([s['bonusDmg'] for q in g.members(r) if q['hp']>0 for _,s in learned(q) if s['mode']=='teamDamage' and _distance(p,q)<=s['radius']*METRE] or [0])
+ oath=max([s['bonusDmg'] for q in g.members(r) if low and q['hp']>0 for _,s in learned(q) if s['mode']=='teamLowHpDamage' and _distance(p,q)<=s['radius']*METRE] or [0])
+ mark=m.get('v3_marks',{}).get(p['id']);extra=0
+ if mark and mark[1]>0:extra=mark[0];mark[1]-=1
+ return 1+(own+max(team,oath))/100,extra
+
+def damage_passives(p,removed,now):
+ if not p.get('tree_v3') or not removed:return
+ rr=rank(p,'dark:hunger')
+ if rr and now>=p.get('v3_hunger_ready',0):
+  s=stats('dark:hunger',rr);p['hp']=min(100,p['hp']+min(removed*HP_UNIT*s['life'],s['healCap']));p['v3_hunger_ready']=now+s['interval']
+
+def weapon_proc(g,r,p,m,now):
+ rr=rank(p,'volt:step')
+ if rr and now>=p.get('v3_weapon_ready',0) and m.get('hp',0)>0:
+  s=stats('volt:step',rr);p['v3_weapon_ready']=now+s['interval'];_damage(g,r,p,'volt:step',s,[m],now);_effect(g,r,p,'volt:step',m['x'],m['y'],now,[m])
+
+def _golem(g,r,p,k,s,now,dt,sight,block):
+    group=r.setdefault('v3_companions',{})
+    if p['id'] not in group:group[p['id']]={'x':p['x'],'y':p['y'],'owner':p['id'],'id':g.next_id(),'next':now,'target':None,'last':None,'strike':0}
+    q=group[p['id']]
+    available=_mobs(r,p,now,radius=s['radius']*METRE,sight=sight)
+    target=next((m for m in available if m['id']==q['target']),None)
+    if target is None and available:target=next((m for m in available if m['id']!=q['last']),available[0]);q['target']=target['id']
+    tx,ty=(target['x'],target['y']) if target else (p['x']-18,p['y']+8)
+    dx,dy=_unit(tx-q['x'],ty-q['y']);length=min(max(0,math.hypot(tx-q['x'],ty-q['y'])-12),dt*100)
+    nx,ny=q['x']+dx*length,q['y']+dy*length
+    if not block(nx,ny,6) and radial(nx,ny,p['x'],p['y'],s['radius']*METRE+12):q.update(x=nx,y=ny)
+    elif _distance(q,p)>s['radius']*METRE+16:
+        dx,dy=_unit(p['x']-q['x'],p['y']-q['y']);nx,ny=q['x']+dx*min(dt*136,_distance(q,p)),q['y']+dy*min(dt*136,_distance(q,p))
+        if not block(nx,ny,6):q.update(x=nx,y=ny)
+    if target and now>=q['next'] and _distance(q,target)<25 and sight(q['x'],q['y'],target['x'],target['y']):
+        _damage(g,r,p,k,s,[target],now);q.update(next=now+s['interval'],last=target['id'],target=None,strike=now+.32);_effect(g,r,p,k,target['x'],target['y'],now,[target],companion=q['id'])
+
+def actors(r,peers,now):
+    companions=[{k:q[k] for k in ('id','owner','x','y')}|{'strike':max(0,q['strike']-now)} for q in r.get('v3_companions',{}).values()]
+    auras=[]
+    for p in peers:
+        if p['hp']<=0:continue
+        for k,s in learned(p):
+            if k in ('fire:crown','ice:mist','volt:cloud','dark:silent','volt:ring','light:presence','light:banner','ice:veil','dark:oath'):
+                auras.append(dict(owner=p['id'],x=p['x'],y=p['y'],skill=k,radius=s.get('radius',2.4)*METRE))
+    return {'companions':companions,'auras':auras}
+
+def tick(g,r,live,now,dt):
+ from game import arena_sight,arena_block
+ if not any(p.get('tree_v3') for p in live):return
+ sight=arena_sight(r);block=arena_block(r);owners={p['id']:p for p in live if p['hp']>0};peers=g.members(r)
+ for p in live:
+  p['v3_now']=now;p['v3_team_resist']=0;p['v3_resist_map']={}
+  for k,s in learned(p):
+   if s['mode']=='resist':p['v3_resist_map'][s['element']]=s['resist']
+  if p['hp']<=0:continue
+  for q in owners.values():
+   for k,s in learned(q):
+    mode=s['mode']
+    if mode=='teamResist' and _distance(p,q)<=s['radius']*METRE:p['v3_team_resist']=max(p['v3_team_resist'],s['resist'])
+    if mode=='teamWard' and _distance(p,q)<=s['radius']*METRE and now>=p.get('v3_ward_ready',0):_shield(p,s['shield'],now,s['interval']);p['v3_ward_ready']=now+s['interval']
+    if mode=='teamPromise' and p['hp']<30 and _distance(p,q)<=s['radius']*METRE and now>=p.get('v3_promise_ready',0):_shield(p,s['shield'],now,s['duration']);p['v3_promise_ready']=now+s['interval']
+  healrate=max([s['healRate'] for q in owners.values() for _,s in learned(q) if s['mode']=='healAura' and _distance(p,q)<=s['radius']*METRE] or [0])
+  if rank(p,'earth:moss') and now-p.get('v3_last_hit',0)>=3:healrate+=stats('earth:moss',rank(p,'earth:moss'))['healRate']
+  if healrate:_heal(g,r,p,p,healrate*dt,now,False)
+ for p in owners.values():
+  ready=p.setdefault('v3_ready',{})
+  for k,s in learned(p):
+   mode=s['mode'];interval=s.get('interval',.4 if mode in ('trail','iceTrail') else 9999)
+   if mode=='golem':_golem(g,r,p,k,s,now,dt,sight,block);continue
+   if mode not in ('pulse','rotate','golem','meteors','trail','iceTrail') or now<ready.get(k,0):continue
+   ready[k]=now+interval
+   if mode in ('pulse','rotate','golem'):
+    targets=_mobs(r,p,now,radius=s.get('radius',2.4)*METRE,sight=sight)
+    if mode in ('rotate','golem'):
+     if targets:
+      previous=p.setdefault('v3_last_target',{}).get(k);chosen=next((m for m in targets if m['id']!=previous),targets[0]);p['v3_last_target'][k]=chosen['id'];targets=[chosen]
+    elif s.get('count'):targets=targets[:s['count']]
+    ratios=[1 if i<s.get('softCap',999) else .5 for i in range(len(targets))]
+    _damage(g,r,p,k,s,targets,now,ratios);_effect(g,r,p,k,p['x'],p['y'],now,targets,radius=s.get('radius',2.4)*METRE)
+   elif mode=='meteors':
+    targets=_mobs(r,p,now,radius=s['range']*METRE,sight=sight)[:s['count']]
+    points=[(m['x'],m['y']) for m in targets]
+    if points:_schedule(r,owner=p['id'],k=k,kind='meteors',at=now+s['delay'],points=points,radius=s['radius']*METRE,spec=s);[_effect(g,r,p,k,x,y,now,(),radius=s['radius']*METRE,warning=s['delay']) for x,y in points]
+   elif mode in ('trail','iceTrail') and math.hypot(p.get('vx',0),p.get('vy',0))>5:
+    _schedule(r,owner=p['id'],k=k,kind=mode,at=now,end=now+s.get('duration',s.get('trailTime',2.5)),interval=.2,x=p['x'],y=p['y'],radius=16,spec=s,hit=set())
+ if r.get('completed'):return
+ events=r.get('skillv3_events',[]);r['skillv3_events']=[]
+ for z in events:
+  p=owners.get(z['owner']);k=z['k'];s=z['spec'];kind=z['kind']
+  if p is None:continue
+  if z['at']>now:r['skillv3_events'].append(z);continue
+  if kind in ('damage','echo','burn'):
+   targets=[m for i in z['ids'] for m in r['mobs'] if m['id']==i and m['hp']>0];_damage(g,r,p,k,s,targets,now,z.get('ratios'))
+  elif kind=='areaTicks':
+   targets=_mobs(r,p,now,z['x'],z['y'],z['radius'],sight);last=z['at']+z.get('interval',1)>z['end'];_damage(g,r,p,k,{**s,'freeze':s.get('freeze',0) if last else 0},targets,now)
+  elif kind in ('healAreaTicks','healTargetTicks'):
+   targets=_peers(g,r,p,z['x'],z['y'],z['radius']) if kind=='healAreaTicks' else [q for q in owners.values() if q['id'] in z['ids']]
+   for q in targets:_heal(g,r,p,q,s['heal'],now)
+  elif kind=='revive':
+   q=next((q for q in peers if q['id'] in z['ids'] and q['hp']<=0 and _distance(q,p)<=160 and sight(p['x'],p['y'],q['x'],q['y'])),None)
+   if q:q.update(hp=s['revive'],battle_downed=False,inv=now+2,shield=0,slow_until=0,mx=0,my=0,vx=0,vy=0,message='revived')
+  elif kind=='meteors':
+   targets=[]
+   for x,y in z['points']:
+    for m in _mobs(r,p,now,x,y,z['radius'],sight):
+     if m not in targets:targets.append(m)
+   _damage(g,r,p,k,s,targets,now)
+  elif kind=='burnTicks':
+   targets=[m for m in r['mobs'] if m['id'] in z['ids'] and m['hp']>0];_damage(g,r,p,k,s,targets,now)
+  elif kind in ('trail','iceTrail','firewall'):
+   targets=_mobs(r,p,now,z['x'],z['y'],z['radius']+8,sight)
+   if kind=='firewall':targets=[m for m in targets if (abs(m['y']-z['y'])<=8 if z['dx'] else abs(m['x']-z['x'])<=8)]
+   for m in targets:
+    if kind=='iceTrail':
+     _slow(m,s['slow'],now+.4,now)
+     if m.get('v3_trail_freeze',0)<=now and not m['boss']:
+      g.freeze_mob(m,s['freeze'],now);m.pop('ranged_aim',None);m.pop('elite_aim',None);m['v3_trail_freeze']=now+s['freezeCD']
+    elif m['id'] not in z['hit']:
+     z['hit'].add(m['id']);burns=m.setdefault('v3_burn_until',{});key=(p['id'],k)
+     if burns.get(key,0)<=now:
+      burns[key]=now+s['burn'];_schedule(r,owner=p['id'],k=k,kind='burnTicks',at=now+.5,end=now+s['burn'],interval=.5,ids=[m['id']],spec={**s,'damage':s['damage']*.5/s['burn']})
+     elif kind=='trail':
+      burns[key]=now+s['burn']
+      for e in events+r['skillv3_events']:
+       if e.get('kind')=='burnTicks' and e.get('k')==k and e.get('owner')==p['id'] and m['id'] in e.get('ids',[]):e['end']=max(e['end'],burns[key])
+  if r.get('completed'):return
+  if z.get('interval') and z['at']+z['interval']<=z['end']+1e-6:z['at']+=z['interval'];r['skillv3_events'].append(z)
+ r['v3_decoys']=[q for q in r.get('v3_decoys',[]) if q['end']>now and q['owner'] in owners]
+ r['v3_companions']={i:q for i,q in r.get('v3_companions',{}).items() if i in owners and rank(owners[i],'earth:meteor')>0}
+
+def zones(r,now):
+ result=[]
+ for z in r.get('skillv3_events',[]):
+  if z['kind'] in ('trail','iceTrail','firewall','areaTicks','healAreaTicks'):
+   result.append(dict(kind=z['kind'],skill=z['k'],owner=z['owner'],x=z['x'],y=z['y'],radius=z['radius'],end=z['end']-r['start']))
+  elif z['kind']=='meteors':
+   for x,y in z['points']:result.append(dict(kind='meteorWarning',skill=z['k'],owner=z['owner'],x=x,y=y,radius=z['radius'],end=z['at']-r['start']))
+ return result
+
+
+def reset_player(p):
+    for k in list(p):
+        if k.startswith('v3_'):p.pop(k,None)
