@@ -801,7 +801,7 @@ function updateCamera(w,h,wide){
  const span=wide?clamp(w/h*H,W,740):W,high=wide?span*h/w:H;
  cam={span,high,x:(net?.cameraX??player.x)-span/2,y:(net?.cameraY??player.y)-high/2};
 }
-const player={x:W/2,y:H*.57,hp:100,face:1}, stick={id:null,touchId:null,kind:null,x:0,y:0}, key={};
+const player={x:W/2,y:H*.57,hp:100,face:1}, stick={id:null,touchId:null,ownerPointerId:null,kind:null,x:0,y:0}, key={};
 function nativeFullscreen(){return document.fullscreenElement||document.webkitFullscreenElement}
 function screenState(){const on=!!nativeFullscreen()||focusGame;const b=$('screen'), name=on?'Выйти из полноэкранного режима':'На весь экран';b.textContent=on?'×':'⛶';b.title=name;b.setAttribute('aria-label',name);b.setAttribute('aria-pressed',String(on));gameRoot.classList.toggle('focus-game',focusGame)}
 function stopContacts(){resetInput();finger=null;aim=null;mouseCursor=null}
@@ -824,32 +824,44 @@ gameRoot.addEventListener('touchmove',e=>{if(!e.target.closest?.('#soundMixer')&
 function neutralSoon(){if(net?.alive)schedulePoll(net,0)}
 function releaseStick(){
  const id=stick.id,had=stick.x!==0||stick.y!==0;
- stick.id=null;stick.touchId=null;stick.kind=null;moveStick(0,0);
+ stick.id=null;stick.touchId=null;stick.ownerPointerId=null;stick.kind=null;stickPointerCandidate=null;moveStick(0,0);
  if(id!==null)try{if($('stick').hasPointerCapture?.(id))$('stick').releasePointerCapture(id)}catch(_){}
  if(had)neutralSoon();
 }
 function resetInput(){const hadKeys=Object.keys(key).length>0;releaseStick();for(const k in key)delete key[k];if(hadKeys)neutralSoon()}
 function moveStick(x,y){stick.x=x;stick.y=y;$('knob').style.transform='translate('+x*32+'px,'+y*32+'px)'}
 function readStick(e){let r=$('stick').getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.36),y=(e.clientY-r.top-r.height/2)/(r.height*.36),n=Math.hypot(x,y);if(!Number.isFinite(n)){releaseStick();return}moveStick(n<.11?0:x/Math.max(n,1),n<.11?0:y/Math.max(n,1))}
-const stickNode=$('stick');
+const stickNode=$('stick');let stickPointerCandidate=null;
 stickNode.addEventListener('pointerdown',e=>{
- if(combatInputBlocked()||stick.id!==null||stick.touchId!==null||e.pointerType==='mouse'&&e.button!==0)return;
+ if(combatInputBlocked()||e.pointerType==='mouse'&&e.button!==0)return;
+ // A candidate comes ONLY from a pointerdown on this joystick, even if
+ // an obsolete owner blocked the pointerdown's ordinary acquisition.
+ if(e.pointerType==='touch')stickPointerCandidate={id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp};
+ if(stick.id!==null||stick.touchId!==null)return;
  e.preventDefault();stick.id=e.pointerId;stick.kind=e.pointerType;
  try{stickNode.setPointerCapture(e.pointerId)}catch(_){} // global listeners remain active
  readStick(e);
 });
 addEventListener('pointermove',e=>{if(stick.id===e.pointerId&&stick.touchId===null){if(combatInputBlocked())releaseStick();else readStick(e)}},true);
 for(const event of ['pointerup','pointercancel','lostpointercapture'])addEventListener(event,e=>{
- if(stick.id===e.pointerId&&stick.touchId===null)releaseStick();
+ // Intentional capture release during touchstart is NOT touch termination.
+ // The correlated owner's up/cancel still releases if Safari omits touchend.
+ if(event!=='lostpointercapture'&&stickPointerCandidate?.id===e.pointerId)stickPointerCandidate=null;
+ if(stick.id===e.pointerId&&stick.touchId===null||
+    event!=='lostpointercapture'&&stick.touchId!==null&&stick.ownerPointerId===e.pointerId)releaseStick();
 },true);
 stickNode.addEventListener('touchstart',e=>{
  if(combatInputBlocked())return;
  const active=Array.from(e.touches||[]);
- if(stick.touchId!==null&&active.some(t=>t.identifier===stick.touchId))return;
+ if(stick.touchId!==null&&active.some(t=>t.identifier===stick.touchId)){stickPointerCandidate=null;return}
  const touch=Array.from(e.changedTouches||[]).find(t=>t.target===stickNode||stickNode.contains(t.target));
  if(!touch)return;
- // The real touch list owns release; pointerup may never arrive.
- const prior=stick.id;stick.id=null;stick.touchId=touch.identifier;stick.kind='touch';
+ // Pointer IDs and Touch identifiers differ. Correlate only a recent
+ // pointerdown from this control with the same contact coordinates.
+ const candidate=stickPointerCandidate;stickPointerCandidate=null;
+ const owner=candidate&&Number.isFinite(candidate.at)&&Number.isFinite(e.timeStamp)&&
+   Math.abs(e.timeStamp-candidate.at)<=500&&Math.hypot(touch.clientX-candidate.x,touch.clientY-candidate.y)<=12?candidate.id:null;
+ const prior=stick.id;stick.id=null;stick.touchId=touch.identifier;stick.ownerPointerId=owner;stick.kind='touch';
  if(prior!==null)try{if(stickNode.hasPointerCapture?.(prior))stickNode.releasePointerCapture(prior)}catch(_){}
  if(e.cancelable)e.preventDefault();
  readStick(touch);

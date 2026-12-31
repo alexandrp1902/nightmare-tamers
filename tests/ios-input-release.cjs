@@ -15,9 +15,9 @@ function runTests(blocks) {
   releasePointerCapture(id){this.captured.delete(id)}
   getBoundingClientRect(){return{left:0,top:0,width:100,height:100}}
  }
- const event=(data)=>({cancelable:true,preventDefault(){},...data});
+ const event=(data)=>({cancelable:true,timeStamp:100,preventDefault(){},...data});
  function inputFixture(){
-  const stick={id:null,touchId:null,kind:null,x:0,y:0},key={},net={alive:true},win=new Target(),doc=new Target(),node=new Target(),knob=new Target(),canvas=new Target(),timers=[],neutral=[];
+  const stick={id:null,touchId:null,ownerPointerId:null,kind:null,x:0,y:0},key={},net={alive:true},win=new Target(),doc=new Target(),node=new Target(),knob=new Target(),canvas=new Target(),timers=[],neutral=[];
   const f=new Function('stick','key','net','$','combatInputBlocked','schedulePoll','addEventListener','document','c','setTimeout',
    'let finger=99,aim={x:1};\n'+blocks.input+'\nreturn {resetInput,releaseStick};');
   f(stick,key,net,id=>id==='stick'?node:knob,()=>false,(_n,d)=>neutral.push(d),win.addEventListener.bind(win),doc,canvas,fn=>timers.push(fn));
@@ -44,6 +44,23 @@ function runTests(blocks) {
   check(f.stick.touchId===103&&f.stick.x<0,'fresh touch failed');
   f.doc.emit('touchcancel',event({touches:[attack],changedTouches:[second]}));
   check(f.stick.touchId===null&&f.stick.x===0,'cancel failed');
+ });
+ test('missing touchend: correlated owner pointerup releases, foreign and intentional lostcapture do not',()=>{
+  const f=inputFixture(),move={identifier:101,target:f.node,clientX:90,clientY:50};
+  f.node.emit('pointerdown',event({pointerId:11,pointerType:'touch',clientX:90,clientY:50,timeStamp:100}));
+  f.node.emit('touchstart',event({touches:[move],changedTouches:[move],timeStamp:105}));
+  check(f.stick.ownerPointerId===11&&f.stick.touchId===101,'owner not correlated');
+  f.win.emit('lostpointercapture',event({pointerId:11,target:f.node})); // intentional release
+  f.win.emit('pointerup',event({pointerId:12,target:f.canvas}));
+  check(f.stick.touchId===101&&f.stick.x>0&&!f.neutral.length,'foreign or intentional event released owner');
+  f.win.emit('pointerup',event({pointerId:11,target:f.canvas})); // no touchend
+  check(f.stick.touchId===null&&f.stick.ownerPointerId===null&&f.stick.x===0&&f.neutral.includes(0),'owner pointerup missed');
+  const fresh={identifier:103,target:f.node,clientX:20,clientY:50};
+  f.node.emit('pointerdown',event({pointerId:13,pointerType:'touch',clientX:20,clientY:50,timeStamp:200}));
+  f.node.emit('touchstart',event({touches:[fresh],changedTouches:[fresh],timeStamp:205}));
+  check(f.stick.ownerPointerId===13&&f.stick.x<0,'fresh owner not acquired');
+  f.win.emit('pointercancel',event({pointerId:13,target:f.node})); // no touchcancel
+  check(f.stick.x===0&&f.stick.touchId===null,'owner pointercancel missed');
  });
  test('lost owner pointer does not prevent later real touch recovery',()=>{
   const f=inputFixture();
