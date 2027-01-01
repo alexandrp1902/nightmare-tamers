@@ -23,6 +23,7 @@ import time
 import unicodedata
 from inventory import ALIEN_GEAR, SCHOOL_GEAR, V2_ITEMS, Inventory, ally_damage_boost, hurt_player, melee, gear_magic_modifiers
 import sustained
+from mob_geometry import mob_body_scale,mob_body_radius,mob_hit_pad,spawn_body_pad
 import skill_tree_v3 as skillv3
 
 WORLD = json.loads(Path(__file__).with_name('world.json').read_text(encoding='utf-8'))
@@ -70,7 +71,9 @@ def role_stats(r,wave):
     points=BALANCE['eliteHP'][wave-3] if elite else BALANCE['rangedHP' if ranged else 'normalHP'][wave-1]
     hp=round(points*tier['scale']/100/BALANCE['hpPointsPerUnit'],4)
     return role,hp
-def boss_windup(delay):
+def boss_windup(delay,r=None):
+    # The owner explicitly accepted the fourth nightmare at its live timing.
+    if r and r.get('dream',{}).get('id')=='bone-dream':return delay
     return max(.8,delay*(2/3))
 
 def scaled_boss_damage(r,damage):
@@ -435,23 +438,24 @@ def route_waypoint(m,p,walls,blocked=blocked,line_of_sight=line_of_sight):
     # directly visible again so pursuit cannot keep changing sides.
     x,y=m['x'],m['y']
     px,py=p['x'],p['y']
-    if not walls or line_of_sight(x,y,px,py,walls,7):
+    radius=mob_body_radius(m)
+    if not walls or line_of_sight(x,y,px,py,walls,radius):
         m.pop('detour',None)
         return px,py
-    if not line_of_sight(x,y,px,py,radius=7):
+    if not line_of_sight(x,y,px,py,radius=radius):
         m.pop('detour',None)
         return px,py
     for wall in sorted(walls,key=lambda w:distance(w,m)):
-        if line_of_sight(x,y,px,py,(wall,),7):
+        if line_of_sight(x,y,px,py,(wall,),radius):
             continue
-        l,t,w,h=wall['rect']; gap=10
+        l,t,w,h=wall['rect']; gap=10+mob_hit_pad(m)
         corners=((l-gap,t-gap),(l+w+gap,t-gap),(l-gap,t+h+gap),(l+w+gap,t+h+gap))
         prev=m.get('detour')
-        if prev and prev[0]==wall['id'] and math.hypot(x-prev[1],y-prev[2])>4 and line_of_sight(x,y,prev[1],prev[2],walls,7):
+        if prev and prev[0]==wall['id'] and math.hypot(x-prev[1],y-prev[2])>4 and line_of_sight(x,y,prev[1],prev[2],walls,radius):
             return prev[1],prev[2]
-        choices=[(cx,cy) for cx,cy in corners if math.hypot(x-cx,y-cy)>4 and not blocked(cx,cy,7,walls) and line_of_sight(x,y,cx,cy,walls,7)]
+        choices=[(cx,cy) for cx,cy in corners if math.hypot(x-cx,y-cy)>4 and not blocked(cx,cy,radius,walls) and line_of_sight(x,y,cx,cy,walls,radius)]
         if choices:
-            cx,cy=min(choices,key=lambda c:(not line_of_sight(c[0],c[1],px,py,walls,7),math.hypot(x-c[0],y-c[1])+math.hypot(px-c[0],py-c[1])))
+            cx,cy=min(choices,key=lambda c:(not line_of_sight(c[0],c[1],px,py,walls,radius),math.hypot(x-c[0],y-c[1])+math.hypot(px-c[0],py-c[1])))
             m['detour']=(wall['id'],cx,cy)
             return cx,cy
     return px,py
@@ -1493,6 +1497,7 @@ class Game:
                 r['mobs']=[m for m in r['mobs'] if m['id'] not in removed]
         count=min(requested,max(0,hard_cap-len(r['mobs'])))
         at=max(r['spawn'],now+SPAWN_WARNING_TIME)
+        reserve_pad=spawn_body_pad(r)
         for i in range(count):
             group=groups[i%len(groups)]
             p=group[0]
@@ -1507,18 +1512,18 @@ class Game:
             flow=arena._distances(origin) if origin is not None else set()
             def suitable(x,y):
                 a=math.atan2(y-p['y'],x-p['x'])
-                if math.cos(a-heading)<.25 or collider(x,y,13,r['walls']):
+                if math.cos(a-heading)<.25 or collider(x,y,13+reserve_pad,r['walls']):
                     return False
                 if population[self.spawn_sector(x,y)]>=SPAWN_SECTOR_CAP:
                     return False
                 if (any(math.hypot(x-q['x'],y-q['y'])<SPAWN_INITIAL_CLEARANCE for q in live)
-                        or any(math.hypot(x-q['x'],y-q['y'])<SPAWN_SPACING for q in planned)
-                        or any(math.hypot(x-q['x'],y-q['y'])<SPAWN_SPACING for q in r['mobs'])):
+                        or any(math.hypot(x-q['x'],y-q['y'])<SPAWN_SPACING+2*reserve_pad for q in planned)
+                        or any(math.hypot(x-q['x'],y-q['y'])<SPAWN_SPACING+reserve_pad+mob_hit_pad(q) for q in r['mobs'])):
                     return False
                 if arena:
                     key=(int((x-arena.bounds['l'])//arena.STEP),int((y-arena.bounds['u'])//arena.STEP))
                     return key in flow and arena.sight(x,y,*arena._point(key),r['walls'],8)
-                return line_of_sight(p['x'],p['y'],x,y,r['walls'],7)
+                return line_of_sight(p['x'],p['y'],x,y,r['walls'],7+reserve_pad)
 
             grave=self.choose_grave(r,p,now,SPAWN_INITIAL_CLEARANCE,placement_ok=suitable) if self.graves_enabled(r) else None
             if grave:
@@ -1546,12 +1551,12 @@ class Game:
         # reservation; the collider check is defensive for impossible geometry.
         for z in r.pop('spawn_warnings',[]) or []:
             x,y=z['x'],z['y']
-            if collider(x,y,13,r['walls']):
+            if collider(x,y,13+spawn_body_pad(r),r['walls']):
                 continue
             p=min(live,key=lambda q:distance(q,z))
             mob=self.make_mob(r,p,False,z['wave'],now,placement=z)
             mob['spawned_at']=now
-            if distance(p,z)<SPAWN_FINAL_CLEARANCE:
+            if distance(p,z)<SPAWN_FINAL_CLEARANCE+mob_hit_pad(mob):
                 # A hero can run into the warning. Give the same harmless,
                 # visibly emerging interval as a grave instead of a surprise hit.
                 mob['emerge_until']=now+GRAVE_EMERGENCE
@@ -1651,7 +1656,7 @@ class Game:
                     for i in range(8):
                         a=(m['id']*3+turn*5+i)*math.pi/4
                         x,y=home_x+math.cos(a)*57,home_y+math.sin(a)*57
-                        if not collider(x,y,8,r['walls']) and sight(home_x,home_y,x,y,r['walls'],7):
+                        if not collider(x,y,8+mob_hit_pad(m),r['walls']) and sight(home_x,home_y,x,y,r['walls'],mob_body_radius(m)):
                             goal=(x,y,end)
                             break
                     else:
@@ -1668,7 +1673,7 @@ class Game:
         cache=m.get('cut_cache')
         if cache and cache[0]==route_tag and now<cache[1]:
             goal=cache[2]
-            if goal is None or collider(goal['x'],goal['y'],8,walls):
+            if goal is None or collider(goal['x'],goal['y'],8+mob_hit_pad(m),walls):
                 return p,False
             return goal,False
         ux,uy=vx/speed,vy/speed
@@ -1677,8 +1682,8 @@ class Game:
         side=(0 if role==2 else -1 if role==3 else 1)*43*scale
         x,y=p['x']+ux*lead-uy*side,p['y']+uy*lead+ux*side
         goal=({'x':x,'y':y} if
-              math.hypot(x-m['x'],y-m['y'])>15 and not collider(x,y,8,walls)
-              and sight(p['x'],p['y'],x,y,walls,7) and sight(m['x'],m['y'],x,y,walls,7) else None)
+              math.hypot(x-m['x'],y-m['y'])>15 and not collider(x,y,8+mob_hit_pad(m),walls)
+              and sight(p['x'],p['y'],x,y,walls,7) and sight(m['x'],m['y'],x,y,walls,mob_body_radius(m)) else None)
         m['cut_cache']=(route_tag,now+.19+(m['id']%5)*.021,goal)
         return goal or p,False
 
@@ -1822,7 +1827,7 @@ class Game:
         source=m.get('variant') or m['theme']
         zones=[]
         def zone(k,xx,yy,rad,delay,damage,**shape):
-            zones.append(dict(kind=k,x=xx,y=yy,r=rad,start=now,at=now+boss_windup(delay),
+            zones.append(dict(kind=k,x=xx,y=yy,r=rad,start=now,at=now+boss_windup(delay,r),
                               damage=scaled_boss_damage(r,damage),source=source,**shape))
         if kind=='iceFreeze':
             zone(kind,x,y,c['iceRadius'],c['iceDelay'],12,slow=2.3)
@@ -1879,7 +1884,7 @@ class Game:
         cycle=m['cycle']%3
         m['cycle']+=1
         def zone(kind,x,y,radius,delay,damage,**shape):
-            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+boss_windup(delay),start=now,kind=kind,damage=scaled_boss_damage(r,damage),**shape))
+            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+boss_windup(delay,r),start=now,kind=kind,damage=scaled_boss_damage(r,damage),**shape))
         def beam(kind,q,radius,delay,damage):
             zone(kind,mx,my,radius,delay,damage,a=q,**self.boss_band(r,mx,my,q))
         if m['variant']=='iceking':
@@ -1911,7 +1916,7 @@ class Game:
         cycle=m['cycle']%3
         m['cycle']+=1
         def warning(kind,x,y,radius,delay,damage,**shape):
-            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+boss_windup(delay),start=now,kind=kind,damage=scaled_boss_damage(r,damage),**shape))
+            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+boss_windup(delay,r),start=now,kind=kind,damage=scaled_boss_damage(r,damage),**shape))
         if cycle==0:
             warning('dragonBreath',mx,my,25,1.65,18,a=a,**self.boss_band(r,mx,my,a))
         elif cycle==1:
@@ -1962,7 +1967,7 @@ class Game:
                 x,y=m['x'],m['y']
             q=a+off
             r['warnings'].append(dict(kind='teacherBeam',x=x,y=y,a=q,r=9,damage=scaled_boss_damage(r,17),
-                                      start=now,at=now+boss_windup(delay),eye=eye,**self.boss_band(r,x,y,q)))
+                                      start=now,at=now+boss_windup(delay,r),eye=eye,**self.boss_band(r,x,y,q)))
         m['next']=max(z['at'] for z in r['warnings'] if z['kind']=='teacherBeam')+balance_tier(r)['recovery']
 
     def add_warnings(self,r,m,p,now):
@@ -1996,12 +2001,12 @@ class Game:
         cycle=m['cycle']%(4+(len(BOSS_EXTRA_KINDS) if r.get('extended_boss_ui') else 0))
         m['cycle']+=1
         def circle(x,y,rad,delay,kind):
-            r['warnings'].append(dict(x=x,y=y,r=rad,at=now+boss_windup(delay),start=now,kind=kind,damage=scaled_boss_damage(r,16)))
+            r['warnings'].append(dict(x=x,y=y,r=rad,at=now+boss_windup(delay,r),start=now,kind=kind,damage=scaled_boss_damage(r,16)))
         if cycle==0:
             patterns={'spider':(-.30,0,.30),'bat':(-.38,.38),'snake':(0,.31),'bone':(0,math.pi/2,math.pi,-math.pi/2),'mirror':(-.46,0,.46),'alien':(-.36,0,.36)}
             for offset in patterns[th]:
                 q=a+offset
-                r['warnings'].append(dict(x=m['x'],y=m['y'],r=18,at=now+boss_windup(1.43),start=now,kind='strip',a=q,
+                r['warnings'].append(dict(x=m['x'],y=m['y'],r=18,at=now+boss_windup(1.43,r),start=now,kind='strip',a=q,
                                           damage=scaled_boss_damage(r,16),**self.boss_band(r,m['x'],m['y'],q)))
         elif cycle==1:
             circle(p['x'],p['y'],48,1.55,'web' if th=='spider' else th)
@@ -2220,11 +2225,11 @@ class Game:
                 tx,ty=school.waypoint(m,goal,r['walls'],patrol_flow_budget if patrol else None) if school else route_waypoint(m,goal,r['walls'])
                 dx,dy=direction(tx-m['x'],ty-m['y'])
                 ox,oy=m['x'],m['y']
-                move(m,dx*speed,dy*speed,7,r['walls'],blocked)
+                move(m,dx*speed,dy*speed,mob_body_radius(m),r['walls'],blocked)
                 if math.hypot(ox-m['x'],oy-m['y'])<speed*.2:
                     sign=-1 if m['id']%2 else 1
-                    move(m,-dy*speed*sign,dx*speed*sign,7,r['walls'],blocked)
-            if not m['boss'] and not (m.get('elite') and r.get('approved_art_ui')) and not patrol and d<22 and seeing and p['inv']<=now and p['shield']<=now:
+                    move(m,-dy*speed*sign,dx*speed*sign,mob_body_radius(m),r['walls'],blocked)
+            if not m['boss'] and not (m.get('elite') and r.get('approved_art_ui')) and not patrol and d<22+mob_hit_pad(m) and seeing and p['inv']<=now and p['shield']<=now:
                 m['swing']=(p['x'],p['y'],now+MOB_ANIMATION_SWING)
                 p.update(hp=self.hurt_player_visual(r,p,6+wave+balance_tier(r)['damage']+(2 if m.get('elite') else 0),now),inv=now+.84)
         # The boss gets first choice of each telegraph window. Do not schedule
@@ -2262,14 +2267,14 @@ class Game:
             dx,dy=direction(x-p['x'],y-p['y'])
             for m in r['mobs']:
                 xx,yy=m['x']-p['x'],m['y']-p['y']
-                if 0<=xx*dx+yy*dy<=(94 if k=='dash' else 250) and abs(yy*dx-xx*dy)<(34 if m['boss'] else 21) and line_of_sight(p['x'],p['y'],m['x'],m['y'],bolt_cover):
+                if -mob_hit_pad(m)<=xx*dx+yy*dy<=(94 if k=='dash' else 250)+mob_hit_pad(m) and abs(yy*dx-xx*dy)<(34 if m['boss'] else 21)+mob_hit_pad(m) and line_of_sight(p['x'],p['y'],m['x'],m['y'],bolt_cover):
                     targets.append(m)
             dmg=2 if k in ('dash','shards','voltline','fire') else 1
         elif mode=='ground':
-            targets=[m for m in r['mobs'] if math.hypot(x-m['x'],y-m['y'])<60 and line_of_sight(x,y,m['x'],m['y'])]
+            targets=[m for m in r['mobs'] if math.hypot(x-m['x'],y-m['y'])<60+mob_hit_pad(m) and line_of_sight(x,y,m['x'],m['y'])]
             dmg=2 if k=='ember' else 0 if k=='earth' else 1
         elif mode=='target':
-            choices=[m for m in r['mobs'] if distance(p,m)<=180 and line_of_sight(p['x'],p['y'],m['x'],m['y'],bolt_cover)]
+            choices=[m for m in r['mobs'] if distance(p,m)<=180+mob_hit_pad(m) and line_of_sight(p['x'],p['y'],m['x'],m['y'],bolt_cover)]
             if not choices:
                 return
             target_id=data.get('target')
@@ -2277,14 +2282,14 @@ class Game:
             x,y=target['x'],target['y']
             targets=[target]
             if k=='chain':
-                targets+=sorted((m for m in choices if m is not target and distance(m,target)<76 and line_of_sight(target['x'],target['y'],m['x'],m['y'],bolt_cover)),key=lambda m:distance(m,target))[:3]
+                targets+=sorted((m for m in choices if m is not target and distance(m,target)<76+mob_hit_pad(m) and line_of_sight(target['x'],target['y'],m['x'],m['y'],bolt_cover)),key=lambda m:distance(m,target))[:3]
             dmg=4.5 if k=='spark' else 3
         elif k in ('shield','veil'):
             p['shield']=now+3.5*bonus
         elif k=='heal':
             p['hp']=min(100,p['hp']+24*bonus)
         else:
-            targets=[m for m in r['mobs'] if distance(p,m)<95 and line_of_sight(p['x'],p['y'],m['x'],m['y'])]
+            targets=[m for m in r['mobs'] if distance(p,m)<95+mob_hit_pad(m) and line_of_sight(p['x'],p['y'],m['x'],m['y'])]
             dmg=2
         if len(r['fx'])<80:
             r['fx'].append(dict(id=self.next_id(),spell=k,x=x,y=y,ox=p['x'],oy=p['y'],at=now-r['start']))
@@ -2316,7 +2321,7 @@ class Game:
         steps=math.ceil(length/4)
         for _ in range(steps):
             x,y=m['x']+dx*length/steps,m['y']+dy*length/steps
-            if collider(x,y,7,r['walls']):
+            if collider(x,y,mob_body_radius(m),r['walls']):
                 break
             m.update(x=x,y=y)
 
@@ -2388,7 +2393,7 @@ class Game:
                 continue
             ready=wall['ready']
             hits=[m for m in r['mobs'] if m['hp']>0 and now>=m.get('emerge_until',0)
-                  and now>=ready.get(m['id'],0.) and hit_rect(m['x'],m['y'],10,wall['rect'])]
+                  and now>=ready.get(m['id'],0.) and hit_rect(m['x'],m['y'],10+mob_hit_pad(m),wall['rect'])]
             if hits:
                 for m in hits:
                     ready[m['id']]=now+1.
@@ -2414,9 +2419,9 @@ class Game:
             return False
         if any(blocked(xx,yy,4) for xx in (rect[0],rect[0]+w) for yy in (rect[1],rect[1]+h)):
             return False
-        if any(hit_rect(m['x'],m['y'],9,rect) for m in r['mobs']):
+        if any(hit_rect(m['x'],m['y'],9+mob_hit_pad(m),rect) for m in r['mobs']):
             return False
-        if any(hit_rect(z['x'],z['y'],13,rect) for z in r.get('spawn_warnings',[])):
+        if any(hit_rect(z['x'],z['y'],13+spawn_body_pad(r),rect) for z in r.get('spawn_warnings',[])):
             return False
         wall=dict(id=self.next_id(),x=x,y=y,rect=rect,end=now+spec.get('duration',5)*bonus,kind=kind)
         if kind=='thornWall':
@@ -2483,7 +2488,7 @@ class Game:
             z['next']=now+z['interval']
             x,y=z['x'],z['y']
             targets=[m for m in r['mobs'] if (m['hp']>0 and now>=m.get('emerge_until',0)
-                       and math.hypot(m['x']-x,m['y']-y)<=z['radius'] and sight(x,y,m['x'],m['y'],walls))]
+                       and math.hypot(m['x']-x,m['y']-y)<=z['radius']+mob_hit_pad(m) and sight(x,y,m['x'],m['y'],walls))]
             p=owners[z['owner']]
             if targets:
                 self.snowstorm_effect(r,z,p,now,targets,True)
@@ -2544,15 +2549,15 @@ class Game:
                 push=(dx,dy,spec['push'])
             for m in r['mobs']:
                 xx,yy=m['x']-ox,m['y']-oy
-                if 0<=xx*dx+yy*dy<=L and abs(yy*dx-xx*dy)<width+(9 if m['boss'] else 0) and line_of_sight(ox,oy,m['x'],m['y'],sight_walls):
+                if -mob_hit_pad(m)<=xx*dx+yy*dy<=L+mob_hit_pad(m) and abs(yy*dx-xx*dy)<width+(9 if m['boss'] else 0)+mob_hit_pad(m) and line_of_sight(ox,oy,m['x'],m['y'],sight_walls):
                     targets.append(m)
         elif mode in ('point','selfArea'):
             if mode=='selfArea':
                 x,y=ox,oy
-            targets=[m for m in r['mobs'] if math.hypot(x-m['x'],y-m['y'])<rad and line_of_sight(x,y,m['x'],m['y'],sight_walls)]
+            targets=[m for m in r['mobs'] if math.hypot(x-m['x'],y-m['y'])<rad+mob_hit_pad(m) and line_of_sight(x,y,m['x'],m['y'],sight_walls)]
         elif mode=='target':
             available=[m for m in r['mobs'] if m['hp']>0 and (not life_fraction or now>=m.get('emerge_until',0))
-                       and distance(m,p)<=L and line_of_sight(ox,oy,m['x'],m['y'],sight_walls)]
+                       and distance(m,p)<=L+mob_hit_pad(m) and line_of_sight(ox,oy,m['x'],m['y'],sight_walls)]
             if not available:
                 return
             wanted=data.get('target')

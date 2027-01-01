@@ -1,5 +1,6 @@
 """Short-lived world effects, advanced only on the room's effective clock."""
 import math
+from mob_geometry import mob_hit_pad
 
 HEAL_ZONES=('bloomField','lifeTree')
 MAX_CASTS=120
@@ -151,7 +152,7 @@ def update(g,r,live,now,blocked,sight):
             if now<s['next']:
                 continue
             s['next']=now+s['interval']
-            targets=[m for m in r['mobs'] if math.hypot(m['x']-x,m['y']-y)<=radius and sight(x,y,m['x'],m['y'],projectile_walls(r) if kind=='stormCharge' else ())]
+            targets=[m for m in r['mobs'] if math.hypot(m['x']-x,m['y']-y)<=radius+mob_hit_pad(m) and sight(x,y,m['x'],m['y'],projectile_walls(r) if kind=='stormCharge' else ())]
             if kind=='stormCharge':
                 targets=sorted(targets,key=lambda m:(math.hypot(m['x']-x,m['y']-y),m['id']))[:1]
                 if targets:
@@ -167,7 +168,7 @@ def update(g,r,live,now,blocked,sight):
                 else:
                     contacts=((d['x'],d['y']) for d in s['dots'])
                 for cx,cy in contacts:
-                    if math.hypot(mx-cx,my-cy)<=radius and sight(cx,cy,mx,my,r['walls']):
+                    if math.hypot(mx-cx,my-cy)<=radius+mob_hit_pad(m) and sight(cx,cy,mx,my,r['walls']):
                         targets.append(m)
                         ready[m['id']]=now+s['interval']
                         x,y=cx,cy

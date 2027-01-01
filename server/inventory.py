@@ -3,6 +3,7 @@ import json
 import secrets
 import sqlite3
 from pathlib import Path
+from mob_geometry import mob_hit_pad
 
 SLOTS = ('hand', 'cloak', 'hat', 'body')
 LEGACY_CATALOG = {
@@ -357,7 +358,7 @@ PASSIVES = (
 )
 
 def _in_reach(room, player, radius, sight, now=None):
-    return sorted((m for m in room['mobs'] if m['hp']>0 and (now is None or m.get('emerge_until',0)<=now) and _near(player,m,radius)
+    return sorted((m for m in room['mobs'] if m['hp']>0 and (now is None or m.get('emerge_until',0)<=now) and _near(player,m,radius+mob_hit_pad(m))
         and sight(player['x'],player['y'],m['x'],m['y'],room['walls'])),
         key=lambda m: (m['x']-player['x'])**2+(m['y']-player['y'])**2)
 

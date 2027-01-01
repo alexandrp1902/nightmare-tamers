@@ -1,6 +1,7 @@
 # Authoritative fixed-axis skill rules derived from approved V3 HTML.
 from pathlib import Path
 import json,math
+from mob_geometry import mob_hit_pad,spawn_body_pad
 DATA=json.loads(Path(__file__).with_name('skill-tree-v3.json').read_text(encoding='utf8'))
 NODES={n['id']:n for t in DATA['trees'] for n in t['nodes']}
 PASSIVE_BALANCE=json.loads(Path(__file__).with_name('passive-balance-v1.json').read_text(encoding='utf8'))
@@ -106,7 +107,7 @@ def _unit(dx,dy):
  d=math.hypot(dx,dy);return (dx/d,dy/d) if d>1e-9 else (0.,0.)
 def _mobs(r,p,now,x=None,y=None,radius=180,sight=None):
  x=p['x'] if x is None else x;y=p['y'] if y is None else y
- return sorted([m for m in r['mobs'] if m['hp']>0 and now>=m.get('emerge_until',0) and radial(x,y,m['x'],m['y'],radius) and (sight is None or sight(x,y,m['x'],m['y']))],key=lambda m:(math.hypot(m['x']-x,m['y']-y),m['id']))
+ return sorted([m for m in r['mobs'] if m['hp']>0 and now>=m.get('emerge_until',0) and radial(x,y,m['x'],m['y'],radius+mob_hit_pad(m)) and (sight is None or sight(x,y,m['x'],m['y']))],key=lambda m:(math.hypot(m['x']-x,m['y']-y),m['id']))
 def _peers(g,r,p,x,y,radius):return [q for q in g.members(r) if q['hp']>0 and radial(x,y,q['x'],q['y'],radius)]
 def _vfx_points(targets):
  return [[round(q['x'],2),round(q['y'],2)] for q in targets[:5]]
@@ -239,7 +240,7 @@ def cast(g,r,p,k,data,now):
  elif mode=='line':
   if d<5:return False
   u,v=_unit(x-p['x'],y-p['y']);L=min(s.get('range',200*s['_rangeFactor']),g.boss_line(r,p['x'],p['y'],math.atan2(v,u)));width=s.get('width',18)
-  targets=sorted([m for m in _mobs(r,p,now,radius=L,sight=proj_sight) if 0<=(m['x']-p['x'])*u+(m['y']-p['y'])*v<=L and abs((m['y']-p['y'])*u-(m['x']-p['x'])*v)<=width],key=lambda m:_distance(m,p))
+  targets=sorted([m for m in _mobs(r,p,now,radius=L,sight=proj_sight) if -mob_hit_pad(m)<=(m['x']-p['x'])*u+(m['y']-p['y'])*v<=L+mob_hit_pad(m) and abs((m['y']-p['y'])*u-(m['x']-p['x'])*v)<=width+mob_hit_pad(m)],key=lambda m:_distance(m,p))
   x,y=p['x']+u*L,p['y']+v*L;_damage(g,r,p,k,s,targets,now,[1]+[s.get('falloff',1)]*(max(0,len(targets)-1)))
  elif mode in ('area','selfArea','areaTicks'):
   if mode=='selfArea':x,y=p['x'],p['y']
@@ -284,7 +285,7 @@ def cast(g,r,p,k,data,now):
   half=radius;th=8;rects=[(x-half,y-half,2*half,th),(x-half,y-half,th,2*half),(x+half-th,y-half,th,2*half)]
   if len(r['walls'])+3>14:return False
   solid=r['arena'].solid if r.get('arena') else WORLD['solid']
-  if any(any(overlap(rect,z,2) for z in solid) or any(overlap(rect,z['rect'],2) for z in r['walls']) or any(hit_rect(m['x'],m['y'],9,rect) for m in r['mobs']) or any(hit_rect(z['x'],z['y'],13,rect) for z in r.get('spawn_warnings',[])) for rect in rects):return False
+  if any(any(overlap(rect,z,2) for z in solid) or any(overlap(rect,z['rect'],2) for z in r['walls']) or any(hit_rect(m['x'],m['y'],9+mob_hit_pad(m),rect) for m in r['mobs']) or any(hit_rect(z['x'],z['y'],13+spawn_body_pad(r),rect) for z in r.get('spawn_warnings',[])) for rect in rects):return False
   for rect in rects:r['walls'].append(dict(id=g.next_id(),x=x,y=y,rect=rect,end=now+s['duration'],kind='grove'))
   _schedule(r,owner=p['id'],k=k,kind='healAreaTicks',at=now+1,end=now+s['duration'],interval=1,x=x,y=y,radius=radius,spec={**s,'heal':s['heal']/s['duration']})
  elif mode=='blink':
@@ -350,7 +351,7 @@ def _golem(g,r,p,k,s,now,dt,sight,block):
     elif _distance(q,p)>s['radius']*METRE+16:
         dx,dy=_unit(p['x']-q['x'],p['y']-q['y']);nx,ny=q['x']+dx*min(dt*136,_distance(q,p)),q['y']+dy*min(dt*136,_distance(q,p))
         if not block(nx,ny,6):q.update(x=nx,y=ny)
-    if target and now>=q['next'] and _distance(q,target)<25 and sight(q['x'],q['y'],target['x'],target['y']):
+    if target and now>=q['next'] and _distance(q,target)<25+mob_hit_pad(target) and sight(q['x'],q['y'],target['x'],target['y']):
         _damage(g,r,p,k,s,[target],now);q.update(next=now+s['interval'],last=target['id'],target=None,strike=now+.32);p.setdefault('v3_ready',{})[k]=q['next'];_effect(g,r,p,k,target['x'],target['y'],now,[target],companion=q['id'],vfxOrigin=(q['x'],q['y']),vfxPhase='impact')
 
 def actors(r,peers,now):
@@ -453,7 +454,7 @@ def tick(g,r,live,now,dt):
    for m in targets[:5]:_visual(r,p,k,m['x'],m['y'],now,[m],phase='tick')
   elif kind in ('trail','iceTrail','firewall'):
    targets=_mobs(r,p,now,z['x'],z['y'],z['radius']+8,sight)
-   if kind=='firewall':targets=[m for m in targets if (abs(m['y']-z['y'])<=8 if z['dx'] else abs(m['x']-z['x'])<=8)]
+   if kind=='firewall':targets=[m for m in targets if (abs(m['y']-z['y'])<=8+mob_hit_pad(m) if z['dx'] else abs(m['x']-z['x'])<=8+mob_hit_pad(m))]
    for m in targets:
     if kind=='iceTrail':
      _slow(m,s['slow'],now+.4,now)
