@@ -9,7 +9,11 @@ from urllib.error import HTTPError
 from urllib.request import Request,urlopen
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
-from game import Game, DREAMS, LEGACY_LOOK_OPTIONS, STALE_INPUT, make_http
+from game import Game, DREAMS, LEGACY_LOOK_OPTIONS, STALE_INPUT, make_http, LOOK_OPTIONS, sanitize_look
+
+assert LOOK_OPTIONS['face']==32 and LOOK_OPTIONS['hat']==11
+assert sanitize_look({'face':31,'hat':10,'skin':9,'hair':9})==dict(face=31,hat=10,skin=9,hair=9,dye=0,top=0,fit=0,pants=0,lower=0)
+assert sanitize_look({'face':400,'hat':400})['face']==6 and sanitize_look({'face':400,'hat':400})['hat']==4
 
 clock=[100.]
 g=Game(clock=lambda:clock[0],rng=random.Random(5))

@@ -15,7 +15,7 @@
     path(d, '#fff4df', '#563845', 1.45) + ellipse(irisX, y, rx, ry, color) +
     ellipse(irisX + 1, y - ry * .45, 1.4, 1.25, '#fff8eb') + (lid ? line(lid, ink, 2.1) : '');
   const brows = (a, b, thick = 2.3, color = '#513144') => pair(line(a, color, thick), b ? line(b, color, thick) : undefined);
-  const cheeks = (color, rx = 7, ry = 3.7) => pair(ellipse(86, 105, rx, ry, color));
+  const cheeks = (color, rx = 7, ry = 3.7) => '<g data-avatar-blush="true" opacity=".42">' + pair(ellipse(86, 105, rx, ry, color)) + '</g>';
   const smile = (d, color = '#7b394e', w = 2.25) => line(d, color, w);
   const openSmile = (d, teeth, color = '#6f3147') => path(d, color, '#693144', 1.3) + path(teeth, '#fff1d7');
   const round = (color = '#4f3940') =>
@@ -28,26 +28,26 @@
 
   // Facial choices mix freely with any skin tone, hair or hat. Descriptors refer to the artwork, not an ethnicity.
   const faceEntries = [
-    ['Лучистый взгляд', head + cheeks('#d58376', 7.8) +
+    ['Лучистый взгляд', head +
       brows('M90 75 Q97 69 108 72') + pair(round('#62445a') + lashes('M88 86 Q84 85 82 81 M90 82 L87 78')) +
       line('M116 102 Q121 98 126 102', '#925349') + smile('M109 114 Q120 122 131 113') +
       line('M114 121 Q120 124 126 121', '#bf7370', 1.35)],
-    ['Ямочки и улыбка', head + cheeks('#bd6564') +
-      brows('M89 73 Q97 67 107 72', '', 2.8) + pair(wide('#513b4c')) +
+    ['Ямочки и улыбка', head +
+      brows('M88 74 Q97 70 108 73', 'M88 74 Q97 69 109 74', 3.5) + pair(wide('#513b4c')) +
       line('M115 101 Q117 98 120 100 Q124 98 127 102', '#824941') +
       openSmile('M105 112 Q119 115 134 110 Q133 124 120 125 Q108 125 105 112Z', 'M107 113 Q119 116 132 111 L130 116 Q118 120 109 116Z') +
       pair(line('M101 111 q-3 1 -4 4', '#9b5555', 1.6))],
-    ['Мягкий мечтательный взгляд', head + cheeks('#c1776d', 6.5) +
+    ['Мягкий мечтательный взгляд', head +
       brows('M90 76 Q98 72 107 75', '', 1.85) + pair(almond('#4a3745') + lashes('M88 89 L84 86')) +
       line('M116 103 Q121 100 125 103', '#8f544c', 1.6) + smile('M110 115 Q121 121 130 114', '#865063', 2.25) +
       pair(ellipse(67, 102, 2.5, 3, '#e4ae66', '#684052', 1.1))],
-    ['Ровные брови и полуулыбка', head + cheeks('#c97866', 6, 2.6) +
+    ['Ровные брови и полуулыбка', head +
       brows('M89 75 Q96 72 108 74', 'M88 74 Q96 70 107 73', 3.1, '#47303c') +
       pair(eye('M88 89 Q95 81 109 86 Q104 94 94 94Z', 100, 88.8, 4.8, 4.5, '#403440', 'M88 89 Q94 82 109 86')) +
       line('M119 96 Q118 101 115 104 Q120 106 124 103', '#874e49', 1.6) +
-      smile('M110 116 Q120 118 131 112', '#783846', 2.45)],
+      smile('M109 115 Q117 118 132 111', '#66433e', 2.45)],
     ['Озорные веснушки', head + cheeks('#d28368') +
-      brows('M90 73 Q99 68 108 73', 'M89 76 Q98 71 106 74', 2.3) +
+      brows('M90 73 Q99 68 108 73', 'M89 76 Q98 71 106 74', 3.0) +
       pair(round('#3e6156'), wide('#3e6156')) +
       line('M116 102 Q122 98 126 102', '#875347', 1.5) +
       pair(ellipse(82, 102, 1.4, 1.2, '#914d46') + ellipse(87, 105, 1.4, 1.2, '#914d46') + ellipse(92, 102, 1.35, 1.2, '#914d46')) +
@@ -60,14 +60,27 @@
     ['Спокойный взгляд', head +
       brows('M87 74 Q97 69 109 73', 'M89 74 Q100 70 110 75', 3.5, '#432e3b') +
       pair(wide('#423747')) + line('M115 99 Q111 103 115 105 Q120 107 126 105 Q129 104 127 101', '#985b4e', 1.65) +
-      smile('M108 115 Q115 117 120 115 Q124 117 133 113', '#75424c', 2.6) +
-      line('M114 121 Q121 124 127 120', '#b47365', 1.4)],
-    ['Большие внимательные глаза', head + cheeks('#bc7270', 7.5, 4) +
+      smile('M108 116 Q119 113 133 116', '#69423e', 2.6) +
+      line('M116 120 L125 120', '#956050', 1.4)],
+    ['Большие внимательные глаза', head +
       brows('M90 73 Q98 69 106 71', 'M88 73 Q98 68 107 71', 2.3) +
       pair(eye('M87 89 Q88 79 97 78 Q108 78 111 86 Q111 97 101 98 Q90 98 87 89Z', 99.5, 89, 5, 6.8, '#493646', 'M87 89 Q88 80 97 78 Q106 78 110 84') +
         lashes('M89 84 L85 80 M92 81 L90 77')) +
       line('M116 102 q5 -4 10 0', '#8e534b', 1.55) +
       smile('M112 115 Q121 120 129 114', '#7c394a', 2.25)],
+    ['Подмигивание', head +
+      brows('M90 74 Q98 69 106 73', 'M87 75 Q97 72 109 74', 2.25) +
+      pair(round('#594250') + lashes('M88 85 L85 81 M91 81 L88 77'),
+        line('M88 90 Q99 83 109 91', ink, 2.8) + lashes('M88 90 L84 88')) +
+      line('M116 103 Q121 100 126 103', '#925349', 1.55) +
+      smile('M109 116 Q121 123 133 111', '#7b454c', 2.5)],
+    ['Спокойные глаза в очках', head +
+      brows('M88 73 L110 73', 'M89 74 Q99 71 110 74', 3.3, '#42303a') +
+      pair(eye('M90 90 Q94 83 100 83 Q107 83 110 90 Q104 96 95 95Z', 100, 90, 4.7, 5.3, '#34464d')) +
+      pair(ellipse(98.5, 89.5, 18, 17, 'none', '#43616e', 3)) +
+      line('M116 87 Q120 83 124 87 M80 87 L67 83 M160 87 L173 83', '#43616e', 2.9) +
+      line('M116 100 Q116 104 121 105 Q124 104 126 102', '#88554a', 1.65) +
+      smile('M110 114 Q118 116 131 114', '#6d453e', 2.4)],
   ];
   const hairOutline = (d) => path(d, skin, ink, 3);
   const strands = (d, c = '#d1a58d', w = 2) => '<g opacity=".48">' + line(d, c, w) + '</g>';
@@ -121,7 +134,61 @@
       path('M172 65 Q189 63 193 72 Q184 75 189 87 Q176 83 169 72Z', '#639c8c', ink, 2.3) +
       line('M66 59 Q94 31 126 34 Q149 37 163 50', '#a4c9a7', 2.5) +
       line('M82 45 l3 -3 M98 39 l4 -2 M116 36 l4 0 M136 38 l4 2 M153 43 l4 3', '#d1dfb1', 3.4)],
+    ['Пиратская треуголка', hatShape('M43 48 Q66 61 70 35 Q91 22 112 20 Q143 19 167 33 Q175 56 197 48 L188 72 Q151 67 120 56 Q89 67 52 72Z', '#3b3b53') +
+      line('M47 51 Q59 59 71 52 M53 67 Q87 62 120 52 Q153 62 187 67 M170 52 Q180 59 193 51', '#d2ae72', 3.3) +
+      ellipse(120, 35, 10, 9, '#e9dbba', '#3d3040', 1.35) +
+      path('M114 40 L126 40 L125 46 L115 46Z', '#e9dbba') +
+      pair(ellipse(116, 34, 2.7, 3, '#413144')) + path('M120 37 L118 40 L122 40Z', '#413144')],
   ];
+  // All face details are optional paper-doll overlays, including when a hood covers the hairstyle.
+  // Non-graphic costume marks use the same outline weights, confined to the original head.
+  const heroMask = (color, trim, d) => '<path fill-rule="evenodd" d="' + d +
+    ' M83 88 Q98 78 112 87 Q101 99 86 94Z M128 87 Q142 78 157 88 L154 94 Q139 99 128 87Z" fill="' +
+    color + '" stroke="' + ink + '" stroke-width="2.2" stroke-linejoin="round"/>' +
+    line('M69 80 Q91 69 117 76 M123 76 Q149 69 171 80', trim, 2.2);
+  const bandana = (cloth, fold, stitch) =>
+    path('M68 99 Q82 109 101 105 L121 97 L138 104 Q156 109 173 99 L171 125 Q155 141 122 145 Q88 139 70 124Z', cloth, ink, 2.2) +
+    line('M73 104 Q95 115 121 103 Q147 115 168 104 M81 122 Q103 127 122 139 Q140 127 161 122', fold, 2.1) +
+    line('M90 128 Q106 132 121 140 Q137 132 152 128', stitch, 1.35);
+  const surgicalMask = (color, crease, edge) =>
+    pair(line('M69 97 Q79 100 85 106 M70 111 Q77 124 87 126', '#d9d8d0', 2.3)) +
+    path('M81 105 Q102 104 120 98 Q139 104 159 105 L157 125 Q140 139 120 142 Q100 140 83 125Z',color,edge,1.7) +
+    line('M86 112 Q120 117 154 112 M87 120 Q120 128 153 120 M91 128 Q120 138 149 128',crease,1.8) +
+    line('M87 106 Q121 99 153 106', '#f1eee4', 1.3);
+  const detailEntries = [
+    ['Без украшения', ''],
+    ['Шрам на щеке', line('M151 99 L143 109 L148 116', '#9e6758', 2.9) +
+      line('M151 98 L142 109', '#ead0a7', .85)],
+    ['Шрам у брови', line('M91 67 L97 83', '#a96758', 3.3) +
+      line('M91 67 L96 80', '#efba94', 1.15)],
+    ['Синяк под глазом', '<g opacity=".49">' + ellipse(143, 94, 18, 13, '#776781') +
+      ellipse(145, 98, 13, 7, '#594e77') + '</g>'],
+    ['Пиратская повязка', line('M64 77 L177 97', '#3d3038', 5.5) +
+      path('M126 83 Q139 76 154 84 L158 93 Q153 104 141 104 Q129 103 125 96Z', '#40323e', ink, 2.5) +
+      line('M129 85 Q140 81 152 86', '#87707b', 2)],
+    ['Сердечко на щеке', path('M149 112 Q135 104 139 98 Q143 93 149 99 Q155 93 159 98 Q163 104 149 112Z', '#ce5778', '#823b5a', 1.5)],
+    ['Звёздочка на щеке', path('M150 95 L153 102 L161 102 L155 107 L157 115 L150 110 L143 115 L145 107 L139 102 L147 102Z', '#ecc275', '#956b59', 1.45)],
+    ['Кошачий грим', path('M114 102 Q120 98 126 102 L120 109Z', '#493444', ink, .8) +
+      pair(line('M87 107 L105 111 M85 112 L104 115 M88 118 L104 117', '#4a3847', 2.1)) +
+      line('M120 109 L120 113 M112 113 Q117 119 120 113 Q124 119 130 112', '#4a3847', 1.8)],
+    ['Маска ночного героя', heroMask('#796499','#b1a5d5',
+      'M65 81 L86 70 Q105 66 120 76 Q135 66 154 70 L175 81 L167 99 Q144 112 120 101 Q96 112 73 99Z')],
+    ['Лазурная маска героя', heroMask('#447e92','#94cbda',
+      'M65 81 L80 69 L102 73 L120 83 L138 73 L160 69 L175 81 L164 105 L144 102 L120 95 L96 102 L76 105Z')],
+    ['Бандана · бордовая', bandana('#954e65','#d28b92','#f4c9b4')],
+    ['Бандана · бирюзовая', bandana('#3f8581','#76b9b0','#b7e5d3')],
+    ['Бандана · тёмно-синяя', bandana('#343e67','#7889a5','#b8c0d4')],
+    ['Бандана · песочная', bandana('#bd925c','#e0b87c','#f1dbad')],
+    ['Медицинская маска · голубая', surgicalMask('#9ad0df','#5b9cac','#608897')],
+    ['Медицинская маска · белая', surgicalMask('#e0e5e5','#abbcc4','#83979f')],
+  ];
+  // Marks and masks are READY face styles in the existing face selector, not wearables or a new saved field.
+  const paintedFaceStart = 7 + faceEntries.length;
+  const paintedBases = [13, 10, 10, 10, 7, 9, 14, 13, 8, 10, 9, 13, 8, 10, 14];
+  for(const [i,[label,overlay]] of detailEntries.slice(1).entries()){
+    const base=faceEntries[paintedBases[i]-7][1];
+    faceEntries.push([label,base+overlay]);
+  }
   const skinEntries = [
     ['Светлый нейтральный', '#f0c3a6'],
     ['Тёплый оливковый', '#d9a375'],
@@ -133,9 +200,21 @@
     ['Каре и мягкий взгляд', {face: 9, skin: 7, hair: 1, dye: 4, hat: 0}],
     ['Улыбка и завитки', {face: 8, skin: 9, hair: 5, dye: 1, hat: 0}],
     ['Косы и яркий взгляд', {face: 7, skin: 2, hair: 4, dye: 0, hat: 7}],
-    ['Веснушки и берет', {face: 11, skin: 6, hair: 9, dye: 2, hat: 5}],
+    ['Веснушки и берет', {face: 11, skin: 6, hair: 8, dye: 2, hat: 5}],
     ['Пробор и кепка', {face: 10, skin: 4, hair: 8, dye: 1, hat: 6}],
     ['Локоны и косынка', {face: 14, skin: 8, hair: 9, dye: 0, hat: 9}],
+    ['Пират', {face: 20, skin: 3, hair: 8, dye: 0, hat: 10}],
+    ['Кошачий грим', {face: 23, skin: 7, hair: 2, dye: 4, hat: 8}],
   ];
-  globalThis.NightmareAvatarAppearance = Object.freeze({faceEntries, hairEntries, hatEntries, skinEntries, presets});
+  // A stronger shadow color keeps new nose/mouth lines legible on deeper complexion swatches.
+  // Legacy faces are rendered on the original path and never use this palette.
+  function deepenFaceContrast(markup, skinIndex){
+    if(![5,8,9].includes(skinIndex))return markup;
+    const shades={'#925349':'#47272c','#824941':'#46282a','#8f544c':'#46282a','#874e49':'#45262a','#875347':'#4a292b',
+      '#824d46':'#45262a','#985b4e':'#4a282c','#8e534b':'#45262a','#88554a':'#4a282c',
+      '#7b394e':'#3d2330','#865063':'#412635','#783846':'#40242d','#66433e':'#422728',
+      '#69423e':'#3d272a','#6d453e':'#412829','#7c394a':'#40242e','#7b454c':'#3c242e'};
+    return markup.replace(/#[0-9a-f]{6}/gi,c=>shades[c]??c);
+  }
+  globalThis.NightmareAvatarAppearance = Object.freeze({faceEntries, hairEntries, hatEntries, skinEntries, paintedFaceStart, deepenFaceContrast, presets});
 })();

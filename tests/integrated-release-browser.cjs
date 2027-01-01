@@ -68,11 +68,12 @@ const edge=spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
  await cdp('Page.navigate',{url:'http://127.0.0.1:5200/baseline'});await until("document.readyState==='complete'&&typeof decodeAvatar==='function'");
  const older=await ev('('+appearanceAudit.toString()+')()');assert.deepEqual(newer,older,'exact old 48 avatar markup choices, pixels, legacy seeded looks unchanged');
  await cdp('Page.navigate',{url:'http://127.0.0.1:5200/?server='+encodeURIComponent('http://127.0.0.1:5199')});await until("document.readyState==='complete'&&!!NightmareAvatarAppearance");
- assert.deepEqual(await ev('Object.fromEntries(Object.entries(pickDefs).map(([k,[,v]])=>[k,v.length]))'),{face:15,skin:10,hair:10,dye:5,hat:10,top:8,fit:3,pants:7,lower:3});
+ assert.deepEqual(await ev('Object.fromEntries(Object.entries(pickDefs).map(([k,[,v]])=>[k,v.length]))'),{face:32,skin:10,hair:10,dye:5,hat:11,top:8,fit:3,pants:7,lower:3});
  await ev('openRoster()');await until("document.querySelector('#newHero')&&!document.querySelector('#roster').hidden");
  await ev("document.querySelector('#newHero').click()");await until("!!document.querySelector('[data-preset=\\\"0\\\"]')");
  await ev("document.querySelector('#heroName').value='Avatar Fixture';document.querySelector('[data-preset=\\\"0\\\"]').click();wardrobeTab=2;renderWardrobe()");
- const online=await ev('characterLook(creation)');assert(online.face>=7&&online.skin>=6);
+ await ev("wardrobeTab=0;renderWardrobe();document.querySelector('[data-look=face31]').click();wardrobeTab=2;renderWardrobe();document.querySelector('[data-look=hat10]').click()");
+ const online=await ev('characterLook(creation)');assert.equal(online.face,31);assert.equal(online.hat,10);assert(online.skin>=6);
  const dims=await ev('(async()=>{const p=await decodeAvatar(characterLook(creation));return [...p,p.bare,...p.hands,p.unhatted].map(q=>[q.img.naturalWidth,q.img.naturalHeight,q.x,q.y,q.osc])})()');
  assert.equal(dims.length,10);assert(dims.every(q=>q[0]===240&&q[1]===250));
  await ev("document.querySelector('#saveHero').click()");await until("savedProfile?.characters?.some(c=>c.name==='Avatar Fixture')");

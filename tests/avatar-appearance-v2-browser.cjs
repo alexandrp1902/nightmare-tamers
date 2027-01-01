@@ -65,7 +65,16 @@ h.serve_forever()`;
  })));
  assert.deepEqual(await page.evaluate(arr=>arr.map(([a])=>[a,avatarLayers(a)]),oldRef),oldRef,'all 48 legacy option values render unchanged');
  const caps=await page.evaluate(()=>Object.fromEntries(Object.entries(pickDefs).map(([k,[,v]])=>[k,v.length])));
- assert.deepEqual(caps,{face:15,skin:10,hair:10,dye:5,hat:10,top:8,fit:3,pants:7,lower:3});
+ assert.deepEqual(caps,{face:32,skin:10,hair:10,dye:5,hat:11,top:8,fit:3,pants:7,lower:3});
+ const balance=await page.evaluate(()=>{
+  const choices=pickDefs.face[1].map((name,face)=>({name,face,markup:avatarLayers({face,skin:0,hair:3,dye:1,hat:0,top:0,fit:1,pants:0,lower:0},true)[5][0]}));
+  return {blush:choices.slice(0,17).filter(x=>x.markup.includes('#e28d83')||x.markup.includes('data-avatar-blush="true"')).map(x=>x.face),
+    noBlush:choices.slice(0,17).filter(x=>!x.markup.includes('#e28d83')&&!x.markup.includes('data-avatar-blush="true"')).map(x=>x.face),
+    wink:choices[15].name,glasses:choices[16].name};
+ });
+ assert.deepEqual(balance.blush,[0,1,2,3,4,5,6,11,12]);
+ assert.deepEqual(balance.noBlush,[7,8,9,10,13,14,15,16]);
+ assert.equal(balance.wink,'Подмигивание');assert.equal(balance.glasses,'Спокойные глаза в очках');
  const packs=await page.evaluate(()=>NightmareAvatarAppearance.presets),a=packs[0][1],b=packs[1][1];
  await page.locator('#homePlay').tap();
  for(const width of [320,390]){
@@ -76,6 +85,11 @@ h.serve_forever()`;
  await page.locator('[data-preset="0"]').tap();
  assert.deepEqual(await page.evaluate(a=>Object.fromEntries(Object.keys(a).map(k=>[k,creation[k]])),a),a);
  assert.equal(await page.locator('[data-preset="0"]').getAttribute('aria-pressed'),'true');
+ await page.locator('[data-look="face14"]').tap();
+ await page.locator('[data-look="face15"]').tap();
+ assert.equal(await page.evaluate(()=>creation.face),15);
+ await page.locator('[data-look="face16"]').tap();
+ assert.equal(await page.evaluate(()=>creation.face),16);
  await page.locator('[data-look="face14"]').tap();
  await page.locator('[data-look="skin9"]').tap();
  await page.getByRole('button',{name:'Волосы',exact:true}).tap();
@@ -110,7 +124,7 @@ h.serve_forever()`;
  for(const {k,boxes,distinct} of shapes){
   assert.equal(boxes.length,distinct,'different artwork '+k);
   for(const [l,t,r,b] of boxes)assert.ok(l>=36&&t>=2&&r<=203&&b<=147,JSON.stringify({k,l,t,r,b}));
-  if(k==='face')assert.equal(new Set(boxes.map(JSON.stringify)).size,1,'unchanged head outline');
+  if(k==='face')assert.equal(new Set(boxes.slice(0,10).map(JSON.stringify)).size,1,'unchanged head outline');
  }
  await page.getByRole('button',{name:'Лицо',exact:true}).tap();
  await page.locator('[data-preset="1"]').tap();
@@ -147,8 +161,17 @@ h.serve_forever()`;
  await page.locator('#heroName').fill('Avatar Fixture');
  await page.getByRole('button',{name:'Лицо',exact:true}).tap();
  await page.locator('[data-preset="0"]').tap();
+ await page.locator('[data-look="face16"]').tap();
  await page.getByRole('button',{name:'Уборы',exact:true}).tap();
- await page.locator('[data-look="hat5"]').tap();
+ await page.locator('[data-look="hat10"]').tap();
+ await page.getByRole('button',{name:'Лицо',exact:true}).tap();
+ await page.locator('[data-look="face20"]').tap();
+ assert.equal(await page.evaluate(()=>creation.face),20);
+ await page.locator('[data-look="face28"]').tap();
+ assert.equal(await page.evaluate(()=>creation.face),28);
+ await page.locator('[data-look="face31"]').tap();
+ assert.equal(await page.evaluate(()=>creation.face),31);
+ await page.locator('[data-look="face20"]').tap();
  const online=await page.evaluate(()=>characterLook(creation));
  await page.locator('#saveHero').tap();
  await page.locator('#characterList .character-tile').waitFor();
@@ -172,7 +195,7 @@ h.serve_forever()`;
  if(capture){
   const native=await page.evaluate(async ()=>{
    const c=document.createElement('canvas');c.width=900;c.height=660;const g=c.getContext('2d');
-   const sets=NightmareAvatarAppearance.presets;
+   const sets=NightmareAvatarAppearance.presets.filter(([,look])=>look.face<NightmareAvatarAppearance.paintedFaceStart);
    g.fillStyle='#20263f';g.fillRect(0,0,900,660);
    g.fillStyle='#fff4dc';g.font='700 31px sans-serif';g.fillText('Укротители кошмаров · новые образы',32,53);
    g.font='18px sans-serif';g.fillStyle='#d7c8f0';g.fillText('Черты лица, тон кожи, причёски и уборы можно сочетать отдельно',32,84);
@@ -195,8 +218,56 @@ h.serve_forever()`;
    return c.toDataURL('image/png').split(',')[1];
   });
   fs.writeFileSync(path.join(capture,'nightmare-avatar-looks.png'),Buffer.from(native,'base64'));
+  const atlas=await page.evaluate(async ()=>{
+   const base={face:0,skin:0,hair:3,dye:1,hat:0,top:0,fit:1,pants:0,lower:0};
+   const packs=await Promise.all(pickDefs.face[1].slice(0,17).map(async(name,face)=>{
+    const subset=await Promise.all([0,9].map(skin=>decodeAvatar({...base,face,skin})));
+    return {name,face,parts:subset};
+   }));
+   const canvas=document.createElement('canvas');canvas.width=1260;canvas.height=866;
+   const g=canvas.getContext('2d');g.fillStyle='#20263f';g.fillRect(0,0,1260,866);
+   g.fillStyle='#fff4dc';g.font='700 34px sans-serif';g.fillText('Базовые лица героя · 17 вариантов',32,52);
+   g.font='19px sans-serif';g.fillStyle='#c5b9df';g.fillText('9 с румянцем · 8 без румянца · два тона кожи для сравнения',32,84);
+   const shorts=['Веснушки','Мягкие черты','Улыбка','Зажмуренные глаза','Густые брови','Прям. очки','Круглые очки','Лучистый взгляд','Ямочки и улыбка','Мечтательный взгляд','Ровные брови','Озорные веснушки','Смешливые глаза','Спокойный взгляд','Внимательные глаза','Подмигивание','Очки без румянца'];
+   function section(label,y){g.font='600 21px sans-serif';g.fillStyle='#eee5ff';g.fillText(label,32,y)}
+   section('Исходные лица · без изменений',129);
+   section('Новые лица · 5 мягче и 5 с более строгими чертами',376);
+   for(const p of packs){
+    const prev=p.face<7,i=prev?p.face:(p.face-7),columns=prev?7:5,w=prev?166:236;
+    const x=32+(i%columns)*(w+6),y=(prev?145:393)+Math.floor(i/columns)*220;
+    g.fillStyle='#303751';g.beginPath();g.roundRect(x,y,w,209,12);g.fill();
+    const scale=prev?.48:.65;
+    for(let k=0;k<2;k++){
+     const cx=x+w*(k===0?.25:.75),cy=y+70;
+     g.save();g.translate(cx,cy);g.scale(scale,scale);g.drawImage(p.parts[k].bare.img,-120,-90);g.restore();
+    }
+    g.fillStyle='#f6ebdc';g.font='600 '+(prev?14:17)+'px sans-serif';g.textAlign='center';g.fillText(shorts[p.face],x+w/2,y+150);
+    const blush=avatarLayers({...base,face:p.face},true)[5][0].match(/#e28d83|data-avatar-blush="true"/);
+    g.fillStyle=blush?'#fac3bd':'#a5ddcc';g.font='14px sans-serif';g.fillText(blush?'С румянцем':'Без румянца',x+w/2,y+177);g.textAlign='left';
+   }
+   return canvas.toDataURL('image/png').split(',')[1];
+  });
+  fs.writeFileSync(path.join(capture,'nightmare-avatar-balanced-faces.png'),Buffer.from(atlas,'base64'));
+  const details=await page.evaluate(async ()=>{
+   const base={face:13,skin:2,hair:3,dye:1,hat:0,top:0,fit:1,pants:0,lower:0};
+   const variants=await Promise.all(pickDefs.face[1].slice(17).map(async(name,i)=>{
+    const face=i+17,look={...base,face,hat:face===20?10:0};return {name,p:await decodeAvatar(look)};
+   }));
+   const c=document.createElement('canvas');c.width=1000;c.height=980;const g=c.getContext('2d');
+   g.fillStyle='#20263f';g.fillRect(0,0,1000,980);g.fillStyle='#fff4dc';g.font='700 34px sans-serif';g.fillText('Дополнительные детали внешности',28,52);
+   g.fillStyle='#c9bedf';g.font='19px sans-serif';g.fillText('Это готовые типы лица; головной убор выбирается отдельно.',28,85);
+   const labels=['Шрам на щеке','Шрам у брови','Синяк под глазом','Пиратская повязка','Сердечко','Звёздочка','Кошачий грим','Маска ночного героя','Лазурная маска','Бордовая бандана','Бирюзовая бандана','Тёмно-синяя бандана','Песочная бандана','Голубая медмаска','Белая медмаска'];
+   for(const [i,{name,p}] of variants.entries()){
+    const x=27+i%4*238,y=112+Math.floor(i/4)*212;
+    g.fillStyle='#303751';g.beginPath();g.roundRect(x,y,226,200,12);g.fill();
+    g.save();g.translate(x+113,y+60);g.scale(.68,.68);g.drawImage(p[5].img,-120,-84);g.restore();
+    g.fillStyle='#f1e5da';g.font='600 17px sans-serif';g.textAlign='center';g.fillText(labels[i],x+113,y+170);
+   }
+   return c.toDataURL('image/png').split(',')[1];
+  });
+  fs.writeFileSync(path.join(capture,'nightmare-avatar-accessories.png'),Buffer.from(details,'base64'));
  }
- console.log('PASS: 48 legacy values unchanged, saved avatar pixels/pivots identical, all 19 new face/hair/hat silhouettes unique and bounded, mobile selection, solo and persistent/reloaded online creator, decoded peer appearance');
+ console.log('PASS: 48 legacy values unchanged, saved avatar pixels/pivots identical, all 37 new face/hair/hat designs unique and bounded, mobile selection, solo and persistent/reloaded online creator, decoded peer appearance');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  await browser?.close();

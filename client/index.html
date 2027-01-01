@@ -176,11 +176,11 @@ main.focus-game #bossBar{top:104px}
 .wardrobe-shelf h3{font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}
 .wardrobe-shelf h3 small{color:#cfc8ef;font-weight:500;text-align:right;font-size:11px}
 .wardrobe-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:5px}
-.wardrobe-grid.look-presets{grid-template-columns:repeat(6,minmax(0,1fr))}
+.wardrobe-grid.look-presets{grid-template-columns:repeat(4,minmax(0,1fr))}
 .wardrobe-tabs .mini{min-width:0;padding-inline:5px}
 .wardrobe-pick:focus-visible,.wardrobe-tabs .mini:focus-visible{outline:2px solid #a6e8ff;outline-offset:1px}
 @media (max-width:400px){
- .wardrobe-grid.look-presets{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .wardrobe-grid.look-presets{grid-template-columns:repeat(4,minmax(0,1fr))}
  .avatar-stage{flex-wrap:nowrap}
  .avatar-stage #roll{flex:0 0 min(106px,36%);min-width:0;white-space:normal;line-height:1.25}
 }
@@ -428,7 +428,7 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <script src="./skill-tree-v3-vfx-atlas.js?v=natural-1"></script>
 <script src="./skill-tree-v3-vfx.js?v=natural-1"></script>
 <script src="./skill-tree-v3-solo.js?v=unified-3"></script>
-<script src="./avatar-appearance-v2.js?v=1"></script>
+<script src="./avatar-appearance-v2.js?v=2"></script>
 <script>
 'use strict';
 const gameRoot=document.querySelector('main');
@@ -3389,14 +3389,15 @@ const skins=['#f1b188','#e6a680','#d59171','#bd7c57','#ac694b','#8b563e',...(ava
 const options=$('customOptions');
 let creation={}, activeLook={}, liveSprites=[], buildNonce=0, stepPhase=0, moved=false;
 function choose(){
- const look=Object.fromEntries(Object.entries(pickDefs).map(([k,[,labels]])=>[k,k==='hat'?(Math.random()<.58?0:1+Math.floor(Math.random()*(labels.length-1))):Math.floor(Math.random()*labels.length)]));
- const looks=avatarAppearance?.presets;
+ const look=Object.fromEntries(Object.entries(pickDefs).map(([k,[,labels]])=>[k,k==='hat'?(Math.random()<.58?0:1+Math.floor(Math.random()*(labels.length-1))):Math.floor(Math.random()*(k==='face'&&avatarAppearance?avatarAppearance.paintedFaceStart:labels.length))]));
+ const looks=avatarAppearance?.presets.filter(([,preset])=>preset.face<avatarAppearance.paintedFaceStart);
  if(looks?.length&&Math.random()<.5)Object.assign(look,looks[Math.floor(Math.random()*looks.length)][1]);
  return look;
 }
 function avatarLayers(a,bare=false){
  const skin=skins[a.skin],hair=rig.hair[[0,1,2,7][a.hair]]??avatarAppearance?.hairEntries[a.hair-legacyLookCounts.hair]?.[1]??rig.hair[0],t=rig.tops[a.top];
- const features=rig.faces[a.face]??avatarAppearance?.faceEntries[a.face-legacyLookCounts.face]?.[1]??rig.faces[0];
+ const newFeatures=avatarAppearance?.faceEntries[a.face-legacyLookCounts.face]?.[1];
+ const features=rig.faces[a.face]??(newFeatures?avatarAppearance.deepenFaceContrast(newFeatures,a.skin):rig.faces[0]);
  const clothes=(s)=>s.replaceAll('#a1b2c3',skin);
  const tone=(s)=>s.replaceAll('#a1b2c3',dyes[a.dye]);
  const legs=rig.legs.map(s=>s.replaceAll('#a1b2c3',pantsPalette[a.pants]).replaceAll('#b1c2d3',a.lower===2?'#64567a':'#86694f'));
@@ -3454,9 +3455,11 @@ function renderWardrobe(){
  options.append(tabs);
  if(wardrobeTab===0)appearancePresets();
  const colors={skin:skins,dye:dyes,pants:pantsPalette};
+ let paintedExtras=null;
  for(const k of wardrobeGroups[wardrobeTab][1]){
   const [title,values]=pickDefs[k], shelf=ui('section','wardrobe-shelf'),row=ui('div','wardrobe-grid'+(colors[k]?' swatch-row':''));
   const heading=ui('h3','',title);heading.append(ui('small','',values[creation[k]]));shelf.append(heading);
+  const painted=k==='face'&&avatarAppearance?.paintedFaceStart, paintedRow=painted?ui('div','wardrobe-grid'):null;
   for(const [i,v] of values.entries()){
    const b=tap('wardrobe-pick','',()=>{creation[k]=i;updateCreator();options.querySelector('[data-look="'+k+i+'"]')?.focus({preventScroll:true})});
    b.dataset.look=k+i;b.setAttribute('aria-label',v);b.setAttribute('aria-pressed',String(creation[k]===i));b.title=v;
@@ -3466,10 +3469,16 @@ function renderWardrobe(){
     const layers=avatarLayers(a,k==='face'), head=['face','hair','hat'].includes(k),crop=k==='face'?'53 34 134 115':head?'36 5 168 140':k==='lower'?'65 175 110 66':'53 121 134 119';
     b.innerHTML='<svg viewBox="'+crop+'" aria-hidden="true">'+(head?layers[5][0]:layers.slice(0,5).map(x=>x[0]).join(''))+'</svg>';
    }
-   row.append(b)
+   (painted&&i>=painted?paintedRow:row).append(b)
   }
   shelf.append(row);options.append(shelf);
+  if(paintedRow){
+   const extras=ui('section','wardrobe-shelf');
+   const title=ui('h3','','Грим и маски');title.append(ui('small','',creation.face>=painted?values[creation.face]:'Варианты лица'));
+   extras.append(title,paintedRow);paintedExtras=extras;
+  }
  }
+ if(paintedExtras)options.append(paintedExtras);
 }
 function syncProfileSchools(){renderSchool($('profileSchools'),$('creatorSchool'),syncProfileSchools)}
 function quickChoices(){

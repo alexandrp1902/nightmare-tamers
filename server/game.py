@@ -194,7 +194,7 @@ WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 # Option counts from the character creator's pickDefs. Only these integer
 # indexes cross the network; text, markup and arbitrary fields are discarded.
 LEGACY_LOOK_OPTIONS = dict(face=7,skin=6,hair=4,dye=5,hat=5,top=8,fit=3,pants=7,lower=3)
-LOOK_OPTIONS = dict(LEGACY_LOOK_OPTIONS,face=15,skin=10,hair=10,hat=10)
+LOOK_OPTIONS = dict(LEGACY_LOOK_OPTIONS,face=32,skin=10,hair=10,hat=11)
 GRID = defaultdict(list)
 for rect in WORLD['solid']:
     x,y,w,h = rect
