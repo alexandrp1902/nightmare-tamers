@@ -5,20 +5,35 @@ const items=root.APPROVED_MOB_ART||{},base='approved-art/',cache=new Map();
 const roleArt={spider:['wasp-stinger','stag-beetle'],bat:['beam-pumpkin','halloween-vampire'],snake:['spitting-cobra','swamp-crocodile'],bone:['ember-imp','marsh-troll'],mirror:['shadow-footballer','yard-hound'],alien:['tall-alien','walking-octopus'],school:['blackboard-shadow','hallway-ghost']};
 const side={'candy-thief':.88,'halloween-vampire':.84,'ember-imp':.82,'marsh-troll':2.20,'shadow-footballer':.88,'tall-alien':1.04},front={'ember-imp':.82,'marsh-troll':1.16,'candy-thief':1.04,'halloween-vampire':.96};
 const bossCycle={spider:1.24,dragon:1.56,iceking:2.20,mirror:1.20,teacher:1.36};
-const bossScale={spider:.85,dragon:1.0,iceking:1,mirror:1,teacher:1};
+// Approved cels preserve their aspect and gait. Standing, rear rig and
+// attack sheets were painted at different resolutions; normalize each
+// source family once, about its authored ground pivot, not per animation frame.
+const bossScale={spider:.85,dragon:1.32,iceking:1.28,mirror:1,teacher:1.28};
+const bossAttackScale={dragon:.82,iceking:.667,mirror:.53,teacher:.66};
+const rearBoss={dragon:[.78,18],iceking:[.72,18],mirror:[.75,8],teacher:[.79,13]};
+function drawLegacyBoss(ctx,kind,o){
+ const spec=rearBoss[kind],art=kind==='teacher'?root.NightmareSchool:root.NightmareBossArt;
+ if(!spec||!art?.draw)return false;
+ const [scale,pivot]=spec;
+ ctx.save();ctx.translate(o.x,o.y+9);ctx.scale(scale,scale);ctx.translate(-o.x,-o.y-pivot);
+ try{return !!art.draw(ctx,o)}finally{ctx.restore()}
+}
 function sprite(path){if(!cache.has(path)){const im=new Image();im.src=base+path;cache.set(path,im)}const im=cache.get(path);return im.complete&&im.naturalWidth?im:null}
 function selectMob(theme,m){return roleArt[theme]?.[m.ranged?0:m.elite?1:-1]||null}
 const frac=x=>((x%1)+1)%1;
 function mobPath(k,mode){if(mode==='side'&&side[k])return k==='marsh-troll'?'mobs/gait-v7/side-marsh-troll.png':'mobs/gait-v5/'+k+'.png';if(mode==='front'&&front[k])return 'mobs/gait-'+(['candy-thief','halloween-vampire'].includes(k)?'v7':'v6')+'/front-'+k+'.png';return null}
 function drawMob(ctx,key,o){
- const m=items[key];if(!m||o.dir==='up')return false;const sheet=sprite(m.sheet);if(!sheet)return false;
+ const m=items[key];if(!m)return false;
+ // No rear-facing cels exist for these approved mob sheets. Reuse the
+ // approved front cel for up rather than morphing into another species.
+const sheet=sprite(m.sheet);if(!sheet)return false;
  const mode=o.dir==='left'||o.dir==='right'?'side':'front',attack=!!o.attack,p=Number(o.attackProgress)||0,alt=mobPath(key,mode);
  const n=mode==='side'&&key==='marsh-troll'?8:4,cy=(mode==='side'?side[key]:front[key])||4/m.fps;
  let frame=o.moving?Math.floor(frac((o.now||0)/cy)*n):0,row=mode==='side'?1:0,im=sheet;
  if(attack){row=2;frame=Math.min(3,Math.floor(Math.max(0,p)*4))}
  else if(alt){let file=alt;if(key==='marsh-troll'&&mode==='side'&&frame%2)file='mobs/gait-v7/side-marsh-troll-between.png';const a=sprite(file);if(!a)return false;im=a;row=0;if(key==='marsh-troll'&&mode==='side')frame=Math.floor(frame/2)}
  else frame%=4;
- const scale=(o.bossSize ? .55 : .34)*m.scale;
+ const scale=(o.bossSize ? (key==='candy-thief'?.63:.55) : .34)*m.scale;
  const air=attack?0:key==='beam-pumpkin'?([0,12,25,13][frame%4]||0):key==='wasp-stinger'?6+2.5*Math.sin((o.now||0)*2*Math.PI*1.65):['blackboard-shadow','hallway-ghost'].includes(key)?([5,10,13,8][frame%4]||0):0;
  ctx.save();ctx.translate(o.x,o.y+7-air*scale);if(o.dir==='left')ctx.scale(-1,1);
  if(o.flash)ctx.filter='brightness(1.4)';
@@ -44,7 +59,7 @@ function spiderRearFrame(o,frame){
  if(!root.NightmareBossArt?.draw?.(g,{kind:'spider',x:80,y:100,dir:'up',now:frame*.31,moving:!!o.moving&&!o.attack,attack:o.attack||null}))return null;
  const a=g.getImageData(0,0,160,160).data;
  let l=160,u=160,r=0,b=0;
- for(let y=0;y<160;y++)for(let x=0;x<160;x++)if(a[(y*160+x)*4+3]>128){l=Math.min(l,x);u=Math.min(u,y);r=Math.max(r,x+1);b=Math.max(b,y+1)}
+ for(let y=0;y<160;y++)for(let x=0;x<160;x++)if(a[(y*160+x)*4+3]>179){l=Math.min(l,x);u=Math.min(u,y);r=Math.max(r,x+1);b=Math.max(b,y+1)}
  if(r<=l||b<=u)return null;
  const value={im:c,box:[l,u,r,b],offsetX:0,offsetY:0};spiderRear.set(key,value);return value;
 }
@@ -73,12 +88,18 @@ function drawBoss(ctx,kind,o){
  if(kind==='spider')return drawSpider(ctx,o);
  if(kind==='candy'){return drawMob(ctx,'candy-thief',{...o,bossSize:true,attackProgress:o.attack?Math.max(0,Math.min(1,1-(o.attackAt-o.now)/3)):0})}
  if(kind==='alien')return !!root.NightmareApprovedSaucer?.draw?.(ctx,{...o,kind:'alien'});
- if(!bossCycle[kind]||o.dir==='up')return false;const mode=o.dir==='left'||o.dir==='right'?'side':'front';
- const is8=['iceking','mirror','teacher'].includes(kind),body=sprite('bosses/'+kind+'-'+mode+(is8?'-8':'')+'.png');if(!body)return false;
+ if(!bossCycle[kind])return false;
+ if(o.dir==='up'&&drawLegacyBoss(ctx,kind,o))return true;
+ const mode=o.dir==='left'||o.dir==='right'?'side':'front';
+ const is8=['iceking','mirror','teacher'].includes(kind),body=sprite('bosses/'+kind+'-'+mode+(is8?'-8':'')+'.png');if(!body)return drawLegacyBoss(ctx,kind,o);
  const scale=.50*bossScale[kind],frame=o.moving&&!o.attack?Math.floor(frac((o.now||0)/bossCycle[kind])*(is8?8:4)):0;
  ctx.save();ctx.translate(o.x,o.y+9);if(o.dir==='left')ctx.scale(-1,1);
  if(o.flash)ctx.filter='brightness(1.4)';
- if(o.attack){const still=sprite('bosses/'+kind+'-original.png');if(!still){ctx.restore();return false}ctx.drawImage(still,0,112,112,112,-56*scale*1.45,-108*scale*1.45,112*scale*1.45,112*scale*1.45)}
+ if(o.attack){
+  const still=sprite('bosses/'+kind+'-original.png'),a=bossAttackScale[kind];
+  if(!still){ctx.restore();return drawLegacyBoss(ctx,kind,o)}
+  ctx.drawImage(still,0,112,112,112,-56*a,-108*a,112*a,112*a);
+ }
  else if(is8&&root.GaitV3)root.GaitV3.draw(ctx,kind,mode,body,0,0,scale,frame);
  else ctx.drawImage(body,frame*160,0,160,144,-80*scale,-131*scale,160*scale,144*scale);
  ctx.restore();return true

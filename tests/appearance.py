@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 from urllib.request import Request,urlopen
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
-from game import Game, DREAMS, LOOK_OPTIONS, STALE_INPUT, make_http
+from game import Game, DREAMS, LEGACY_LOOK_OPTIONS, STALE_INPUT, make_http
 
 clock=[100.]
 g=Game(clock=lambda:clock[0],rng=random.Random(5))
@@ -50,7 +50,7 @@ try:
     a=api('join',progression=True,look=avatar)
     b=api('join',look=dict(face=400,skin=-5,hair=True,dye='<a>',hat=2,top=3.5,fit=2,pants=5,lower=1,html='junk'))
     old=api('join')
-    clean=dict(face=LOOK_OPTIONS['face']-1,skin=0,hair=0,dye=0,hat=2,top=0,fit=2,pants=5,lower=1)
+    clean=dict(face=LEGACY_LOOK_OPTIONS['face']-1,skin=0,hair=0,dye=0,hat=2,top=0,fit=2,pants=5,lower=1)
     assert a['me']['look']==avatar and b['me']['look']==clean
     assert all('face' in q and q['face'] in (-1,1) for q in old['players'])
     assert old['ackSeq']==0 and 'look' not in old['me']

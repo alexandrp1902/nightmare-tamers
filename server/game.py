@@ -193,7 +193,8 @@ WS_BODY_LIMIT = 4096
 WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 # Option counts from the character creator's pickDefs. Only these integer
 # indexes cross the network; text, markup and arbitrary fields are discarded.
-LOOK_OPTIONS = dict(face=7,skin=6,hair=4,dye=5,hat=5,top=8,fit=3,pants=7,lower=3)
+LEGACY_LOOK_OPTIONS = dict(face=7,skin=6,hair=4,dye=5,hat=5,top=8,fit=3,pants=7,lower=3)
+LOOK_OPTIONS = dict(LEGACY_LOOK_OPTIONS,face=15,skin=10,hair=10,hat=10)
 GRID = defaultdict(list)
 for rect in WORLD['solid']:
     x,y,w,h = rect
@@ -389,7 +390,8 @@ def sanitize_look(value):
     look={}
     for key,count in LOOK_OPTIONS.items():
         choice=value.get(key)
-        look[key]=max(0,min(choice,count-1)) if type(choice) is int else 0
+        # Unknown values use the original bounds, not a newly appended cosmetic.
+        look[key]=(choice if 0<=choice<count else max(0,min(choice,LEGACY_LOOK_OPTIONS[key]-1))) if type(choice) is int else 0
     return look
 
 def player_snapshot(p,*extras):

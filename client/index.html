@@ -70,13 +70,13 @@ header,#veil,.spell,#screen,#pause,.action,.mini{font-family:system-ui,sans-seri
 .moon-icon{margin:12px auto 0;width:58px;height:58px;line-height:53px;border-radius:50%;font-size:41px;border:1px solid #e8c1a08a;color:#ffe2ae;background:#a8878635;box-shadow:0 0 30px #f4c38e38}
 .hero-menu h1{font-size:clamp(38px,9.5vw,60px);letter-spacing:-.065em;margin:8px 0 14px}.hero-menu h1 em{color:#ffe0a1;font-style:normal}.hero-menu p{color:#e0d9ed}.home-actions{margin-top:22px}
 .action span{float:right}
-#creator{background:#121830e9;z-index:7}
+#creator{background:#121830e9;z-index:7;grid-template-columns:minmax(0,1fr)}
 .creator-card{width:min(100%,550px);padding:clamp(10px,4vw,20px);border:1px solid #8476a5;background:linear-gradient(160deg,#2c2d50,#24283f);border-radius:22px;box-shadow:0 14px 60px #0e142bbb}
 .creator-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}
 .creator-head h2{margin:2px 0;font-size:clamp(21px,6vw,32px);line-height:1.04}
 .creator-content{display:grid;gap:8px}
-.avatar-stage{background:radial-gradient(ellipse at 50% 40%,#696087ab,#283651 70%);display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #776b95;border-radius:14px;min-height:115px;padding:4px 8px}
-#avatarPreview{height:clamp(112px,26dvh,196px);width:auto;filter:drop-shadow(0 6px 6px #100f2b68)}
+.avatar-stage{flex-wrap:wrap;background:radial-gradient(ellipse at 50% 40%,#696087ab,#283651 70%);display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #776b95;border-radius:14px;min-height:115px;padding:4px 8px}
+#avatarPreview{height:clamp(112px,26dvh,196px);width:auto;max-width:100%;min-width:0;filter:drop-shadow(0 6px 6px #100f2b68)}
 .custom-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
 .custom-options label{margin:0;color:#e3daf5;font-size:11px;line-height:1.25}
 .custom-options select{font-size:13px;min-height:34px;padding:5px 4px;margin-top:3px;border-color:#8072a3}
@@ -176,11 +176,19 @@ main.focus-game #bossBar{top:104px}
 .wardrobe-shelf h3{font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}
 .wardrobe-shelf h3 small{color:#cfc8ef;font-weight:500;text-align:right;font-size:11px}
 .wardrobe-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:5px}
+.wardrobe-grid.look-presets{grid-template-columns:repeat(6,minmax(0,1fr))}
+.wardrobe-tabs .mini{min-width:0;padding-inline:5px}
+.wardrobe-pick:focus-visible,.wardrobe-tabs .mini:focus-visible{outline:2px solid #a6e8ff;outline-offset:1px}
+@media (max-width:400px){
+ .wardrobe-grid.look-presets{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .avatar-stage{flex-wrap:nowrap}
+ .avatar-stage #roll{flex:0 0 min(106px,36%);min-width:0;white-space:normal;line-height:1.25}
+}
 .wardrobe-pick,.school-choice,.battle-slot,.spell-tile,.talent-tile{min-width:0;position:relative;color:#f5f0ff;background:linear-gradient(150deg,#33395d,#232641);border:1px solid #62698c;border-radius:10px;cursor:pointer}
 .wardrobe-pick{height:53px;padding:3px;display:grid;place-items:center}
 .wardrobe-pick svg{display:block;width:100%;height:100%;max-width:70px;max-height:45px}
 .wardrobe-pick[aria-pressed=true],.spell-tile[aria-pressed=true],.talent-tile[aria-pressed=true],.battle-slot.slot-chosen{border-color:#ffe0a0;box-shadow:inset 0 0 0 1px #e3a95b;background:linear-gradient(150deg,#575277,#393451)}
-.swatch-row{grid-template-columns:repeat(auto-fit,minmax(38px,1fr))}
+.swatch-row{grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
 .swatch-row .wardrobe-pick{height:44px}
 .swatch{width:24px;height:24px;border-radius:50%;border:1px solid #ffffff77}
 .school-choice{display:flex;gap:6px;align-items:center;justify-content:center;min-height:46px;padding:4px;font-size:13px}
@@ -396,11 +404,11 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <script src="./mob-frame-art.js?v=1" defer></script>
 <script src="./winter-nightmare-art.js?v=2" defer></script>
 <script src="./approved-art/manifest.js" defer></script>
-<script src="./approved-art/bosses/gait.js" defer></script>
+<script src="./approved-art/bosses/gait.js?v=2" defer></script>
 <script src="./approved-art/capture-legacy.js" defer></script>
 <script src="./approved-art/bosses/current-boss-art.js" defer></script>
 <script src="./approved-art/install-saucer.js" defer></script>
-<script src="./approved-art/adapter.js?v=2" defer></script>
+<script src="./approved-art/adapter.js?v=3" defer></script>
 <script src="./gear-v2-data.js?v=magic-affixes-1" defer></script>
 <script src="./ward-unique-map.js?v=7" defer></script>
 <script src="./gear-image-art.js?v=12" defer></script>
@@ -420,6 +428,7 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <script src="./skill-tree-v3-vfx-atlas.js?v=natural-1"></script>
 <script src="./skill-tree-v3-vfx.js?v=natural-1"></script>
 <script src="./skill-tree-v3-solo.js?v=unified-3"></script>
+<script src="./avatar-appearance-v2.js?v=1"></script>
 <script>
 'use strict';
 const gameRoot=document.querySelector('main');
@@ -3371,20 +3380,31 @@ const pickDefs={
  pants:['Цвет штанов',['Графит','Голубой','Сливовый','Олива','Кирпичный','Песочный','Ночной синий']],
  lower:['Низ',['Брюки','Шорты','Высокие сапоги']]
 };
-const skins=['#f1b188','#e6a680','#d59171','#bd7c57','#ac694b','#8b563e'],dyes=['#403535','#2b2332','#a6532b','#987047','#243a42'],pantsPalette=['#4f464e','#516f98','#715884','#647251','#a9564d','#a18a69','#303957'],hatColors=['','#42797d','#c8a05a','#a56579','#eab850'];
+const avatarAppearance=globalThis.NightmareAvatarAppearance;
+const legacyLookCounts=Object.fromEntries(Object.entries(pickDefs).map(([key,[,labels]])=>[key,labels.length]));
+for(const [key,items] of Object.entries({face:avatarAppearance?.faceEntries,skin:avatarAppearance?.skinEntries,hair:avatarAppearance?.hairEntries,hat:avatarAppearance?.hatEntries})){
+ if(items)pickDefs[key][1].push(...items.map(([label])=>label));
+}
+const skins=['#f1b188','#e6a680','#d59171','#bd7c57','#ac694b','#8b563e',...(avatarAppearance?.skinEntries.map(([,color])=>color)||[])],dyes=['#403535','#2b2332','#a6532b','#987047','#243a42'],pantsPalette=['#4f464e','#516f98','#715884','#647251','#a9564d','#a18a69','#303957'],hatColors=['','#42797d','#c8a05a','#a56579','#eab850'];
 const options=$('customOptions');
 let creation={}, activeLook={}, liveSprites=[], buildNonce=0, stepPhase=0, moved=false;
-const choose=()=>Object.fromEntries(Object.entries(pickDefs).map(([k,v])=>[k,k==='hat'?(Math.random()<.58?0:1+Math.floor(Math.random()*4)):Math.floor(Math.random()*v[1].length)]));
+function choose(){
+ const look=Object.fromEntries(Object.entries(pickDefs).map(([k,[,labels]])=>[k,k==='hat'?(Math.random()<.58?0:1+Math.floor(Math.random()*(labels.length-1))):Math.floor(Math.random()*labels.length)]));
+ const looks=avatarAppearance?.presets;
+ if(looks?.length&&Math.random()<.5)Object.assign(look,looks[Math.floor(Math.random()*looks.length)][1]);
+ return look;
+}
 function avatarLayers(a,bare=false){
- const skin=skins[a.skin],hair=rig.hair[[0,1,2,7][a.hair]],t=rig.tops[a.top];
+ const skin=skins[a.skin],hair=rig.hair[[0,1,2,7][a.hair]]??avatarAppearance?.hairEntries[a.hair-legacyLookCounts.hair]?.[1]??rig.hair[0],t=rig.tops[a.top];
+ const features=rig.faces[a.face]??avatarAppearance?.faceEntries[a.face-legacyLookCounts.face]?.[1]??rig.faces[0];
  const clothes=(s)=>s.replaceAll('#a1b2c3',skin);
  const tone=(s)=>s.replaceAll('#a1b2c3',dyes[a.dye]);
  const legs=rig.legs.map(s=>s.replaceAll('#a1b2c3',pantsPalette[a.pants]).replaceAll('#b1c2d3',a.lower===2?'#64567a':'#86694f'));
  function bottom(s,i){let extra='';if(a.lower===1)extra='<path d="M92 204 Q104 206 116 204 L115 217 L92 217Z" fill="'+skin+'"/><path d="M92 216 H115" stroke="#e8dccb" stroke-width="3"/>';if(a.lower===2)extra='<path d="M90 208 Q102 212 116 208 L113 230 L90 230Z" fill="#685a86" stroke="#342839" stroke-width="2"/><path d="M92 211 L114 214" stroke="#b09cc6" stroke-width="2"/>';return s+(i?'<g transform="translate(240 0) scale(-1 1)">'+extra+'</g>':extra)}
- const hat=a.hat===1?'<path d="M60 58Q61 24 96 16Q149 2 176 52L181 63Q116 52 59 72Z" fill="'+hatColors[1]+'" stroke="#342839" stroke-width="3"/><path d="M63 63Q123 48 176 57" fill="none" stroke="#a1c9b8" stroke-width="5"/>':a.hat===2?'<path d="M57 58Q65 19 109 15Q163 14 178 53Q209 67 191 76Q161 83 120 70Q64 65 51 74Q37 68 57 58Z" fill="'+hatColors[2]+'" stroke="#342839" stroke-width="3"/><path d="M62 54Q116 42 177 54" fill="none" stroke="#77664d" stroke-width="4"/>':a.hat===3?'<path d="M63 120 Q40 96 48 62Q57 24 106 18Q163 15 184 65 Q193 84 177 120L165 117 Q177 87 169 66Q147 41 116 42Q78 44 66 80L75 118Z" fill="'+hatColors[3]+'" stroke="#342839" stroke-width="3"/><path d="M57 71 Q78 33 115 33Q152 32 171 55" fill="none" stroke="#eac1bd" stroke-width="2"/>':a.hat===4?'<path d="M65 88Q54 22 116 20Q173 20 177 87" fill="none" stroke="#342839" stroke-width="10"/><path d="M65 88Q54 22 116 20Q173 20 177 87" fill="none" stroke="#ffe0a6" stroke-width="6"/><rect x="55" y="77" width="21" height="32" rx="8" fill="#dca548" stroke="#342839" stroke-width="3"/><rect x="164" y="77" width="21" height="32" rx="8" fill="#dca548" stroke="#342839" stroke-width="3"/>':'';
+ const hat=a.hat===1?'<path d="M60 58Q61 24 96 16Q149 2 176 52L181 63Q116 52 59 72Z" fill="'+hatColors[1]+'" stroke="#342839" stroke-width="3"/><path d="M63 63Q123 48 176 57" fill="none" stroke="#a1c9b8" stroke-width="5"/>':a.hat===2?'<path d="M57 58Q65 19 109 15Q163 14 178 53Q209 67 191 76Q161 83 120 70Q64 65 51 74Q37 68 57 58Z" fill="'+hatColors[2]+'" stroke="#342839" stroke-width="3"/><path d="M62 54Q116 42 177 54" fill="none" stroke="#77664d" stroke-width="4"/>':a.hat===3?'<path d="M63 120 Q40 96 48 62Q57 24 106 18Q163 15 184 65 Q193 84 177 120L165 117 Q177 87 169 66Q147 41 116 42Q78 44 66 80L75 118Z" fill="'+hatColors[3]+'" stroke="#342839" stroke-width="3"/><path d="M57 71 Q78 33 115 33Q152 32 171 55" fill="none" stroke="#eac1bd" stroke-width="2"/>':a.hat===4?'<path d="M65 88Q54 22 116 20Q173 20 177 87" fill="none" stroke="#342839" stroke-width="10"/><path d="M65 88Q54 22 116 20Q173 20 177 87" fill="none" stroke="#ffe0a6" stroke-width="6"/><rect x="55" y="77" width="21" height="32" rx="8" fill="#dca548" stroke="#342839" stroke-width="3"/><rect x="164" y="77" width="21" height="32" rx="8" fill="#dca548" stroke="#342839" stroke-width="3"/>':avatarAppearance?.hatEntries[a.hat-legacyLookCounts.hat]?.[1]??'';
  const scl=[.86,1,1.14][a.fit],wrap=s=>'<g transform="translate(120 0) scale('+scl+' 1) translate(-120 0)">'+s+'</g>';
  const scalePivot=x=>120+(x-120)*scl;
- return [[bottom(legs[0],0),scalePivot(103),189,1],[bottom(legs[1],1),scalePivot(137),189,-1],[clothes(t[0]),scalePivot(90),145,-1],[clothes(t[1]),scalePivot(150),145,1],[clothes(t[2]),120,181,0]].map(([s,x,y,osc])=>[wrap(s),x,y,osc]).concat([[(bare?'':tone(hair[0]))+clothes(rig.faces[a.face])+(bare?'':tone(hair[1])+hat),120,134,0]]);
+ return [[bottom(legs[0],0),scalePivot(103),189,1],[bottom(legs[1],1),scalePivot(137),189,-1],[clothes(t[0]),scalePivot(90),145,-1],[clothes(t[1]),scalePivot(150),145,1],[clothes(t[2]),120,181,0]].map(([s,x,y,osc])=>[wrap(s),x,y,osc]).concat([[(bare?'':tone(hair[0]))+clothes(features)+(bare?'':tone(hair[1])+hat),120,134,0]]);
 }
 function avatarHands(look){
  const skin=skins[look.skin],scl=[.86,1,1.14][look.fit];
@@ -3410,15 +3430,29 @@ function updateCreator(newRandom=false){
   decodeAvatar(creation).then(arr=>{if(nonce===buildNonce&&arr)liveSprites=arr;});
  }
 }
-const wardrobeGroups=[['Лицо',['face','skin']],['Волосы',['hair','dye','hat']],['Одежда',['top','fit','lower','pants']]];
-let wardrobeTab=1;
+const wardrobeGroups=[['Лицо',['face','skin']],['Волосы',['hair','dye']],['Уборы',['hat']],['Одежда',['top','fit','lower','pants']]];
+let wardrobeTab=0;
+function appearancePresets(){
+ const looks=avatarAppearance?.presets;
+ if(!looks?.length)return;
+ const shelf=ui('section','wardrobe-shelf'),row=ui('div','wardrobe-grid look-presets');
+ shelf.append(ui('h3','','Готовые образы'));
+ for(const [i,[label,look]] of looks.entries()){
+  const b=tap('wardrobe-pick','',()=>{Object.assign(creation,look);updateCreator();options.querySelector('[data-preset="'+i+'"]')?.focus({preventScroll:true})});
+  b.dataset.preset=String(i);b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(Object.entries(look).every(([k,v])=>creation[k]===v)));b.title=label;
+  b.innerHTML='<svg viewBox="36 5 168 140" aria-hidden="true">'+avatarLayers({...creation,...look})[5][0]+'</svg>';
+  row.append(b);
+ }
+ shelf.append(row);options.append(shelf);
+}
 function renderWardrobe(){
  options.replaceChildren();
- const tabs=ui('nav','wardrobe-tabs');
+ const tabs=ui('nav','wardrobe-tabs');tabs.setAttribute('aria-label','Настройки внешности');
  for(const [i,[title]] of wardrobeGroups.entries()){
   const b=tap('mini',title,()=>{wardrobeTab=i;renderWardrobe();if(document.activeElement===document.body)options.querySelectorAll('nav button')[i]?.focus({preventScroll:true})});b.setAttribute('aria-pressed',String(i===wardrobeTab));tabs.append(b)
  }
  options.append(tabs);
+ if(wardrobeTab===0)appearancePresets();
  const colors={skin:skins,dye:dyes,pants:pantsPalette};
  for(const k of wardrobeGroups[wardrobeTab][1]){
   const [title,values]=pickDefs[k], shelf=ui('section','wardrobe-shelf'),row=ui('div','wardrobe-grid'+(colors[k]?' swatch-row':''));
@@ -3429,7 +3463,7 @@ function renderWardrobe(){
    if(colors[k]){const chip=ui('span','swatch');chip.style.background=colors[k][i];b.append(chip)}
    else{
     const a={...creation,[k]:i};if(k==='hair')a.hat=0;
-    const layers=avatarLayers(a), head=['face','hair','hat'].includes(k),crop=head?'36 8 168 137':k==='lower'?'65 175 110 66':'53 121 134 119';
+    const layers=avatarLayers(a,k==='face'), head=['face','hair','hat'].includes(k),crop=k==='face'?'53 34 134 115':head?'36 5 168 140':k==='lower'?'65 175 110 66':'53 121 134 119';
     b.innerHTML='<svg viewBox="'+crop+'" aria-hidden="true">'+(head?layers[5][0]:layers.slice(0,5).map(x=>x[0]).join(''))+'</svg>';
    }
    row.append(b)
@@ -4379,7 +4413,7 @@ function showOnlineSpell(f){
 
 const onlineRigCache=new Map();
 function characterLook(raw,seed=0){
- return Object.fromEntries(Object.entries(pickDefs).map(([k,[,values]],i)=>[k,Number.isInteger(raw?.[k])&&raw[k]>=0&&raw[k]<values.length?raw[k]:(seed+i*7)%values.length]));
+ return Object.fromEntries(Object.entries(pickDefs).map(([k,[,values]],i)=>[k,Number.isInteger(raw?.[k])&&raw[k]>=0&&raw[k]<values.length?raw[k]:(seed+i*7)%legacyLookCounts[k]]));
 }
 function decodedRig(look){
  const key=Object.keys(pickDefs).map(k=>look[k]).join(':');

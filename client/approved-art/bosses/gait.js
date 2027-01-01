@@ -34,6 +34,12 @@ function teacherCel(im,frame){
  const cv=typeof document!=='undefined'?document.createElement('canvas'):require('@napi-rs/canvas').createCanvas(160,144);
  cv.width=160;cv.height=144;const c=cv.getContext('2d');c.drawImage(im,160*frame,0,160,144,0,0,160,144);
  const id=c.getImageData(0,0,160,144),d=id.data,near=frame<4?(frame===2?0:1):(frame===6||frame===7?1:0);
+ // A lazy image can report dimensions before its canvas pixels are
+ // available. Never cache an empty lower-body cel: every approved
+ // teacher side frame has sandal pixels in rows 120–131.
+ let feet=0;
+ for(let y=120;y<133;y++)for(let x=45;x<139;x++)if(d[(y*160+x)*4+3]>180)feet++;
+ if(feet<20)return null;
  for(let y=105;y<122;y++)for(let x=50;x<119;x++){
   const i=4*(y*160+x),r=d[i],g=d[i+1],b=d[i+2];if(d[i+3]<15||r<27||r-g<8||r-b<14||r>180)continue;
   if((y<108||frame===3&&y<111)&&b>g+3)continue;let leg=inside(x+.5,y+.5,TEACHER_SKIN[frame][near])?near:inside(x+.5,y+.5,TEACHER_SKIN[frame][1-near])?1-near:-1;if(leg<0)continue;
@@ -52,7 +58,11 @@ function draw(c,k,view,im,x,feet,scale,frame){
  c.save();c.translate(x-80*scale,feet-131*scale);c.scale(scale,scale);
  // Only lower full painted cels change. Keep their precise source pixels,
  // including the painted nearer/farther foot shading, without deformation.
- if(k==='teacher'&&view==='side')c.drawImage(teacherCel(im,frame),0,y,160,144-y,0,y,160,144-y);
+ if(k==='teacher'&&view==='side'){
+  const cel=teacherCel(im,frame);
+  if(cel)c.drawImage(cel,0,y,160,144-y,0,y,160,144-y);
+  else c.drawImage(im,frame*160,y,160,144-y,0,y,160,144-y);
+ }
  else{
   c.drawImage(im,frame*160,y,160,144-y,0,y,160,144-y);
   if(k==='mirror'&&view==='side'&&frame===3){
