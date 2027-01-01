@@ -29,13 +29,15 @@ def enter(g,p):
 g=gm.Game(clock=lambda:CLOCK[0],rng=random.Random(4),db_path=None)
 with g.cond:
  token,p=make(g)
- alloc(p,K+['light:spark'])
- assert not gm.PASSIVE_SLOTS_FROM_START
- old=p['deck'][:];g.loadout(p,K);assert p['deck']==old
- gm.PASSIVE_SLOTS_FROM_START=True;g.loadout(p,K);assert p['deck']==K
- gm.PASSIVE_SLOTS_FROM_START=False
- p['dream_wins']=['spider-dream']
- g.loadout(p,K);assert p['deck']==K
+ assert not p['dream_wins'] and p['points']==0 and p['deck'][3] is None
+ assert not gm.PASSIVE_SLOTS_FROM_START and gm.difficulty.slots_from_start()
+ old=p['deck'][:];alloc(p,K+['light:spark'])
+ g.loadout(p,K);assert p['deck']==K and not p['dream_wins']
+ gm.difficulty.CONFIG['slotsFromStart']=False
+ p['deck']=old;g.loadout(p,K);assert p['deck']==old
+ p['dream_wins']=['spider-dream'];g.loadout(p,K);assert p['deck']==K
+ gm.difficulty.CONFIG['slotsFromStart']=True
+ p['dream_wins']=[];g.loadout(p,K);assert p['deck']==K
  for bad in [K+[K[0]],[K[0],K[0],None,None],['dark:silent',None,None,None],['nonsense',None,None,None]]:
   g.loadout(p,bad);assert p['deck']==K
  assert not v.active_passives(p)

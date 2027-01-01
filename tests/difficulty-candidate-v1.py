@@ -11,6 +11,7 @@ rooms=[{'dream':d} for d in g.DREAMS]
 def snapshot():
  return [[(g.balance_tier(r),[g.wave_count(r,n,i) for i in range(1,6)],[g.wave_interval(r,n,i) for i in range(1,6)],g.boss_health(r,n)) for n in (1,2,5,10)] for r in rooms]
 configured_slots=c.CONFIG['slotsFromStart']
+assert configured_slots is True
 c.CONFIG['enabled']=False
 assert c.slots_from_start()==configured_slots and not c.equip_new_starter()
 old=snapshot()
@@ -23,7 +24,10 @@ clock=[100.]
 game=g.Game(clock=lambda:clock[0],rng=random.Random(42),db_path=None)
 with game.cond:
  _,j=game.join(dict(school='light',progression=True,skillTreeV3Ui=1,passiveSlotsUi=1))
+ assert j['starterChoice'] and j['skillPoints']==3 and j['slots']==[None]*4
+ assert j['passiveSlotsFromStart'] is True
  p=game.players[j['token']];roots=v.roots('light')[:4];game.select_starter_skills(p,roots[:3])
+ assert p['deck']==roots[:3]+[None] and p['points']==0
  p['ranks'][roots[3]]={'power':1,'haste':0}
  for day_one in (False,True):
   c.CONFIG['slotsFromStart']=day_one
