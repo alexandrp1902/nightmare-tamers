@@ -394,6 +394,7 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <script src="./enemy-rig.js?v=2" defer></script>
 <script src="./enemy-image-art.js" defer></script>
 <script src="./mob-frame-art.js?v=1" defer></script>
+<script src="./winter-nightmare-art.js?v=1" defer></script>
 <script src="./approved-art/manifest.js" defer></script>
 <script src="./approved-art/bosses/gait.js" defer></script>
 <script src="./approved-art/capture-legacy.js" defer></script>
@@ -1930,9 +1931,19 @@ const directionArt=(dx,dy)=>Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>
 const stageArt={spider:['spider'],bat:['bat','hand'],snake:['snake'],bone:['bone','zombie'],alien:['alien'],mirror:['mirror'],school:['book','ghost']};
 const MOB_STRIDE={spider:18,hand:18,bat:18,book:18,ghost:22,snake:22,vampire:22,bone:22,zombie:22,mirror:22,alien:22};
 function warmStageArt(theme){
+ if(theme==='bone')globalThis.NightmareWinterArt?.warm();
  globalThis.NightmareApprovedArt?.warm(theme);
  const frames=globalThis.NightmareFrameMobs;
  for(const k of stageArt[theme]||[])frames?.warm?.(k);
+}
+function mobVisualScale(m){
+ // The unified release's collision selector owns scope. Keep this
+ // visual-only patch safe against the preceding server/client candidate.
+ if(typeof mobBodyScale==='function')return mobBodyScale(m);
+ return !m.boss&&!m.elite&&(m.theme==='bone'||m.theme==='zombie'||m.theme==='skeleton')?1.5:1;
+}
+function beginMobArtScale(x,pivotY,scale){
+ ctx.save();ctx.transform(scale,0,0,scale,(1-scale)*x,(1-scale)*pivotY);
 }
 function paintOrdinaryFrame(m,kind){
  if(kind==='skeleton')kind='bone';
@@ -1963,7 +1974,21 @@ function paintOrdinaryFrame(m,kind){
  const fire=m.rangedFire?.end>t?m.rangedFire:null,aim=m.rangedAim||m.eliteAim||fire;
  const attackProgress=fire?.48:aim?clamp(1-(aim.end-t)/(m.eliteAim?.52:.66),0,1):p??0;
  const approvedPose={...art,drawDir:art.dir,dir:aim?(aim.x<m.x?'left':'right'):art.dir,attack:!!aim||!!art.attack,attackProgress};
- if(!(key&&approved.drawMob(ctx,key,approvedPose))&&!frames?.draw?.(ctx,art)){
+ const scale=mobVisualScale(m),scaled=scale!==1;
+ let painted=false;
+ if(key){
+  // Approved atlas baseline is at y+7; native frame baseline at y+10.
+  if(scaled)beginMobArtScale(m.x,m.y+7,scale);
+  painted=approved.drawMob(ctx,key,approvedPose);
+  if(scaled)ctx.restore();
+ }
+ if(!painted){
+  if(scaled)beginMobArtScale(m.x,m.y+10,scale);
+  painted=!!frames?.draw?.(ctx,art);
+  if(scaled)ctx.restore();
+ }
+ if(!painted){
+  if(scaled)beginMobArtScale(m.x,m.y+9,scale);
   // Even on a slow network, never show the earlier stretching movement.
   // Each fallback bake is drawn at a fixed pose; only the actor position or
   // facing changes, never the internal limb pose while its new sheet loads.
@@ -1973,10 +1998,12 @@ function paintOrdinaryFrame(m,kind){
    if(kind==='book'||kind==='ghost')schoolFallback(m,kind,true);
    else{oval(m.x,m.y+7,12,4,'#24213b77');oval(m.x,m.y-2,8,8,dreamInfo().tone);oval(m.x-2.7,m.y-4,1.15,1.25,'#26213b');oval(m.x+2.7,m.y-4,1.15,1.25,'#26213b');}
   }
+  if(scaled)ctx.restore();
  }
  if(m.id===target){
-  ring(m.x,m.y+2,17,'#ffe7a5',2);
-  if(m.max>0)line(m.x-11,m.y-24,m.x-11+22*clamp(m.hp/m.max,0,1),m.y-24,'#ffd48b',2);
+  ring(m.x,m.y+2,17*scale,'#ffe7a5',2);
+  const barY=m.y+8-32*scale;
+  if(m.max>0)line(m.x-11,barY,m.x-11+22*clamp(m.hp/m.max,0,1),barY,'#ffd48b',2);
  }
 }
 function paintEnemyRig(m,kind){
@@ -2214,10 +2241,10 @@ function paintControlledEnemy(m){
 function paintRisingEnemy(m){
  const p=emergeProgress(m);
  if(p>=1){paintDreamEnemy(m);return}
- const x=m.x,y=m.y,lift=(1-p)*29;
+ const x=m.x,y=m.y,scale=mobVisualScale(m),lift=(1-p)*29;
  ctx.save();
  if(typeof ctx.clip==='function'&&typeof ctx.rect==='function'){
-  ctx.beginPath();ctx.rect(x-32,y-42,64,46);ctx.clip();
+  ctx.beginPath();ctx.rect(x-32*scale,y+4-46*scale,64*scale,46*scale);ctx.clip();
  }
  ctx.translate(0,lift);
  if(p<.2)ctx.globalAlpha=Math.min(1,p*3+.4);
@@ -2231,20 +2258,11 @@ function paintRisingEnemy(m){
 
 function paintWinterCity(){
  const indoors=buildingAt(player.x,player.y);
- const left=Math.max(bounds.l+16,Math.floor(cam.x/54)*54),top=Math.max(bounds.u+16,Math.floor(cam.y/47)*47);
- for(let y=top;y<Math.min(bounds.d,cam.y+cam.high+30);y+=47)for(let x=left;x<Math.min(bounds.r,cam.x+cam.span+30);x+=54){
-  const a=Math.sin(x*3+y*.76),b=Math.cos(y*2+x*.57),px=x+a*19,py=y+b*16;
-  if(buildingAt(px,py)||blocked(px,py,11))continue;
-  const road=Math.abs(px-180)<34||Math.abs(py-245)<31;
-  oval(px+1,py+2,road?15:26,road?5:10,road?'#6388a72b':'#82b9d24d');
-  oval(px,py,road?11:23,road?3.2:7,road?'#c1e1e747':'#b7e2edb5');
- }
+ const art=globalThis.NightmareWinterArt;
+ art?.paintGround(ctx,cam,bounds,interiors,solid);
  for(const o of interiors){
-  if(o.x+o.w<cam.x||o.y+o.h<cam.y||o.x>cam.x+cam.span||o.y>cam.y+cam.high)continue;
-  const x=o.x+5,y=o.y+6,w=o.w-10;
-  ctx.fillStyle='#c5e8edaa';ctx.fillRect(x,y,w,o===indoors?4:Math.min(29,o.h*.21));
-  line(x,y+1,x+w,y+1,'#edfaffd4',2.9);
-  if(o!==indoors)for(let i=0;i<w-12;i+=21)oval(x+i+10,y+Math.min(29,o.h*.21),11+(i%5),3.5,'#b5dfead4');
+  if(o===indoors||o.x+o.w<cam.x||o.y+o.h<cam.y||o.x>cam.x+cam.span||o.y>cam.y+cam.high)continue;
+  art?.paintRoof(ctx,o);
  }
  for(let i=0;i<42;i++){
   const x=cam.x+((i*67.67+t*(4+(i%3)*1.4))%cam.span),y=cam.y+((i*53.81+t*(11+i%4))%cam.high);
