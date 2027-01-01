@@ -1,1 +1,1 @@
-{"enabled":true,"dream":"spider-dream","tier":{"soloCount":[1,1,2,2,2],"scale":92,"damage":-1,"bossHP":500,"bossDamage":-3,"interval":106,"recovery":1.32,"medFirst":15,"medInterval":15,"medHeal":24},"slotsFromStart":true,"equipNewStarterTwig":true}
+{"enabled":true,"dream":"spider-dream","tier":{"soloCount":[1,1,2,2,2],"scale":70,"damage":-3,"bossHP":500,"bossDamage":-3,"interval":76,"recovery":1.32,"medFirst":14,"medInterval":14,"medHeal":25},"slotsFromStart":true,"equipNewStarterTwig":true}

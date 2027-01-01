@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
 from game import (Game,DREAMS,SPAWN_SECTOR_CAP,SPAWN_INITIAL_CLEARANCE,SPAWN_FINAL_CLEARANCE,
-                  SPAWN_RETIRE_DIST,SPAWN_RETIRE_GRACE,SPAWN_LOCAL_RADIUS,blocked,line_of_sight,distance)
+                  SPAWN_RETIRE_DIST,SPAWN_RETIRE_GRACE,SPAWN_LOCAL_RADIUS,GRAVE_EMERGENCE,blocked,line_of_sight,distance)
 
 def setup(seed):
     now=[100.]
@@ -63,14 +63,14 @@ def campaign(run_kills):
             before={m['id'] for m in r['mobs']}
             g.prepare_spawn_wave(r,[p],1,min(5,1+i//12),now[0])
             z=check_wave(g,r,p)
-            # Travel before spawn exactly as normal gameplay allows; a spot
-            # approached too closely must not teleport to a replacement.
+            # Travel before spawn; the exact reserved place still spawns.
             if i%2==0:
                 p.update(x=px+(x-px)*.37,y=py+(y-py)*.37)
             g.release_spawn_wave(r,[p],min(5,1+i//12),r['spawn'])
             new=[m for m in r['mobs'] if m['id'] not in before]
             pts={(a['x'],a['y']) for a in z}
-            assert all((m['x'],m['y']) in pts and distance(m,p)>=SPAWN_FINAL_CLEARANCE for m in new)
+            assert {(m['x'],m['y']) for m in new}==pts
+            assert all(distance(m,p)>=SPAWN_FINAL_CLEARANCE or m['emerge_until']==m['spawned_at']+GRAVE_EMERGENCE for m in new)
             assert len(r['mobs'])<=24
             if new and i>=13:
                 nearby+=1

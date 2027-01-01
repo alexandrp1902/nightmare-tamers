@@ -83,7 +83,7 @@ try:
     telegraph(r,m,p,q,0)
     breath=step(a)['room']['warnings'][0]
     assert breath['kind']=='dragonBreath' and breath['r']==25 and breath['size']==g.boss_line(r,breath['x'],breath['y'],breath['a'])
-    assert abs(breath['at']-breath['start']-1.65)<.001
+    assert abs(breath['at']-breath['start']-1.65*2/3)<.001
     paused=step(b,'pause')['room']
     tick(clock[0]+5)
     still=step(a)['room']

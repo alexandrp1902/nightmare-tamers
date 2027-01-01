@@ -25,7 +25,52 @@ function drawMob(ctx,key,o){
  ctx.drawImage(im,frame*160,row*144,160,144,-80*scale,-133*scale,160*scale,144*scale);
  ctx.restore();return true
 }
+// Exact alpha bounding boxes of the approved Spider Nightmare frames.
+ // Keep the visible silhouette and ground pivot fixed; transparent cell
+ // padding must never change its on-screen size during a state transition.
+const spiderBounds={
+ front:[[27,24,136,132],[24,28,137,132],[31,20,136,132],[25,30,137,132]],
+ side:[[24,29,141,132],[12,29,152,132],[20,26,147,132],[15,27,153,132]],
+ attack:[[3,10,108,108],[3,18,109,109],[4,7,109,108]]
+};
+const spiderRear=new Map(),SPIDER_W=66,SPIDER_H=60;
+function spiderRearFrame(o,frame){
+ // The approved rear-facing rig provides the missing back gait; render each
+ // phase once then crop the alpha silhouette, not its procedural shadow.
+ const key=o.attack?'attack':o.moving?'walk'+frame:'idle';
+ if(spiderRear.has(key))return spiderRear.get(key);
+ const c=document.createElement('canvas');c.width=c.height=160;
+ const g=c.getContext('2d',{willReadFrequently:true});
+ if(!root.NightmareBossArt?.draw?.(g,{kind:'spider',x:80,y:100,dir:'up',now:frame*.31,moving:!!o.moving&&!o.attack,attack:o.attack||null}))return null;
+ const a=g.getImageData(0,0,160,160).data;
+ let l=160,u=160,r=0,b=0;
+ for(let y=0;y<160;y++)for(let x=0;x<160;x++)if(a[(y*160+x)*4+3]>128){l=Math.min(l,x);u=Math.min(u,y);r=Math.max(r,x+1);b=Math.max(b,y+1)}
+ if(r<=l||b<=u)return null;
+ const value={im:c,box:[l,u,r,b],offsetX:0,offsetY:0};spiderRear.set(key,value);return value;
+}
+function drawSpider(ctx,o){
+ const frame=o.moving&&!o.attack?Math.floor(frac((o.now||0)/bossCycle.spider)*4):0;
+ const side=o.dir==='left'||o.dir==='right';
+ const dir=side?'side':'front';
+ let src;
+ if(o.dir==='up'){
+  src=spiderRearFrame(o,frame);
+  if(!src)return false;
+ }else if(o.attack){
+  const row=side?1:0,im=sprite('bosses/spider-original.png');if(!im)return false;
+  src={im,box:spiderBounds.attack[row],offsetX:0,offsetY:112*row};
+ }else{
+  const im=sprite('bosses/spider-'+dir+'.png');if(!im)return false;
+  src={im,box:spiderBounds[dir][frame],offsetX:160*frame,offsetY:0};
+ }
+ const [l,u,r,b]=src.box;
+ ctx.save();ctx.translate(o.x,o.y+9);if(o.dir==='left')ctx.scale(-1,1);
+ if(o.flash)ctx.filter='brightness(1.4)';
+ ctx.drawImage(src.im,src.offsetX+l,src.offsetY+u,r-l,b-u,-SPIDER_W/2,-SPIDER_H,SPIDER_W,SPIDER_H);
+ ctx.restore();return true;
+}
 function drawBoss(ctx,kind,o){
+ if(kind==='spider')return drawSpider(ctx,o);
  if(kind==='candy'){return drawMob(ctx,'candy-thief',{...o,bossSize:true,attackProgress:o.attack?Math.max(0,Math.min(1,1-(o.attackAt-o.now)/3)):0})}
  if(kind==='alien')return !!root.NightmareApprovedSaucer?.draw?.(ctx,{...o,kind:'alien'});
  if(!bossCycle[kind]||o.dir==='up')return false;const mode=o.dir==='left'||o.dir==='right'?'side':'front';
@@ -38,6 +83,6 @@ function drawBoss(ctx,kind,o){
  else ctx.drawImage(body,frame*160,0,160,144,-80*scale,-131*scale,160*scale,144*scale);
  ctx.restore();return true
 }
-function warm(theme){for(const key of roleArt[theme]||[]){sprite(items[key].sheet);for(const mode of ['front','side']){const p=mobPath(key,mode);if(p)sprite(p)}if(key==='marsh-troll')sprite('mobs/gait-v7/side-marsh-troll-between.png')}}
+function warm(theme){if(theme==='spider')for(const name of ['spider-front','spider-side','spider-original'])sprite('bosses/'+name+'.png');for(const key of roleArt[theme]||[]){sprite(items[key].sheet);for(const mode of ['front','side']){const p=mobPath(key,mode);if(p)sprite(p)}if(key==='marsh-troll')sprite('mobs/gait-v7/side-marsh-troll-between.png')}}
 root.NightmareApprovedArt={selectMob,drawMob,drawBoss,warm,roleArt};
 })(globalThis);

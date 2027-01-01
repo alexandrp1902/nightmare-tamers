@@ -28,19 +28,19 @@ for(const d of dreamSites){
   const a=JSON.stringify(bossWarnings);player.y+=23;assert.equal(JSON.stringify(bossWarnings),a);player.y-=23;
   assert.ok(extendedEscapeExists(bossWarnings,player));
   assert.ok(bossWarnings.every(z=>z.source===theme||z.source===bossKind(boss)));
-  if(kind==='bossSun'){assert.ok(bossWarnings.every(z=>z.inner===64&&z.r===18&&z.size<=620&&z.at-z.start===2.5));}
+  if(kind==='bossSun'){assert.ok(bossWarnings.every(z=>z.inner===64&&z.r===18&&z.size<=620&&Math.abs(z.at-z.start-bossWindup(2.5))<1e-8));}
   if(kind==='bossCone'){assert.ok(bossWarnings.length===1);const z=bossWarnings[0];assert.equal(z.r,620);assert.equal(z.halfAngle,30*Math.PI/180);assert.equal(z.a,0);}
-  if(kind==='bossZone'){assert.equal(bossWarnings.length,4);for(let i=0;i<4;i++){const z=bossWarnings[i];assert.equal(z.at-z.start,5);assert.equal(z.r,32);assert.ok(!blocked(z.x,z.y,42));for(let j=i+1;j<4;j++)assert.ok(dist(z.x,z.y,bossWarnings[j].x,bossWarnings[j].y)>=88)}}
+  if(kind==='bossZone'){assert.equal(bossWarnings.length,4);for(let i=0;i<4;i++){const z=bossWarnings[i];assert.ok(Math.abs(z.at-z.start-bossWindup(5))<1e-8);assert.equal(z.r,32);assert.ok(!blocked(z.x,z.y,42));for(let j=i+1;j<4;j++)assert.ok(dist(z.x,z.y,bossWarnings[j].x,bossWarnings[j].y)>=88)}}
   for(const z of bossWarnings){const n=draws.length;assert.ok(paintExtendedBossWarning(z,false,.45));assert.ok(draws.length>n);assert.ok(paintExtendedBossWarning(z,true,.8));}
  }
  if(theme==='candy'){
   assert.equal(bossKind(boss),'candy');
   for(const kind of ['candyScatter','candyRing','candyCluster']){
-   bossWarnings=[];for(let attempt=0;attempt<20&&!bossWarnings.length;attempt++)armBoss(boss,kind);assert.ok(bossWarnings.length>=4&&bossWarnings.length<=6,kind);assert.ok(bossWarnings.every(z=>z.candy&&z.kind==='bossZone'&&z.source==='candy'&&z.at-z.start>=3));
+   bossWarnings=[];for(let attempt=0;attempt<20&&!bossWarnings.length;attempt++)armBoss(boss,kind);assert.ok(bossWarnings.length>=4&&bossWarnings.length<=6,kind);assert.ok(bossWarnings.every(z=>z.candy&&z.kind==='bossZone'&&z.source==='candy'&&z.at-z.start>=bossWindup(3)-1e-8));
   }
  }
  if(theme==='iceking'){
-  bossWarnings=[];armBoss(boss,'iceFreeze');assert.equal(bossWarnings[0].r,330);assert.equal(bossWarnings[0].at-bossWarnings[0].start,6);
+  bossWarnings=[];armBoss(boss,'iceFreeze');assert.equal(bossWarnings[0].r,330);assert.equal(bossWarnings[0].at-bossWarnings[0].start,bossWindup(6));
   bossWarnings=[];armBoss(boss,'iceCone');assert.equal(bossWarnings[0].r,620);assert.equal(bossWarnings[0].halfAngle,35*Math.PI/180);
   const z=bossWarnings[0];shield=0;inv=0;boss.next=10000;
   t=z.at-.01;tickBoss(0);assert.equal(player.hp,100);

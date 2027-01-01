@@ -4,7 +4,7 @@ import math,json,random,re,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
 from game import (Game,DREAMS,DURATION,EXTENDED_BOSS,BOSS_EXTRA_KINDS,ELEMENTAL_ATTACK_RANGES,
-                  arena_block,arena_bounds,arena_sight,extended_shape_hits,extended_escape_exists)
+                  arena_block,arena_bounds,arena_sight,extended_shape_hits,extended_escape_exists,boss_windup)
 root=Path(__file__).resolve().parents[1]
 assert json.loads(re.search(r'const EXTENDED_BOSS=(\{.*?\});',(root/'client/index.html').read_text()).group(1))==EXTENDED_BOSS
 c=EXTENDED_BOSS
@@ -22,6 +22,7 @@ ice=dict(kind='iceFreeze',x=0,y=0,r=330,start=0,at=6)
 assert extended_escape_exists([ice],dict(x=0,y=0),lambda *v:False,[])
 assert not extended_escape_exists([ice],dict(x=0,y=0),lambda x,y,rad,w:abs(x)>60 or abs(y)>60,[])
 assert (6-.6)*136*.55>330+12
+assert not extended_escape_exists([dict(ice,at=boss_windup(6))],dict(x=0,y=0),lambda *v:False,[])
 
 def room(d,party=1,enabled=True,mixed=False):
     now=[100.]
@@ -73,12 +74,12 @@ for d in DREAMS:
         assert m['next']>max(z['at'] for z in zz)
         assert all(extended_escape_exists(zz,p,arena_block(r),r['walls']) for p in ps)
         if kind=='bossSun':
-            assert 1<=len(zz)<=8 and all(z['inner']==64 and z['r']==18 and z['size']<=620 and z['at']-z['start']==2.5 for z in zz)
+            assert 1<=len(zz)<=8 and all(z['inner']==64 and z['r']==18 and z['size']<=620 and abs(z['at']-z['start']-boss_windup(2.5))<1e-8 for z in zz)
         if kind=='bossCone':
             z=zz[0]
-            assert len(zz)==1 and z['a']==0 and z['halfAngle']==math.radians(30) and z['r']==620 and abs(z['at']-z['start']-3.2)<1e-8
+            assert len(zz)==1 and z['a']==0 and z['halfAngle']==math.radians(30) and z['r']==620 and abs(z['at']-z['start']-boss_windup(3.2))<1e-8
         if kind=='bossZone':
-            assert 4<=len(zz)<=6 and all(z['r']==32 and z['at']-z['start']==5 and not arena_block(r)(z['x'],z['y'],42,r['walls']) for z in zz)
+            assert 4<=len(zz)<=6 and all(z['r']==32 and abs(z['at']-z['start']-boss_windup(5))<1e-8 and not arena_block(r)(z['x'],z['y'],42,r['walls']) for z in zz)
             assert all(math.hypot(a['x']-b['x'],a['y']-b['y'])>=88 for i,a in enumerate(zz) for b in zz[i+1:])
         saved=json.dumps(zz,sort_keys=True);ps[0]['y']+=32
         assert json.dumps(zz,sort_keys=True)==saved # aim & locations fixed
@@ -95,7 +96,7 @@ for d in DREAMS:
     if d['id']=='bone-dream':
         for cycle,kind,tell in [(0,'iceFreeze',6),(1,'iceShard',1.5),(2,'iceCone',3.2)]:
             r['warnings']=[];m['cycle']=cycle
-            g.add_warnings(r,m,ps[0],now[0]);assert r['warnings'] and all(z['kind']==kind and abs(z['at']-z['start']-tell)<1e-7 for z in r['warnings'])
+            g.add_warnings(r,m,ps[0],now[0]);assert r['warnings'] and all(z['kind']==kind and abs(z['at']-z['start']-boss_windup(tell))<1e-7 for z in r['warnings'])
             if cycle==0:assert r['warnings'][0]['r']==330
             if cycle==1:assert len(r['warnings'])==3
             if cycle==2:assert r['warnings'][0]['r']==620 and r['warnings'][0]['halfAngle']==math.radians(35)

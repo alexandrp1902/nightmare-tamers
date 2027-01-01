@@ -29,13 +29,13 @@ t=44.99;tick(.02);assert.equal(mode,'play');assert.ok(boss&&Math.abs(boss.hp-fir
 begin(300);testEnter();t=299.97;tick(.01);assert.equal(boss,null);tick(.04);assert.equal(mode,'play');assert.equal(clock,0);assert.equal(boss.hp,firstDream.hp);assert.equal(mobs.length,1);assert.equal(mobs[0],boss);
 const bossRun=boss;for(let i=0;i<10;i++)tick(.05);assert.equal(mobs[0],bossRun);
 boss.x=180;boss.y=245;player.x=220;player.y=245;boss.next=t+100;
-armBoss(boss,'web');const web=bossWarnings[0];assert.equal(web.x,220);assert.ok(Math.abs(web.at-t-1.5)<.001);
+armBoss(boss,'web');const web=bossWarnings[0];assert.equal(web.x,220);assert.ok(Math.abs(web.at-t-bossWindup(1.5))<.001);
 t=web.at-.10;const healthy=player.hp;tick(.02);assert.equal(player.hp,healthy);
 player.y+=64;t=web.at-.01;tick(.03);assert.equal(player.hp,healthy);
 armBoss(boss,'web');t=bossWarnings[0].at-.01;tick(.03);assert.equal(player.hp,healthy-18);
 armBoss(boss,'strip');assert.equal(bossWarnings.length,3);assert.ok(inBossZone(bossWarnings[1],player.x,player.y));
 bossWarnings=[];armBoss(boss,'paw');assert.equal(bossWarnings[0].kind,'paw');bossWarnings=[];
-armBoss(boss,'spray');assert.ok(bossWarnings.length>3);assert.ok(bossWarnings.every(z=>z.at>=t+1.8));bossWarnings=[];
+armBoss(boss,'spray');assert.ok(bossWarnings.length>3);assert.ok(bossWarnings.every(z=>z.at>=t+bossWindup(1.8)));bossWarnings=[];
 player.x=220;player.y=245;boss.x=180;boss.y=245;fire('ray',{x:170,y:245});assert.ok(boss.hp<firstDream.hp);
 $('veil').onclick();if($('dreamConfirm').open)$('dreamConfirmApply').onclick();assert.equal(boss,null);assert.equal(bossWarnings.length,0);assert.equal(player.x,firstDream.x+5);
 begin(300);testEnter();player.hp=1;mobs.push({x:player.x,y:player.y,s:50});tick(.02);assert.equal(mode,'lose');
@@ -171,7 +171,7 @@ for(let i=0;i<dreamSites.length;i++){
   assert.ok(ellipses.every(([rx,ry])=>rx===15&&ry===13||rx===12&&ry===11),'only rooftop crescent shapes, no circular ground decorations');
  }
  t=299.99;tick(.02);assert.equal(mode,'play');assert.equal(boss.theme,d.bossKind||d.theme);assert.equal(boss.hp,d.hp);paintDreamEnemy(boss);
- const b=boss;b.x=180;b.y=245;player.x=220;player.y=245;for(const a of (SPECIAL_BOSS_ATTACKS[b.theme]?.map(([name])=>name)||['strip','web','paw','spray'])){bossWarnings=[];armBoss(b,a);assert.ok(bossWarnings.length);assert.ok(bossWarnings.every(z=>z.at-t>=1&&z.at-t<=2));paintBossAttacks();}
+ const b=boss;b.x=180;b.y=245;player.x=220;player.y=245;for(const a of (SPECIAL_BOSS_ATTACKS[b.theme]?.map(([name])=>name)||['strip','web','paw','spray'])){bossWarnings=[];armBoss(b,a);assert.ok(bossWarnings.length);assert.ok(bossWarnings.every(z=>z.at-t>=.8-1e-8&&z.at-t<=2));paintBossAttacks();}
  hit(b,d.hp);tick(.02);assert.ok(soloWon&&twilight);assert.ok(dreamWins.has(d.id));assert.equal(groundGear().length,1);const loot=groundGear()[0];assert.ok(loot.kind.startsWith('t'+d.lootTier+'-'));player.x=loot.x;player.y=loot.y;assert.ok(itemAction('pickup',loot.id));assert.equal(groundGear().length,0);$('veil').onclick();if($('dreamConfirm').open)$('dreamConfirmApply').onclick();assert.equal(mode,'play');assert.equal(player.x,d.x);
 }
 assert.ok(ctxCalls.includes('stroke'));assert.equal(nextDream(),null);
@@ -216,7 +216,7 @@ $('quickDream').value='5';$('launchQuick').onclick();assert.equal(total,45);asse
   if(kind==='teacher'){
    assert.deepEqual([player.x,player.y],[170,78]);assert.equal(schoolPainted,false);draw();assert.equal(schoolPainted,true);
    boss.x=145;boss.y=32;player.x=215;player.y=32;bossWarnings=[];armBoss(boss,'teacherBeam');
-   assert.equal(bossWarnings.length,2);assert.ok(bossWarnings.every(z=>z.kind==='teacherBeam'&&z.at-t>=1.47&&z.r===9&&z.damage===23&&z.size===bossRayLength(z.x,z.y,z.a)));
+   assert.equal(bossWarnings.length,2);assert.ok(bossWarnings.every(z=>z.kind==='teacherBeam'&&z.at-t>=bossWindup(1.47)-1e-8&&z.r===9&&z.damage===23&&z.size===bossRayLength(z.x,z.y,z.a)));
    const [beam,other]=bossWarnings;assert.equal(Math.abs(beam.y-other.y),14);
    assert.ok(inBossZone(beam,beam.x+5,beam.y)&&!inBossZone(beam,beam.x+5,beam.y-30));
    const toWall={x:215,y:-30};player.x=toWall.x;player.y=toWall.y;paintBossAttacks();

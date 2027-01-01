@@ -51,7 +51,7 @@ with g.cond:
     p.update(**near,hp=100,inv=0,shield=0,seen=clock[0])
     ri.update(warnings=[ray],med=200,spawn=200)
     clock[0]=ray['at'];g.combat(ri,clock[0],0)
-    assert p['hp']==84,'actual warning hits where old cap never reached'
+    assert p['hp']==100-ray['damage'],'actual warning hits where old cap never reached'
     ri['warnings']=[dict(ray,at=clock[0]+1.)]
     hx,hy=x+math.cos(a)*160,y+math.sin(a)*160
     ri['walls']=[dict(rect=(hx-12,hy-12,24,24),end=clock[0]+10)]
@@ -69,7 +69,7 @@ with g.cond:
     ri['warnings']=[ray]
     clock[0]=ray['at'];p['seen']=clock[0]
     g.combat(ri,clock[0],0)
-    assert p['hp']==84,'expired wall does not truncate the beam forever'
+    assert p['hp']==100-ray['damage'],'expired wall does not truncate the beam forever'
 
     # An actual AI turn can telegraph the triple from farther than its old 216 cutoff.
     m=g.make_mob(ri,p,True,1,clock[0])
@@ -122,7 +122,8 @@ vm.runInNewContext(body+`
  paintBossLineGround({r:18,size:590},false,.12);
  paintBossLineGround({r:18,size:590},true,1);
 `,box);
-assert.deepEqual(arcs.map(a=>Math.round(a[2]*10)),[70,285,500]);
+// The approved red cue is the entire hit footprint, never an expanding inner glyph.
+assert.deepEqual(arcs.map(a=>Math.round(a[2]*10)),[500,500,500]);
 assert.ok(strokes.every(a=>a[2]===590),'outline and impact reach the full lane');
 assert.ok(fills.some(a=>a[2]===590&&a[3]===36),'full strike continues to the end of the lane');
 const boss=s.slice(s.indexOf('function paintBossAttacks('),s.indexOf('function paintAmbientWarning('));
@@ -131,4 +132,4 @@ assert.ok(!boss.includes("fillText('!'"),'boss circles are not fixed exclamation
     assert subprocess.run(['node','-e',paint],cwd=ROOT).returncode==0
     ret=subprocess.run(['node','-e',js],cwd=ROOT,input=json.dumps(fixtures),text=True)
     assert ret.returncode==0
-print('PASS: distant boss acquisition, wall-aware live and expired cover, long hits, matching city/school ray endpoints, expanding circles and full visual bands')
+print('PASS: distant boss acquisition, wall-aware live and expired cover, long hits, matching city/school ray endpoints, solid warning circles and full visual bands')

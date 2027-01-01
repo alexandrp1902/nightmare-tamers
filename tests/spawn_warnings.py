@@ -4,7 +4,7 @@ import random
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
-from game import Game,DREAMS,DURATION,SPAWN_WARNING_TIME,SPAWN_INITIAL_CLEARANCE,SPAWN_FINAL_CLEARANCE,arena_block,distance
+from game import Game,DREAMS,DURATION,SPAWN_WARNING_TIME,SPAWN_INITIAL_CLEARANCE,SPAWN_FINAL_CLEARANCE,GRAVE_EMERGENCE,SPAWN_SECTOR_CAP,arena_block,distance
 
 def ready(d,count=2):
     now=[100.]
@@ -43,14 +43,20 @@ for i,d in enumerate(DREAMS):
     assert not g.state(peers[0])['room']['mobs']
     tick(g,now,r,peers,r['spawn']-.12)
     assert not r['mobs']
-    # Drop a player exactly on the first marked spot. That cue is cancelled,
-    # never silently moved to another coordinate or emitted under their feet.
+    # Walk straight into a promised point: the exact birth still occurs,
+    # but with a harmless visible emergence (no surprise contact hit).
     peers[0].update(x=markers[0]['x'],y=markers[0]['y'])
-    surviving={(z['x'],z['y']) for z in markers if all(distance(p,z)>=SPAWN_FINAL_CLEARANCE for p in peers)}
+    planned={(z['x'],z['y']) for z in markers}
+    hp=peers[0]['hp']
     tick(g,now,r,peers,r['spawn']+.01)
-    assert {(m['x'],m['y']) for m in r['mobs']}==surviving,(d['id'],markers,r['mobs'])
+    assert {(m['x'],m['y']) for m in r['mobs']}==planned,(d['id'],markers,r['mobs'])
+    first=next(m for m in r['mobs'] if (m['x'],m['y'])==(markers[0]['x'],markers[0]['y']))
+    assert first['emerge_until']==now[0]+GRAVE_EMERGENCE and peers[0]['hp']==hp
+    first_view=next(m for m in g.state(peers[0])['room']['mobs'] if m['id']==first['id'])
+    assert first_view['emerge']<=.000001
     assert not g.state(peers[-1])['room']['spawnWarnings']
     if i==0:
+        g,now,r,peers=ready(d,10)
         r['spawn']=r['start']+DURATION-.10
         tick(g,now,r,peers,r['spawn']-SPAWN_WARNING_TIME+.005)
         assert r['spawn_warnings']
@@ -82,5 +88,27 @@ assert r['spawn_warnings']==[]
 g.release_spawn_wave(r,peers,1,now[0]+2)
 assert not r['mobs']
 
-print('PASS: shared 1.5 s exact warnings on all seven maps, two/ten players, graves, safe release and boss cleanup')
+# Sector pressure can change after the marker was published, not its reservation.
+g,now,r,peers=ready(DREAMS[0])
+tick(g,now,r,peers,r['spawn']-SPAWN_WARNING_TIME+.005)
+assert r['spawn_warnings']
+first=r['spawn_warnings'][0]
+for i in range(SPAWN_SECTOR_CAP):
+    m=g.make_mob(r,peers[0],False,1,now[0],placement=first)
+    r['mobs'].append(m)
+before={m['id'] for m in r['mobs']}
+planned={(z['x'],z['y']) for z in r['spawn_warnings']}
+g.release_spawn_wave(r,peers,1,r['spawn'])
+assert {(m['x'],m['y']) for m in r['mobs'] if m['id'] not in before}==planned
+assert len(r['mobs'])<=18+len(peers)*6
+
+# A wall cannot occupy a published footprint even if all other checks pass.
+g,now,r,peers=ready(DREAMS[0])
+tick(g,now,r,peers,r['spawn']-SPAWN_WARNING_TIME+.005)
+first=r['spawn_warnings'][0]
+with g.cond:
+    before=len(r['walls'])
+    assert not g.put_wall(r,peers[0],first['x'],first['y'],{'length':8,'thickness':8},now[0],1)
+    assert len(r['walls'])==before
+print('PASS: exact shared 1.5 s warnings on seven maps, two/ten players, safe emergence, sector reservation, wall exclusion, pause and boss cleanup')
 

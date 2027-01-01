@@ -6,7 +6,7 @@ import game as g,difficulty_candidate as c,skill_tree_v3 as v
 assert c.CONFIG['enabled']
 raw=(Path(__file__).resolve().parents[1]/'client/difficulty-candidate-v1.js').read_text(encoding='utf-8').strip()
 assert json.loads(raw.removeprefix('globalThis.NightmareDifficultyCandidateV1=').removesuffix(';'))==c.CONFIG
-assert c.CONFIG['tier']==dict(soloCount=[1,1,2,2,2],scale=92,damage=-1,bossHP=500,bossDamage=-3,interval=106,recovery=1.32,medFirst=15,medInterval=15,medHeal=24)
+assert c.CONFIG['tier']==dict(soloCount=[1,1,2,2,2],scale=70,damage=-3,bossHP=500,bossDamage=-3,interval=76,recovery=1.32,medFirst=14,medInterval=14,medHeal=25)
 rooms=[{'dream':d} for d in g.DREAMS]
 def snapshot():
  return [[(g.balance_tier(r),[g.wave_count(r,n,i) for i in range(1,6)],[g.wave_interval(r,n,i) for i in range(1,6)],g.boss_health(r,n)) for n in (1,2,5,10)] for r in rooms]
@@ -17,9 +17,9 @@ assert c.slots_from_start()==configured_slots and not c.equip_new_starter()
 old=snapshot()
 c.CONFIG['enabled']=True
 new=snapshot()
-assert new[0][0][1]==[1,1,2,2,2] and new[0][0][0]['scale']==92 and new[0][0][3]==20
+assert new[0][0][1]==[1,1,2,2,2] and new[0][0][0]['scale']==70 and new[0][0][3]==20
 assert old[1:]==new[1:]
-assert all(abs(b-a*1.06)<1e-8 for a,b in zip(old[0][0][2],new[0][0][2]))
+assert all(abs(b-a*.76)<1e-8 for a,b in zip(old[0][0][2],new[0][0][2]))
 clock=[100.]
 game=g.Game(clock=lambda:clock[0],rng=random.Random(42),db_path=None)
 with game.cond:
@@ -38,10 +38,10 @@ with game.cond:
  c.CONFIG['slotsFromStart']=configured_slots
  p['dream_wins']=[g.DREAMS[0]['id']];game.loadout(p,roots)
  assert p['deck']==roots
- d=g.DREAMS[0];p.update(x=d['x'],y=d['y']);game.enter(p,100.);r=game.rooms[p['room']];assert r['med']==115
+ d=g.DREAMS[0];p.update(x=d['x'],y=d['y']);game.enter(p,100.);r=game.rooms[p['room']];assert r['med']==114
  p['hp']=50;r['spawn']=1000;r['drops']=[{'x':p['x'],'y':p['y'],'end':140}];r['med']=1000
- game.combat(r,101.,.1);assert p['hp']==74
- r['med']=102.;game.combat(r,102.,.1);assert r['med']==117
+ game.combat(r,101.,.1);assert p['hp']==75
+ r['med']=102.;game.combat(r,102.,.1);assert r['med']==116
 with tempfile.TemporaryDirectory() as d:
  db=str(Path(d)/'fixture.sqlite3');game=g.Game(clock=lambda:clock[0],rng=random.Random(3),db_path=db)
  with game.cond:

@@ -284,7 +284,7 @@ def cast(g,r,p,k,data,now):
   half=radius;th=8;rects=[(x-half,y-half,2*half,th),(x-half,y-half,th,2*half),(x+half-th,y-half,th,2*half)]
   if len(r['walls'])+3>14:return False
   solid=r['arena'].solid if r.get('arena') else WORLD['solid']
-  if any(any(overlap(rect,z,2) for z in solid) or any(overlap(rect,z['rect'],2) for z in r['walls']) or any(hit_rect(m['x'],m['y'],9,rect) for m in r['mobs']) for rect in rects):return False
+  if any(any(overlap(rect,z,2) for z in solid) or any(overlap(rect,z['rect'],2) for z in r['walls']) or any(hit_rect(m['x'],m['y'],9,rect) for m in r['mobs']) or any(hit_rect(z['x'],z['y'],13,rect) for z in r.get('spawn_warnings',[])) for rect in rects):return False
   for rect in rects:r['walls'].append(dict(id=g.next_id(),x=x,y=y,rect=rect,end=now+s['duration'],kind='grove'))
   _schedule(r,owner=p['id'],k=k,kind='healAreaTicks',at=now+1,end=now+s['duration'],interval=1,x=x,y=y,radius=radius,spec={**s,'heal':s['heal']/s['duration']})
  elif mode=='blink':

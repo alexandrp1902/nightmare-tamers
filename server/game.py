@@ -70,6 +70,9 @@ def role_stats(r,wave):
     points=BALANCE['eliteHP'][wave-3] if elite else BALANCE['rangedHP' if ranged else 'normalHP'][wave-1]
     hp=round(points*tier['scale']/100/BALANCE['hpPointsPerUnit'],4)
     return role,hp
+def boss_windup(delay):
+    return max(.8,delay*(2/3))
+
 def scaled_boss_damage(r,damage):
     return damage+balance_tier(r)['bossDamage']
 def boss_health(r,party):
@@ -1311,8 +1314,10 @@ class Game:
             snapshot['bossKind']=m['variant']
             if r['dream'].get('bossName'):
                 snapshot['bossName']='Граф Дракула' if m['variant']=='vampire' and r['dream'].get('bossKind')=='candy' else r['dream']['bossName']
-        if m.get('grave') and m['emerge_until']>now:
-            snapshot.update(grave=m['grave'],emerge=max(0.,min(1.,1-(m['emerge_until']-now)/GRAVE_EMERGENCE)))
+        if m.get('emerge_until',0)>now:
+            snapshot['emerge']=max(0.,min(1.,1-(m['emerge_until']-now)/GRAVE_EMERGENCE))
+            if m.get('grave'):
+                snapshot['grave']=m['grave']
         if m.get('elite'):
             snapshot['elite']=True
         if (strike:=m.get('elite_aim')) is not None:
@@ -1536,18 +1541,21 @@ class Game:
 
     def release_spawn_wave(self,r,live,wave,now):
         collider=arena_block(r)
-        population=defaultdict(int)
-        for m in r['mobs']:
-            population[self.spawn_sector(m['x'],m['y'])]+=1
+        # Planning reserves the room and sector budget. Moving mobs or heroes
+        # cannot invalidate a promised birth position. Walls also respect the
+        # reservation; the collider check is defensive for impossible geometry.
         for z in r.pop('spawn_warnings',[]) or []:
             x,y=z['x'],z['y']
-            sector=self.spawn_sector(x,y)
-            # No instant replacement beside a hero who moved into the warning.
-            if population[sector]>=SPAWN_SECTOR_CAP or collider(x,y,13,r['walls']) or any(math.hypot(x-p['x'],y-p['y'])<SPAWN_FINAL_CLEARANCE for p in live):
+            if collider(x,y,13,r['walls']):
                 continue
             p=min(live,key=lambda q:distance(q,z))
-            r['mobs'].append(self.make_mob(r,p,False,z['wave'],now,placement=z))
-            population[sector]+=1
+            mob=self.make_mob(r,p,False,z['wave'],now,placement=z)
+            mob['spawned_at']=now
+            if distance(p,z)<SPAWN_FINAL_CLEARANCE:
+                # A hero can run into the warning. Give the same harmless,
+                # visibly emerging interval as a grave instead of a surprise hit.
+                mob['emerge_until']=now+GRAVE_EMERGENCE
+            r['mobs'].append(mob)
         r['spawn']=now+wave_interval(r,min(MAX_SCALING_PLAYERS,len(self.members(r))),wave)
 
     def make_mob(self,r,p,is_boss,wave,now,placement=None):
@@ -1814,7 +1822,7 @@ class Game:
         source=m.get('variant') or m['theme']
         zones=[]
         def zone(k,xx,yy,rad,delay,damage,**shape):
-            zones.append(dict(kind=k,x=xx,y=yy,r=rad,start=now,at=now+delay,
+            zones.append(dict(kind=k,x=xx,y=yy,r=rad,start=now,at=now+boss_windup(delay),
                               damage=scaled_boss_damage(r,damage),source=source,**shape))
         if kind=='iceFreeze':
             zone(kind,x,y,c['iceRadius'],c['iceDelay'],12,slow=2.3)
@@ -1871,7 +1879,7 @@ class Game:
         cycle=m['cycle']%3
         m['cycle']+=1
         def zone(kind,x,y,radius,delay,damage,**shape):
-            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=scaled_boss_damage(r,damage),**shape))
+            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+boss_windup(delay),start=now,kind=kind,damage=scaled_boss_damage(r,damage),**shape))
         def beam(kind,q,radius,delay,damage):
             zone(kind,mx,my,radius,delay,damage,a=q,**self.boss_band(r,mx,my,q))
         if m['variant']=='iceking':
@@ -1903,7 +1911,7 @@ class Game:
         cycle=m['cycle']%3
         m['cycle']+=1
         def warning(kind,x,y,radius,delay,damage,**shape):
-            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+delay,start=now,kind=kind,damage=scaled_boss_damage(r,damage),**shape))
+            r['warnings'].append(dict(x=x,y=y,r=radius,at=now+boss_windup(delay),start=now,kind=kind,damage=scaled_boss_damage(r,damage),**shape))
         if cycle==0:
             warning('dragonBreath',mx,my,25,1.65,18,a=a,**self.boss_band(r,mx,my,a))
         elif cycle==1:
@@ -1954,7 +1962,7 @@ class Game:
                 x,y=m['x'],m['y']
             q=a+off
             r['warnings'].append(dict(kind='teacherBeam',x=x,y=y,a=q,r=9,damage=scaled_boss_damage(r,17),
-                                      start=now,at=now+delay,eye=eye,**self.boss_band(r,x,y,q)))
+                                      start=now,at=now+boss_windup(delay),eye=eye,**self.boss_band(r,x,y,q)))
         m['next']=max(z['at'] for z in r['warnings'] if z['kind']=='teacherBeam')+balance_tier(r)['recovery']
 
     def add_warnings(self,r,m,p,now):
@@ -1988,12 +1996,12 @@ class Game:
         cycle=m['cycle']%(4+(len(BOSS_EXTRA_KINDS) if r.get('extended_boss_ui') else 0))
         m['cycle']+=1
         def circle(x,y,rad,delay,kind):
-            r['warnings'].append(dict(x=x,y=y,r=rad,at=now+delay,start=now,kind=kind,damage=scaled_boss_damage(r,16)))
+            r['warnings'].append(dict(x=x,y=y,r=rad,at=now+boss_windup(delay),start=now,kind=kind,damage=scaled_boss_damage(r,16)))
         if cycle==0:
             patterns={'spider':(-.30,0,.30),'bat':(-.38,.38),'snake':(0,.31),'bone':(0,math.pi/2,math.pi,-math.pi/2),'mirror':(-.46,0,.46),'alien':(-.36,0,.36)}
             for offset in patterns[th]:
                 q=a+offset
-                r['warnings'].append(dict(x=m['x'],y=m['y'],r=18,at=now+1.43,start=now,kind='strip',a=q,
+                r['warnings'].append(dict(x=m['x'],y=m['y'],r=18,at=now+boss_windup(1.43),start=now,kind='strip',a=q,
                                           damage=scaled_boss_damage(r,16),**self.boss_band(r,m['x'],m['y'],q)))
         elif cycle==1:
             circle(p['x'],p['y'],48,1.55,'web' if th=='spider' else th)
@@ -2167,7 +2175,7 @@ class Game:
             return
         patrol_flow_budget=[2]
         for m in r['mobs']:
-            if now<max(m.get('emerge_until',0),m.get('frozen_until',0)):
+            if now==m.get('spawned_at') or now<max(m.get('emerge_until',0),m.get('frozen_until',0)):
                 continue
             p=self.pursuit_target(m,live)
             d=distance(p,m)
@@ -2407,6 +2415,8 @@ class Game:
         if any(blocked(xx,yy,4) for xx in (rect[0],rect[0]+w) for yy in (rect[1],rect[1]+h)):
             return False
         if any(hit_rect(m['x'],m['y'],9,rect) for m in r['mobs']):
+            return False
+        if any(hit_rect(z['x'],z['y'],13,rect) for z in r.get('spawn_warnings',[])):
             return False
         wall=dict(id=self.next_id(),x=x,y=y,rect=rect,end=now+spec.get('duration',5)*bonus,kind=kind)
         if kind=='thornWall':
