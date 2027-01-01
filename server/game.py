@@ -21,7 +21,7 @@ from socketserver import ThreadingMixIn
 import threading
 import time
 import unicodedata
-from inventory import ALIEN_GEAR, SCHOOL_GEAR, V2_ITEMS, Inventory, ally_damage_boost, hurt_player, melee
+from inventory import ALIEN_GEAR, SCHOOL_GEAR, V2_ITEMS, Inventory, ally_damage_boost, hurt_player, melee, gear_magic_modifiers
 import sustained
 import skill_tree_v3 as skillv3
 
@@ -29,6 +29,8 @@ WORLD = json.loads(Path(__file__).with_name('world.json').read_text(encoding='ut
 BOUNDS = WORLD['bounds']
 SPAWN = (180, 245)
 DREAMS = WORLD['dreams']
+import difficulty_candidate as difficulty
+PASSIVE_SLOTS_FROM_START = False # independent test/developer override
 DREAM_TIERS = {'spider-dream':1,'bat-dream':2,'snake-dream':3,'bone-dream':4,'mirror-dream':5,'alien-dream':6,'school-dream':7}
 # Legacy player spells use 1.0 combat unit = 25 design HP points.
 # Keep this unit conversion at mob construction; damage, healing, saved
@@ -36,10 +38,10 @@ DREAM_TIERS = {'spider-dream':1,'bat-dream':2,'snake-dream':3,'bone-dream':4,'mi
 BALANCE = WORLD['progressionBalance']
 BALANCE_TIERS = {t['id']: t for t in BALANCE['tiers']}
 def balance_tier(r):
-    return BALANCE_TIERS[r['dream']['id']]
+    key=r['dream']['id'];return {**BALANCE_TIERS[key],**difficulty.tier_override(key)}
 def wave_count(r,party,wave):
     party=max(1,min(10,party))
-    solo=BALANCE['soloCount'][wave-1]
+    solo=balance_tier(r).get('soloCount',BALANCE['soloCount'])[wave-1]
     if party>=5:
         count=wave+1+party
     else:
@@ -646,7 +648,7 @@ class Profiles:
         c=self.conn.execute('SELECT * FROM characters WHERE owner_hash=? AND id=?',(owner,character_id)).fetchone()
         return self.view(c) if c else None
 
-    def create(self,owner,name,school,look,starter_choice=False,tree_version=1):
+    def create(self,owner,name,school,look,starter_choice=False,tree_version=1,initial_inventory=None):
         if self.conn.execute('SELECT count(*) FROM characters WHERE owner_hash=?',(owner,)).fetchone()[0]>=MAX_CHARACTERS:
             return 409,{'error':'character_limit'}
         name_key=unicodedata.normalize('NFKC',name.casefold())
@@ -659,6 +661,8 @@ class Profiles:
         with self.conn:
             self.conn.execute('INSERT INTO characters(id,owner_hash,name,name_key,school,look,ranks,slots,skill_points,starter_choice,skill_tree_version) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                 (cid,owner,name,name_key,school,json.dumps(look),json.dumps(ranks),json.dumps(deck),3 if starter_choice else 0,int(starter_choice),tree_version))
+            if initial_inventory is not None:
+                self.conn.execute('INSERT INTO character_inventory (character_id,contents) VALUES (?,?)', (cid,initial_inventory))
         return 201,{'character':self.read(owner,cid)}
 
     def progress(self,p,xp,level,points,ranks,deck,dream_wins):
@@ -865,7 +869,7 @@ class Game:
         if school not in ('light','dark'):
             return 400,{'error':'school'}
         look=sanitize_look(data.get('look'))
-        return self.profiles.create(owner,name,school,look if look is not None else dict.fromkeys(LOOK_OPTIONS,0),data.get('starterUi')==1,3 if data.get('skillTreeV3Ui')==1 else 1)
+        return self.profiles.create(owner,name,school,look if look is not None else dict.fromkeys(LOOK_OPTIONS,0),data.get('starterUi')==1,3 if data.get('skillTreeV3Ui')==1 else 1, self.inventory.new_character_starter() if data.get('skillTreeV3Ui')==1 else None)
 
     def join(self,data):
         character=None
@@ -879,7 +883,9 @@ class Game:
             character=self.profiles.read(owner,data.get('characterId'))
             if not character:
                 return 404,{'error':'character'}
-            if character['skillTreeVersion']==3 and data.get('skillTreeV3Ui')!=1:
+            if character['skillTreeVersion']==3 and (data.get('skillTreeV3Ui')!=1 or
+                    (any(k in skillv3.NODES and skillv3.NODES[k]['passive'] for k in character['slots'] if isinstance(k,str))
+                     and not (type(data.get('passiveSlotsUi')) is int and data['passiveSlotsUi']==1))):
                 return 409,{'error':'update_required'}
             prior=next(((token,q) for token,q in self.players.items() if q.get('character_id')==character['id']),None)
             if prior:
@@ -895,6 +901,7 @@ class Game:
                     p.update(session_hash=self.profiles.key_hash(data['profileKey']),seen=now,input_at=now,
                              seq=0,mx=0,my=0,vx=0,vy=0,message='reconnected')
                     room=self.rooms[p['room']]
+                    p['passive_slots_ui']=type(data.get('passiveSlotsUi')) is int and data['passiveSlotsUi']==1
                     # An older cached client reconnecting into an active room
                     # cannot display cones/sun geometry. Downgrade safely,
                     # cancel any extended tell, don't hit from unseen shapes.
@@ -940,6 +947,7 @@ class Game:
         p.update(vx=0,vy=0,dream_wins=[],look=sanitize_look(data.get('look')),
                  hazard_ui=type(data.get('hazardUi')) is int and data['hazardUi']==1)
         p['tree_v3']=tree_v3
+        p['passive_slots_ui']=type(data.get('passiveSlotsUi')) is int and data['passiveSlotsUi']==1
         if tree_v3 and progression and character is None:
             p.update(deck=[None]*4,starter_choice=True,points=3,ranks={})
         if character is not None:
@@ -976,6 +984,7 @@ class Game:
         self.players.pop(token,None)
         r=self.rooms.get(p['room'])
         if r:
+            if p.get('tree_v3'):skillv3._cancel_passives(self,p,r,set(p.pop('v3_active_passives',())))
             sustained.drop_owner(r,p['id'])
             if not self.members(r):
                 self.rooms.pop(r['id'],None)
@@ -1005,6 +1014,8 @@ class Game:
                 p['message']='save_failed'
                 return False
         p.update(changes)
+        if p.get('tree_v3') and ('deck' in changes or 'ranks' in changes):
+            skillv3.reconcile_passives(self,p,self.rooms.get(p['room']))
         return True
 
     @staticmethod
@@ -1021,7 +1032,7 @@ class Game:
             if stat!='power' or self.starter_pending(p) or not skillv3.can_learn(p,k):return
             rr=skillv3.rank(p,k)+1; deck=(p['deck']+[None]*4)[:4]
             if rr==1 and not skillv3.NODES[k]['passive']:
-                count=4 if p['dream_wins'] else 3
+                count=4 if PASSIVE_SLOTS_FROM_START or difficulty.slots_from_start() or p['dream_wins'] else 3
                 if None in deck[:count]:deck[deck.index(None)]=k
             self.save_progress(p,points=p['points']-1,ranks={**ranks,k:{'power':rr,'haste':0}},deck=deck);return
         if p['level']<BOOK.get(k,{}).get('minLevel',1):
@@ -1069,19 +1080,28 @@ class Game:
     def loadout(self,p,slots):
         if not p['progression'] or not isinstance(slots,list) or not 1<=len(slots)<=4:
             return
-        if p.get('tree_v3') and not p['dream_wins'] and len(slots)>3 and slots[3] is not None:return
+        if p.get('tree_v3') and not (PASSIVE_SLOTS_FROM_START or difficulty.slots_from_start()) and not p['dream_wins'] and len(slots)>3 and slots[3] is not None:return
         new=[]
         for k in slots:
             if k is None:
                 new.append(None)
             elif (isinstance(k,str) and k not in new and self.spell_allowed(p,k)
-                    and p['ranks'].get(k,{}).get('power',0)>0 and not (p.get('tree_v3') and skillv3.NODES[k]['passive'])):
+                    and p['ranks'].get(k,{}).get('power',0)>0 and not (p.get('tree_v3') and skillv3.NODES[k]['passive'] and not p.get('passive_slots_ui'))):
                 new.append(k)
             else:
                 return
         # Four explicit empty positions are intentional. Keep older compact
         # spell lists, but don't silently interpret a partial empty write.
         if (len(new)==4 or any(new)) and new!=p['deck']:
+            room=self.rooms.get(p['room'])
+            added=bool(p.get('tree_v3') and any(isinstance(k,str) and skillv3.NODES[k]['passive'] and k not in p['deck'] for k in new))
+            # Removing a passive, reordering, active-only updates, town and reward phase remain unblocked.
+            if added and room and not room['completed']:
+                now=self.room_now(room,self.now())
+                if now<p.get('v3_loadout_ready',0):
+                    p['message']='passive_swap_wait';return
+                if self.save_progress(p,deck=new):p['v3_loadout_ready']=now+5
+                return
             self.save_progress(p,deck=new)
 
     @staticmethod
@@ -1162,6 +1182,7 @@ class Game:
                 town=town_arena(p,room)
                 self.inventory.apply(p,room,data,self.room_now(room,now),
                     town.sight if town else arena_sight(room))
+                if p.get('tree_v3') and room:skillv3._refresh_defense(self,room)
         elif p['room'] is None and action=='enter':
             self.enter(p,now)
         elif p['room'] is None and data.get('room') is None:
@@ -1182,6 +1203,8 @@ class Game:
             elif p['hp']>0 and not paused:
                 if action=='cast' and not r['completed']:
                     self.cast(p,r,data,self.room_now(r,now))
+                elif action=='passiveSet' and not r['completed']:
+                    skillv3.set_passive(self,r,p,data.get('spell'),data.get('enabled'))
                 elif action=='upgrade':
                     self.train(p,data)
                 elif action=='starterSkills':
@@ -1212,7 +1235,7 @@ class Game:
         if len(self.rooms)>=MAX_USERS:
             return
         rid=self.next_id()
-        r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+15,drops=[],boss=False,kills=0,walls=[],orbs=[],hazards=[],hazard_index=0,hazard_at=0,
+        r=dict(id=rid,dream=d,start=now,mobs=[],warnings=[],fx=[],spawn=now+2.8,med=now+difficulty.tier_override(d['id']).get('medFirst',15),drops=[],boss=False,kills=0,walls=[],orbs=[],hazards=[],hazard_index=0,hazard_at=0,
                hazard_ui=all(q['hazard_ui'] for q in peers),reward_ui=all(q['reward_ui'] for q in peers),completed=False,
                pause_ui=all(q['pause_ui'] for q in peers),ranged_ui=all(q.get('ranged_ui') for q in peers),paused_at=None,paused_total=0.,resumed_at=now,
                loot_tier=DREAM_TIERS.get(d['id'],0) if all(q['loot_ui'] for q in peers) else 0,
@@ -1235,6 +1258,9 @@ class Game:
                 q.update(x=d['x'],y=d['y'])
 
     def leave_dream(self,p,r,reason):
+        if p.get('tree_v3'):
+            old=set(p.pop('v3_active_passives',()))
+            skillv3._cancel_passives(self,p,r,old)
         skillv3.reset_player(p)
         sustained.drop_owner(r,p['id'])
         if r.get('snowstorms'):
@@ -1317,6 +1343,11 @@ class Game:
         snap['me']['frostArmor']=max(0,p.get('frost_armor_until',0)-now)
         snap['starterChoice']=bool(p.get('starter_choice'));snap['skillTreeVersion']=3 if p.get('tree_v3') else 1
         snap['dreamWins']=p.get('dream_wins',[])[:]
+        if p.get('tree_v3'):
+            snap['activePassives']=skillv3.active_passives(p)
+            snap['me']['magicModifiers']=gear_magic_modifiers(p,r)
+            snap['passiveSwapWait']=max(0,p.get('v3_loadout_ready',0)-now) if r and not r['completed'] else 0
+            snap['passiveSlotsFromStart']=PASSIVE_SLOTS_FROM_START or difficulty.slots_from_start()
         p['message']=None
         if p.get('character_id'):
             snap['me'].update(characterId=p['character_id'],school=p['side'],equipment=self.inventory.equipment(p,p['loot_ui'],p['expansion_ui'],p['school_ui'],p['gear_v2_ui']))
@@ -1340,7 +1371,7 @@ class Game:
               effects=[f for f in r['fx'] if (f.get('gear') not in ALIEN_GEAR or (p['expansion_ui'] and p['loot_ui']))
                        and (f.get('gear') not in SCHOOL_GEAR or (p['school_ui'] and p['loot_ui']))
                        and (f.get('gear') not in V2_ITEMS or (p['gear_v2_ui'] and p['loot_ui']))],drops=[{'x':d['x'],'y':d['y']} for d in r['drops']],
-              walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now),kind=w.get('kind','stoneWall')) for w in r['walls'] if w['end']>now],
+              walls=[dict(id=w['id'],x=w['rect'][0],y=w['rect'][1],w=w['rect'][2],h=w['rect'][3],remaining=max(0,w['end']-now),kind=w.get('kind','stoneWall'),**({'vfxSkill':w['vfxSkill']} if w.get('vfxSkill') else {})) for w in r['walls'] if w['end']>now],
               orbs=[{k:o[k] for k in ('id','x','y')} for o in r['orbs']],
               hazards=[dict(id=h['id'],x=h['x'],y=h['y'],r=h['r'],kind=h['kind'],start=h['start']-r['start'],end=h['end']-r['start']) for h in r['hazards'] if h['end']>now],
               magicZones=sustained.zones(r,now)+[
@@ -1350,6 +1381,7 @@ class Game:
             if p.get('tree_v3'):
                 snap['room']['skillV3Zones']=skillv3.zones(r,now)
                 snap['room']['skillV3Actors']=skillv3.actors(r,peers,now)
+                snap['room']['skillV3Visuals']=skillv3.visuals(r,now)
             else:
                 snap['room']['effects']=[f for f in snap['room']['effects'] if f.get('spell') not in skillv3.NODES]
             if r.get('shots'):
@@ -1690,7 +1722,7 @@ class Game:
                     xx,yy=p['x']-o['x'],p['y']-o['y']
                     if p.get('id') not in o['hit'] and 0<=xx*o['vx']+yy*o['vy']<=length and abs(yy*o['vx']-xx*o['vy'])<=12 and p['hp']>0:
                         o['hit'].add(p.get('id'))
-                        if p['inv']<=now and p['shield']<=now:p.update(hp=hurt_player(p,o['damage'],'fire' if o.get('kind')=='beam' else 'ice' if o.get('theme')=='bone' else None),inv=now+.65)
+                        if p['inv']<=now and p['shield']<=now:p.update(hp=self.hurt_player_visual(r,p,o['damage'],now,'fire' if o.get('kind')=='beam' else 'ice' if o.get('theme')=='bone' else None),inv=now+.65)
                 if o['ticks']>0:waiting.append(o)
                 continue
             dx,dy=o['vx']*age,o['vy']*age
@@ -1705,7 +1737,7 @@ class Game:
                 chosen=next((p for p in live if p['hp']>0 and distance(o,p)<=13),None)
                 if chosen is not None:
                     if chosen['inv']<=now and chosen['shield']<=now:
-                        chosen.update(hp=hurt_player(chosen,o['damage'],'fire' if o.get('theme')=='bone' else None),inv=now+.65)
+                        chosen.update(hp=self.hurt_player_visual(r,chosen,o['damage'],now,'fire' if o.get('theme')=='bone' else None),inv=now+.65)
                         if o['theme']=='spider':
                             chosen['slow_until']=max(chosen.get('slow_until',0),now+1.1)
                     stopped=True
@@ -1735,7 +1767,7 @@ class Game:
                         choices.append(q)
                 if choices:
                     q=min(choices,key=lambda q:distance(q,m))
-                    if q['inv']<=now and q['shield']<=now:q.update(hp=hurt_player(q,8+wave+balance_tier(r)['damage']),inv=now+.84)
+                    if q['inv']<=now and q['shield']<=now:q.update(hp=self.hurt_player_visual(r,q,8+wave+balance_tier(r)['damage'],now),inv=now+.84)
                 m['swing']=(aim[0],aim[1],now+MOB_ANIMATION_SWING)
             return True
         if d<=26 and seeing and now>=m.get('elite_ready',0):
@@ -2014,7 +2046,7 @@ class Game:
             for p in live:
                 if (p['hp']>0 and h['ready'].get(p['id'],0)<=now and p['inv']<=now and p['shield']<=now
                         and distance(p,h)<=h['r'] and line_of_sight(h['x'],h['y'],p['x'],p['y'],r['walls'])):
-                    p.update(hp=hurt_player(p,6),inv=now+.40)
+                    p.update(hp=self.hurt_player_visual(r,p,6,now),inv=now+.40)
                     h['ready'][p['id']]=now+1.
 
     def combat(self,r,now,dt):
@@ -2069,13 +2101,13 @@ class Game:
             x,y=free_near(p['x'],p['y'],self.rng,48,115,collider=blocked,
                           visible=line_of_sight if r.get('arena') else None)
             r['drops'].append(dict(x=x,y=y,end=now+20))
-            r['med']=now+16
+            r['med']=now+balance_tier(r).get('medInterval',16)
         r['fx']=[f for f in r['fx'] if f['at']+.85>elapsed]
         r['drops']=[d for d in r['drops'] if d['end']>now]
         for d in r['drops'][:]:
             p=next((p for p in live if p['hp']<100 and distance(p,d)<22),None)
             if p:
-                p['hp']=min(100,p['hp']+22);r['drops'].remove(d)
+                p['hp']=min(100,p['hp']+balance_tier(r).get('medHeal',22));r['drops'].remove(d)
         for z in r['warnings'][:]:
             if now<z['at']:
                 continue
@@ -2112,7 +2144,7 @@ class Game:
                             continue
                     elif not line_of_sight(z['x'],z['y'],p['x'],p['y'],walls):
                         continue
-                    p.update(hp=hurt_player(p,z['damage'],'ice' if z['kind'].startswith('ice') else 'fire' if z['kind'].startswith('dragon') else None),inv=now+.72)
+                    p.update(hp=self.hurt_player_visual(r,p,z['damage'],now,'ice' if z['kind'].startswith('ice') else 'fire' if z['kind'].startswith('dragon') else None),inv=now+.72)
                     if z.get('slow'):
                         p['slow_until']=max(p.get('slow_until',0),now+z['slow'])
             r['warnings'].remove(z)
@@ -2165,7 +2197,7 @@ class Game:
                         self.add_warnings(r,m,p,now)
                         continue
             goal,patrol=(p,False) if m['boss'] else self.pursuit(r,m,p,d,seeing,now,blocked,line_of_sight)
-            decoy=next((z for z in r.get('v3_decoys',[]) if not m['boss'] and distance(z,m)<168 and line_of_sight(m['x'],m['y'],z['x'],z['y'],r['walls'])),None)
+            decoy=next((z for z in r.get('v3_decoys',[]) if not m['boss'] and distance(z,m)<z.get('radius',168) and line_of_sight(m['x'],m['y'],z['x'],z['y'],r['walls'])),None)
             if decoy:goal,patrol=decoy,True
             if m.get('ranged') and (m.get('ranged_fire',(0,0,0))[2]>now or not patrol or m.get('ranged_aim')) and self.ranged_turn(r,m,p,d,seeing,now,wave):
                 continue
@@ -2186,7 +2218,7 @@ class Game:
                     move(m,-dy*speed*sign,dx*speed*sign,7,r['walls'],blocked)
             if not m['boss'] and not (m.get('elite') and r.get('approved_art_ui')) and not patrol and d<22 and seeing and p['inv']<=now and p['shield']<=now:
                 m['swing']=(p['x'],p['y'],now+MOB_ANIMATION_SWING)
-                p.update(hp=hurt_player(p,6+wave+balance_tier(r)['damage']+(2 if m.get('elite') else 0)),inv=now+.84)
+                p.update(hp=self.hurt_player_visual(r,p,6+wave+balance_tier(r)['damage']+(2 if m.get('elite') else 0),now),inv=now+.84)
         # The boss gets first choice of each telegraph window. Do not schedule
         # a weather warning over a boss warning or another weather warning.
         if (r['dream']['theme']=='bone' and r['hazard_ui'] and wave>=4 and now>=r['hazard_at']
@@ -2280,7 +2312,24 @@ class Game:
                 break
             m.update(x=x,y=y)
 
-    def damage_mobs(self,p,r,targets,amount,slow,now,*,life_fraction=0,life_cap=0,freeze=0,push=None):
+    def hurt_player_visual(self,r,p,amount,now,element=None):
+        # Render-only event when an activated elemental resistance is actually used.
+        # HP, absorption, and existing invincibility are still handled by hurt_player.
+        previously=p['hp']
+        active=p.get('v3_active_resist',(0,0))
+        other=max(p.get('v3_team_resist',0),active[0] if active[1]>p.get('v3_now',0) else 0)
+        resist=p.get('v3_resist_map',{}).get(element,0)
+        result=hurt_player(p,amount,element)
+        k={'fire':'fire:ash','ice':'ice:shell'}.get(element)
+        if previously>0 and amount>0 and k and skillv3.passive_rank(p,k)>0 and resist>other:
+            from inventory import armor_points
+            cap=skillv3.PASSIVE_BALANCE['maxCombinedReduction'] if skillv3.PASSIVE_REBALANCE else 100
+            armor=armor_points(p) if skillv3.PASSIVE_REBALANCE else 0
+            if min(cap,resist+armor)>min(cap,other+armor):
+                skillv3._visual_once(r,p,k,now,.36)
+        return result
+
+    def damage_mobs(self,p,r,targets,amount,slow,now,*,life_fraction=0,life_cap=0,freeze=0,push=None,autonomous=False):
         if r['completed'] or r['id'] not in self.rooms:
             return 0
         power=1+ally_damage_boost(p,r,self.members(r),arena_sight(r),self.now()) if r.get('gear_v2_ui') else 1
@@ -2292,11 +2341,19 @@ class Game:
                 continue
             if slow:
                 m['slow']=max(m['slow'],now+slow)
-            mul,extra=skillv3.damage_multiplier(self,r,p,m,now,v3_context) if v3_context is not None else (1,0)
-            damage=max(0,(amount(i)*mul+extra)*power)
+            combined=skillv3.PASSIVE_REBALANCE and v3_context is not None
+            mul,extra=skillv3.damage_multiplier(self,r,p,m,now,v3_context,(power-1)*100 if combined else 0) if v3_context is not None else (1,0)
+            damage=max(0,(amount(i)*mul+extra)*(1 if combined else power))
+            if autonomous:damage=skillv3.limit_autonomous(p,m,damage,now)
             removed=min(max(0,m['hp']),damage)
+            low_before=bool(v3_context is not None and m['hp']<m['max']/3)
             m['hp']-=damage
+            hp_before=p['hp']
             skillv3.damage_passives(p,removed,now)
+            if removed and low_before and v3_context and v3_context[0]>0 and skillv3.passive_rank(p,'dark:pulse'):
+                skillv3._visual_once(r,p,'dark:pulse',now,.36)
+            if p['hp']>hp_before and skillv3.passive_rank(p,'dark:hunger'):
+                skillv3._visual_once(r,p,'dark:hunger',now,.36)
             if m['hp']>0:
                 if push:
                     self.push_mob(r,m,*push)

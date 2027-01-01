@@ -87,6 +87,20 @@ def room_reward_kind(room,rng):
 def can_use_tier(tier,p):
     return (tier!=6 or p.get('expansion_ui')) and (tier!=7 or p.get('school_ui'))
 
+def gear_magic_modifiers(p,room=None):
+    # Existing item IDs and inventory records unchanged; deterministic definition affixes.
+    # Wand changes spell targeting/placement reach; hat changes effect radius only.
+    result={'rangePct':0,'radiusPct':0}
+    if not p.get('tree_v3') or p.get('hp',0)<=0 or not p.get('loot_ui') or not p.get('gear_v2_ui') or (room and not room.get('gear_v2_ui')):return result
+    for slot,gear in (p.get('item_inventory') or {}).get('equipped',{}).items():
+        if not gear or slot not in SLOTS:continue
+        item=V2_ITEMS.get(gear['kind'])
+        if not item or item['slot']!=slot:continue
+        affixes=item.get('magicAffixes',{})
+        for key in result:result[key]+=max(0,affixes.get(key,0))
+    result['rangePct']=min(35,result['rangePct']);result['radiusPct']=min(25,result['radiusPct'])
+    return result
+
 def armor_points(p):
     inv=p.get('item_inventory')
     if not inv or not p.get('loot_ui'):
@@ -111,6 +125,13 @@ def hurt_player(p, amount, element=None):
         p['v3_last_hit']=now
         active=p.get('v3_active_resist',(0,0))
         reduction=max(p.get('v3_team_resist',0),active[0] if active[1]>now else 0,p.get('v3_resist_map',{}).get(element,0))
+        import skill_tree_v3
+        if p.get('tree_v3') and skill_tree_v3.PASSIVE_REBALANCE:
+            reduction=min(skill_tree_v3.PASSIVE_BALANCE['maxCombinedReduction'],reduction+armor_points(p))
+            amount*=1-reduction/100
+            if p.get('v3_shield_until',0)>now:
+                absorbed=min(amount,p.get('v3_shield',0));p['v3_shield']-=absorbed;amount-=absorbed
+            return max(0,round(p['hp']-amount,6))
         amount*=1-reduction/100
         if p.get('v3_shield_until',0)>now:
             absorbed=min(amount,p.get('v3_shield',0));p['v3_shield']-=absorbed;amount-=absorbed
@@ -154,6 +175,15 @@ class Inventory:
                     character_id TEXT PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
                     contents TEXT NOT NULL
                 )""")
+
+    @staticmethod
+    def new_character_starter():
+        import difficulty_candidate as difficulty
+        if not difficulty.equip_new_starter():
+            return None
+        state = _empty()
+        state['equipped']['hand'] = state['bag'].pop()
+        return json.dumps(state, separators=(',', ':'))
 
     def load(self, p):
         if self.conn is None or not p.get('character_id'):
@@ -379,6 +409,9 @@ def _passive_strikes(game, room, p, equipped, now, sight):
             continue
         if not area:
             targets=targets[:1]
+        elif p.get('tree_v3'):
+            import skill_tree_v3
+            if skill_tree_v3.PASSIVE_REBALANCE:targets=targets[:skill_tree_v3.PASSIVE_BALANCE['maxAutonomousTargets']]
         times[slot]=now+cooldown
         damage=round(base+(strength-minimum)*increment,3)
         if len(room['fx'])<80:
@@ -388,7 +421,7 @@ def _passive_strikes(game, room, p, equipped, now, sight):
             x,y=(p['x'],p['y']) if area else points[0]
             room['fx'].append(dict(id=game.next_id(),spell='gear-pulse',actorId=p['id'],gear=kind,
                 element=element,x=x,y=y,ox=p['x'],oy=p['y'],at=now-room['start'],radius=radius,points=points))
-        game.damage_mobs(p,room,targets,lambda _:damage,.55 if element=='ice' else 0,now)
+        game.damage_mobs(p,room,targets,lambda _:damage,.55 if element=='ice' else 0,now,autonomous=True)
 
 def _v2_player(p,room,real_now):
     return (p['room']==room['id'] and p['hp']>0 and p.get('gear_v2_ui') and p.get('loot_ui')
@@ -444,12 +477,33 @@ def _new_passives(game,room,p,equipped,live,now,sight):
             lock=room.setdefault('gear_heal_lock',{})
             nearby=_near_players(p,live,room,radius,sight,clock) if radius else [p]
             allies=[q for q in nearby if q['hp']<100 and lock.get(q['id'],0)<=now]
+            # For V3 party members choose the strongest ready gear heal per recipient,
+            # not the first player or slot visited by the tick loop. Never sum pulses.
+            import skill_tree_v3
+            if skill_tree_v3.PASSIVE_REBALANCE:
+                def strongest(recipient):
+                    candidates=[]
+                    for owner in live:
+                        if not _v2_player(owner,room,clock):continue
+                        state=owner.get('item_inventory') or {}
+                        owner_times=room.get('gear_cooldowns',{}).get(owner['id'],{})
+                        for other_slot,other_gear in state.get('equipped',{}).items():
+                            _,other=_v2_passive(other_gear,other_slot)
+                            if not other or not other.get('healing') or owner_times.get(other_slot,0)>now:continue
+                            reach=max(0,min(160,other['radius']))
+                            if recipient is owner or (reach and _near(owner,recipient,reach) and sight(owner['x'],owner['y'],recipient['x'],recipient['y'],room['walls'])):
+                                candidates.append((other['healing'],-owner['id'],other_slot))
+                    return max(candidates,default=(0,0,''))[1:]==(-p['id'],slot)
+                allies=[q for q in allies if not q.get('tree_v3') or strongest(q)]
             if not allies:
                 continue
             healed=0.
             for q in allies:
                 before=q['hp']
-                q['hp']=min(100,before+healing)
+                if q.get('tree_v3'):
+                    import skill_tree_v3
+                    skill_tree_v3.passive_heal(q,healing,now)
+                else:q['hp']=min(100,before+healing)
                 healed+=q['hp']-before
                 lock[q['id']]=now+4.9
             times[slot]=now+cooldown
@@ -466,9 +520,12 @@ def _new_passives(game,room,p,equipped,live,now,sight):
                 continue
             if spec.get('target')=='nearest':
                 targets=targets[:1]
+            elif p.get('tree_v3'):
+                import skill_tree_v3
+                if skill_tree_v3.PASSIVE_REBALANCE:targets=targets[:skill_tree_v3.PASSIVE_BALANCE['maxAutonomousTargets']]
             times[slot]=now+cooldown
             _v2_effect(game,room,p,item,now,radius,'damage',targets)
-            game.damage_mobs(p,room,targets,lambda _:spec['damage'],spec.get('slow') or 0.,now)
+            game.damage_mobs(p,room,targets,lambda _:spec['damage'],spec.get('slow') or 0.,now,autonomous=True)
 
 def melee(game, room, live, now, sight):
     for p in live:
