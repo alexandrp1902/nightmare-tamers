@@ -18,12 +18,12 @@ with g.cond:
  r.update(spawn=1e9,med=1e9,hazard_at=1e9)
  def mob(theme='bone',elite=False,boss=False,x=x+53,y=y):
   m=g.make_mob(r,p,boss,1,clock[0]);m.update(theme=theme,boss=boss,x=x,y=y,elite=elite,ranged=False,hp=10,max=10);m.pop('emerge_until',None);m.pop('grave',None);return m
- for theme in ('bone','zombie','skeleton'):
+ for theme in ('bone','zombie','skeleton','mirror','alien'):
   assert mob_body_radius(mob(theme))==10.5
   assert mob_body_scale(mob(theme))==1.5
   assert mob_body_radius(mob(theme,True))==7
   assert mob_body_radius(mob(theme,False,True))==7
- assert all(mob_body_radius(mob(z))==7 for z in ('spider','bat','snake','book','ghost','alien'))
+ assert all(mob_body_radius(mob(z))==7 for z in ('spider','bat','snake','book','ghost','hand'))
  assert spawn_body_pad(r)==3.5 and boss_windup(6,r)==6 and boss_windup(6)==4
  # Active ordinary body is hittable at an edge that an elite/boss isn't.
  ordinary,zombie,elite,boss=mob(),mob('zombie'),mob(elite=True),mob(boss=True)
@@ -44,4 +44,22 @@ with g.cond:
  marks={(z['x'],z['y']) for z in r['spawn_warnings']}
  assert all(not arena_block(r)(xx,yy,16.5,r['walls']) for xx,yy in marks)
  g.release_spawn_wave(r,[p],1,r['spawn']);assert {(m['x'],m['y']) for m in r['mobs']}==marks
-print('PASS exact 1.5 ordinary skeleton/zombie/imp bodies, unaffected boss/elite, V3/gear edge targeting, contact, wall push, reserved valid spawn and original T4 boss tell')
+# Actual later rounds reserve the same full grown footprint, not just T4.
+for theme in ('mirror','alien'):
+ d=next(d for d in DREAMS if d['theme']==theme)
+ g=Game(clock=lambda:clock[0],rng=random.Random(17))
+ with g.cond:
+  _,j=g.join(dict(approvedArtUi=1,bossUi=1,expansionUi=1,rangedUi=1))
+  p=g.players[j['token']];p.update(x=d['x'],y=d['y']);g.enter(p,clock[0]);r=g.rooms[p['room']]
+  p.update(x=x,y=y,hp=100);r['med']=1e9
+  assert spawn_body_pad(r)==3.5
+  r['spawn']=clock[0]+1.5;g.prepare_spawn_wave(r,[p],1,1,clock[0]);assert r['spawn_warnings']
+  marks={(z['x'],z['y']) for z in r['spawn_warnings']}
+  assert all(not arena_block(r)(xx,yy,16.5,r['walls']) for xx,yy in marks)
+  g.release_spawn_wave(r,[p],1,r['spawn'])
+  assert {(m['x'],m['y']) for m in r['mobs']}==marks
+  assert all(mob_body_radius(m)==10.5 for m in r['mobs'])
+  for m in r['mobs']:
+   before=(m['hp'],m['max'],m['s'])
+   assert mob_body_radius(m)==10.5 and (m['hp'],m['max'],m['s'])==before
+print('PASS exact 1.5 ordinary skeleton/zombie/imp, mirror/footballer, alien bodies, unaffected boss/elite, V3/gear edge targeting, contact, wall push, reserved spawn in T4–6 and original T4 boss tell')

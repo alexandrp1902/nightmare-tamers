@@ -394,7 +394,7 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <script src="./enemy-rig.js?v=2" defer></script>
 <script src="./enemy-image-art.js" defer></script>
 <script src="./mob-frame-art.js?v=1" defer></script>
-<script src="./winter-nightmare-art.js?v=1" defer></script>
+<script src="./winter-nightmare-art.js?v=2" defer></script>
 <script src="./approved-art/manifest.js" defer></script>
 <script src="./approved-art/bosses/gait.js" defer></script>
 <script src="./approved-art/capture-legacy.js" defer></script>
@@ -1794,10 +1794,10 @@ function soloEliteTurn(m,d,seeing){
  return false;
 }
 // Match the authoritative body geometry (not spell ranges or stats).
-function mobBodyScale(m){return !m.boss&&!m.elite&&['bone','zombie','skeleton'].includes(m.theme)?1.5:1}
+function mobBodyScale(m){return !m.boss&&!m.elite&&['bone','zombie','skeleton','mirror','alien'].includes(m.theme)?1.5:1}
 function mobBodyRadius(m){return 7*mobBodyScale(m)}
 function mobHitPad(m){return mobBodyRadius(m)-7}
-function spawnBodyPad(){return dreamInfo().theme==='bone'?3.5:0}
+function spawnBodyPad(){return ['bone','mirror','alien'].includes(dreamInfo().theme)?3.5:0}
 function dreamMob(x,y){
  const d=dreamInfo(),type=d.theme==='school'?(Math.random()<.32?'ghost':'book'):d.theme==='bat'&&wave>=2&&Math.random()<.29?'hand':d.theme==='bone'&&wave>=3&&Math.random()<.24?'zombie':d.theme;
  const {hp:roleHP,ranged,elite}=soloRole(wave),hp=roleHP+(type==='zombie'?1:0);

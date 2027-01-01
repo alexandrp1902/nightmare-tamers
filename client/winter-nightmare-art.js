@@ -6,9 +6,9 @@ const CELL_W=256,CELL_H=112,STRIDE=7;
 const src=root.document.currentScript?.src||root.document.baseURI;
 let atlas=null;
 function warm(){
- if(!atlas&&src){atlas=new root.Image();atlas.src=new URL('winter-snow-atlas-v1.png',src).href;}
+ if(!atlas&&src){atlas=new root.Image();atlas.src=new URL('winter-snow-atlas-v1.png?v=2',src).href;}
 }
-const ready=()=>!!(atlas?.complete&&atlas.naturalWidth===1024&&atlas.naturalHeight===448);
+const ready=()=>!!(atlas?.complete&&atlas.naturalWidth===1024&&atlas.naturalHeight===704);
 const H_ROADS=[[-499,-443,0],[211,279,1],[750,806,2],[1052,1108,3]];
 const V_ROADS=[[-274,-221,4],[139,239,5],[550,603,6]];
 let mapKey=null,scene=null;
@@ -45,7 +45,7 @@ function assemble(bounds,interiors,solid){
     const at=near+sign*(1+(rnd>>>23)%9),h=21+(rnd>>>18)%12;
     if(!others.some(([l,r])=>pos+span*.43>l-7&&pos-span*.43<r+7)){
      const cel=rnd%4;
-     place(dir?at:pos,dir?pos:at,span,h,dir,cel,.73+(rnd>>>27)*.007,0);
+     place(dir?at:pos,dir?pos:at,span,h,dir,cel,.81+(rnd>>>27)*.004,0);
      // Swept fragments just inside the curb leave the traffic lane visible.
      if(rnd%3===1)place(dir?near-sign*12:pos+13,dir?pos+13:near-sign*12,
                             23+(rnd>>>12)%24,12+(rnd>>>23)%8,dir,8+cel,.51,1);
@@ -59,14 +59,18 @@ function assemble(bounds,interiors,solid){
  curb(-51,-17,7,0,bounds.l,139,V_ROADS);
  curb(470,506,8,0,bounds.l,139,V_ROADS);
  // Uneven, separately planted garden patches; no camera-relative tiling.
- for(let j=0,y=bounds.u+39;y<bounds.d-20;j++,y+=77){
-  for(let i=0,x=bounds.l+49;x<bounds.r-32;i++,x+=105){
+ for(let j=0,y=bounds.u+39;y<bounds.d-20;j++,y+=71){
+  for(let i=0,x=bounds.l+49;x<bounds.r-32;i++,x+=95){
    const rnd=hash(i+43,j+219);
-   if(rnd%7<2)continue;
+   if(rnd%7<1)continue;
    const dx=x+(rnd>>>7)%67-33,dy=y+(rnd>>>17)%45-22;
    const w=44+(rnd>>>12)%63,h=27+(rnd>>>21)%18;
    if(insideRoad(dx,dy,Math.max(17,w*.18)))continue;
-   place(dx,dy,w,h,0,4+rnd%4,.60+(rnd>>>26)*.003,1);
+   place(dx,dy,w,h,0,4+rnd%4,.73+(rnd>>>26)*.002,1);
+   if(rnd%5<2){
+    const sx=dx+(rnd%2?1:-1)*(w*.31+5),sy=dy+(rnd%3?1:-1)*(h*.53+3);
+    if(!insideRoad(sx,sy,12))place(sx,sy,19+(rnd>>>9)%24,13+(rnd>>>19)%9,0,8+rnd%4,.54,1);
+   }
   }
  }
  return Float32Array.from(entries);
@@ -75,9 +79,10 @@ function stamp(g,x,y,w,h,dir,cel,alpha){
  g.globalAlpha=alpha;
  const sx=(cel%4)*CELL_W,sy=(cel>>2)*CELL_H;
  if(dir){
-  g.save();g.translate(x,y);g.rotate(Math.PI/2);
-  g.drawImage(atlas,sx,sy,CELL_W,CELL_H,-w/2,-h/2,w,h);
-  g.restore();
+  // Separate upright-map footprint cels: same top-left lighting and low
+  // horizontal ground relief; never rotate a sideways snowbank.
+  const i=cel>=8?4+cel%4:cel%4;
+  g.drawImage(atlas,i*112,448,112,256,x-h/2,y-w/2,h,w);
  }else g.drawImage(atlas,sx,sy,CELL_W,CELL_H,x-w/2,y-h/2,w,h);
 }
 function paintGround(g,cam,bounds,interiors,solid){

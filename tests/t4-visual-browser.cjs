@@ -7,7 +7,7 @@ const edge=spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
  await ev("starterDraft=['fire:spark','ice:frost','light:spark'];applyStarterDraft()");await until('!starterPending()&&skillPoints===0');assert.deepEqual(await ev('slots'),['fire:spark','ice:frost','light:spark',null]);assert.equal(await ev('Object.values(ranks).every(r=>r.power===1&&r.haste===0)'),true);
  assert.equal(await ev('V3 && NightmareDifficultyCandidateV1.tier.bossHP'),500);assert.equal(await ev('v3SlotLimit()'),4);assert.equal(await ev('NightmareVfxV3.spriteCount()'),31);await ev('closeTree();openTree()');await until("document.querySelectorAll('.v3-talent').length===20");assert.equal(await ev("branch='fire';treeDetail='fire:rift';renderTree();document.querySelector('#talentDetails .skill-node').disabled"),true);
  const res=await ev('({protocol:net.s.skillTreeVersion,points:skillPoints,ranks:Object.keys(ranks),playerId:net.s.me.id,state:mode,view:innerWidth})');console.log(JSON.stringify(res));assert.deepEqual(errors,[]);await cdp('Page.navigate',{url:'http://127.0.0.1:5200/'});await until("document.readyState==='complete'&&!!globalThis.NightmareSkillV3Runtime&&typeof launchCreator==='function'");await ev('launchCreator(300,true)');await until('treeOpen&&starterPending()');assert.equal(await ev('!!net'),false);assert.equal(await ev('skillPoints'),3);assert.equal(await ev('v3SlotLimit()'),4);await ev("starterDraft=['fire:spark','ice:frost','light:spark'];applyStarterDraft()");await until('!starterPending()&&skillPoints===0');assert.deepEqual(await ev('slots'),['fire:spark','ice:frost','light:spark',null]);assert.deepEqual(errors,[]);
- await ev("closeTree();activeDream=dreamSites.find(d=>d.id==='bone-dream');twilight=1;warmStageArt('bone')");
+ await ev("closeTree();activeDream=dreamSites.find(d=>d.id==='bone-dream');twilight=1;warmStageArt('bone');warmStageArt('mirror');warmStageArt('alien')");
  await until("NightmareWinterArt?.ready()&&!!NightmareFrameMobs");
  await sleep(500);
  const result=await ev(String.raw`(()=>{ 
@@ -23,7 +23,8 @@ const edge=spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
    const sizes=[],original=mobVisualScale;
    function box(m,scale){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);mobVisualScale=()=>scale;paintOrdinaryFrame(m,m.theme);mobVisualScale=original;
     const p=ctx.getImageData(40,45,120,145).data;let l=120,r=0,u=145,d=0;for(let y=0;y<145;y++)for(let x=0;x<120;x++){let i=(y*120+x)*4;if(p[i+3]>32){l=Math.min(l,x);r=Math.max(r,x+1);u=Math.min(u,y);d=Math.max(d,y+1);}}ctx.restore();return {w:r-l,h:d-u,foot:d};}
-   for(const [name,ranged,elite] of [['bone',false,false],['zombie',false,false],['bone',true,false],['bone',false,true],['spider',false,false]]){
+   for(const [name,ranged,elite,stage] of [['bone',false,false,'bone'],['zombie',false,false,'bone'],['bone',true,false,'bone'],['bone',false,true,'bone'],['spider',false,false,'spider'],['mirror',false,false,'mirror'],['mirror',true,false,'mirror'],['mirror',false,true,'mirror'],['alien',false,false,'alien'],['alien',true,false,'alien'],['alien',false,true,'alien']]){
+    activeDream=dreamSites.find(d=>d.theme===stage);
     const m=actor(name,ranged,elite),sc=mobBodyScale(m),before=box({...m,art:{...m.art}},1),after=box({...m,art:{...m.art}},sc);
     const ratio=after.h/before.h;if(Math.abs(ratio-sc)>.12||before.h<10||before.w<10||Math.abs(before.foot-after.foot)>8)throw Error('size/pivot '+JSON.stringify({name,ranged,elite,sc,before,after}));
     sizes.push({name,ranged,elite,sc,before,after});
