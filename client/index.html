@@ -398,7 +398,8 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <section id="screenHelp" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden><div class="card"><button id="closeHelp" aria-label="Закрыть подсказку">×</button><h2 id="helpTitle">Как убрать панели браузера</h2><p>Этот браузер не позволяет скрыть свои панели кнопкой игры.</p><p><strong>На iPhone:</strong> открой игру в Safari → «Поделиться» → «На экран „Домой“». Оставь включённым «Открыть как веб-приложение», если этот переключатель есть. После этого запускай игру с иконки.</p><button class="action" id="continueScreen">Продолжить здесь</button></div></section>
 </main>
 <script src="./boss-art.js?v=5" defer></script>
-<script src="./school-art.js?v=2" defer></script>
+<script src="./nightmare-environment-art.js?v=4" defer></script>
+<script src="./school-art.js?v=3" defer></script>
 <script src="./enemy-rig.js?v=2" defer></script>
 <script src="./enemy-image-art.js" defer></script>
 <script src="./mob-frame-art.js?v=1" defer></script>
@@ -415,7 +416,7 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <script src="./town-rig.js" defer></script>
 <script src="./town-layout-v3.js?v=1" defer></script>
 <script src="./holiday-town-assets.js?v=7" defer></script>
-<script src="./holiday-town-art.js?v=9" defer></script>
+<script src="./holiday-town-art.js?v=11" defer></script>
 <script src="./nightmare-music.js?v=1" defer></script>
 <script src="./nightmare-sfx.js?v=3" defer></script>
 <script src="./nightmare-audio.js?v=4" defer></script>
@@ -1940,6 +1941,7 @@ const directionArt=(dx,dy)=>Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>
 const stageArt={spider:['spider'],bat:['bat','hand'],snake:['snake'],bone:['bone','zombie'],alien:['alien'],mirror:['mirror'],school:['book','ghost']};
 const MOB_STRIDE={spider:18,hand:18,bat:18,book:18,ghost:22,snake:22,vampire:22,bone:22,zombie:22,mirror:22,alien:22};
 function warmStageArt(theme){
+ globalThis.NightmareEnvironment?.warm(theme);
  if(theme==='bone')globalThis.NightmareWinterArt?.warm();
  globalThis.NightmareApprovedArt?.warm(theme);
  const frames=globalThis.NightmareFrameMobs;
@@ -2168,25 +2170,28 @@ function houseFlame(x,y,size,seed){
  oval(x,y-1.6,size*.079,size*.19,'#fff4b7');
 }
 function paintBurningCity(){
+ const ambient=globalThis.NightmareEnvironment?.fire();
  const indoors=buildingAt(player.x,player.y);
  for(const o of interiors){
   if(o.x+o.w<cam.x-30||o.y+o.h<cam.y-30||o.x>cam.x+cam.span+30||o.y>cam.y+cam.high+30)continue;
   const inside=o===indoors,seed=o.x*.013+o.y*.024,y=o.y+(inside?14:Math.min(o.h*.27,46));
-  if(!inside){
+  if(!inside&&!ambient?.scorch(ctx,o)){
    ctx.fillStyle='#87341c75';ctx.fillRect(o.x+4,o.y+4,o.w-8,Math.min(o.h-12,60));
    line(o.x+6,o.y+Math.min(o.h*.40,67),o.x+o.w-6,o.y+Math.min(o.h*.40,67),'#ef704ba0',3.5);
   }
   const n=Math.max(3,Math.floor(o.w/34));
   for(let i=0;i<n;i++){
    const x=o.x+o.w*(i+.55)/n,base=y+(i%2?9:0),s=(inside?15:27)+i%3*(inside?3:7);
-   oval(x,base-1,s*.66,s*.24,'#f984458a');
-   houseFlame(x,base,s,seed+i*1.71);
+   if(!ambient?.flame(ctx,x,base,s,seed+i*1.71,t)){
+    oval(x,base-1,s*.66,s*.24,'#f984458a');
+    houseFlame(x,base,s,seed+i*1.71);
+   }
    const u=(t*1.26+(i*.43+seed%1+1)%1)%1;
-   oval(x+Math.sin(u*5+seed)*12,base-12-u*52,1.9-u*.8,1.5-u*.7,i%2?'#ffc567d5':'#ff8b53c7');
+   if(!ambient?.spark(ctx,x+Math.sin(u*5+seed)*12,base-12-u*52,i,u))oval(x+Math.sin(u*5+seed)*12,base-12-u*52,1.9-u*.8,1.5-u*.7,i%2?'#ffc567d5':'#ff8b53c7');
   }
   if(!inside)for(let j=0;j<3;j++){
    const u=(t*.27+j*.32+(Math.sin(seed)+1)/2)%1;
-   oval(o.x+o.w*.47+j*12+u*25,y-27-u*35,13+u*11,6+u*4,'#46304735');
+   if(!ambient?.smoke(ctx,o.x+o.w*.47+j*12+u*25,y-27-u*35,u,j,seed,t))oval(o.x+o.w*.47+j*12+u*25,y-27-u*35,13+u*11,6+u*4,'#46304735');
   }
  }
 }
@@ -2215,10 +2220,12 @@ function activeGraves(){
  return net?.graves?.length?net.graves:boneGraves();
 }
 function paintGraves(){
+ if(twilight||!inHolidayTown())globalThis.NightmareEnvironment?.city()?.lampOverlay(ctx,cam,buildingAt);
  for(const g of activeGraves()){
   const x=g.x,y=g.y;
   if(x<cam.x-25||x>cam.x+cam.span+25||y<cam.y-30||y>cam.y+cam.high+35)continue;
   const cell=buildingAt(x,y);if(cell&&cell!==buildingAt(player.x,player.y))continue;
+  if(globalThis.NightmareEnvironment?.city()?.grave(ctx,g))continue;
   outlinePath([[x-10,y-6],[x+10,y-6],[x+15,y+14],[x+11,y+18],[x-12,y+18],[x-15,y+14]],'#e2e8ecb5','#3a4c5d',1.1);
   outlinePath([[x-7,y-3],[x+7,y-3],[x+11,y+14],[x-11,y+14]],'#736b72','#545263',1);
   outlinePath([[x-5,y+2],[x+5,y+2],[x+7,y+11],[x-7,y+11]],'#a29ba6','#4e5364',1);
@@ -2277,6 +2284,7 @@ function paintWinterCity(){
   const x=cam.x+((i*67.67+t*(4+(i%3)*1.4))%cam.span),y=cam.y+((i*53.81+t*(11+i%4))%cam.high);
   if(indoors&&buildingAt(x,y)===indoors)continue;
   const s=i%8===0?2.4:(i%3+1)*.57;
+  if(globalThis.NightmareEnvironment?.city()?.snow(ctx,x,y,s,i))continue;
   oval(x,y,s,s,i%4?'#daf6ff8f':'#f2fcffba');
  }
 }
@@ -2289,6 +2297,7 @@ function paintDreamWorld(d){
   const L=Math.max(bounds.l,Math.floor(cam.x/91)*91),U=Math.max(bounds.u,Math.floor(cam.y/83)*83);
   for(let y=U;y<Math.min(bounds.d,cam.y+cam.high+20);y+=83)for(let x=L;x<Math.min(bounds.r,cam.x+cam.span+20);x+=91){
    const xx=x+Math.sin(x+y)*21,yy=y+Math.cos(x-y)*19;if(blocked(xx,yy,11)||buildingAt(xx,yy))continue;
+   if(globalThis.NightmareEnvironment?.city()?.residue(ctx,xx,yy))continue;
    oval(xx,yy,19,8,'#90d76242');ring(xx,yy,13,'#b6ff8a55',1.15);
    for(let i=-1;i<=1;i++){
     const px=xx+i*5,py=yy-Math.abs(i)*3;
@@ -2297,7 +2306,7 @@ function paintDreamWorld(d){
   }
   for(const o of interiors){
    if(o===buildingAt(player.x,player.y)||o.x+o.w<cam.x||o.y+o.h<cam.y||o.x>cam.x+cam.span||o.y>cam.y+cam.high)continue;
-   const xx=o.x+o.w*.48,yy=o.y+Math.min(o.h*.23,29);ring(xx,yy,22,'#cfffb57b',1.1);
+   const xx=o.x+o.w*.48,yy=o.y+Math.min(o.h*.23,29);if(globalThis.NightmareEnvironment?.city()?.saucer(ctx,xx,yy,o.x*.031,t))continue;ring(xx,yy,22,'#cfffb57b',1.1);
    paintSaucer(xx,yy,.59,o.x*.031);
   }
   return
@@ -2319,7 +2328,7 @@ function paintDreamWorld(d){
  for(const o of interiors){
   if(o===buildingAt(player.x,player.y)||o.x+o.w<cam.x||o.y+o.h<cam.y||o.x>cam.x+cam.span||o.y>cam.y+cam.high)continue;
   const xx=o.x+o.w*.50,yy=o.y+Math.min(o.h*.23,29);
-  if(v==='bat'){oval(xx,yy,15,13,'#cdbcf8bf');oval(xx+6,yy-4,12,11,'#56518b');}
+  if(v==='bat'){if(globalThis.NightmareEnvironment?.city()?.moon(ctx,xx,yy,o.x,o.y))continue;oval(xx,yy,15,13,'#cdbcf8bf');oval(xx+6,yy-4,12,11,'#56518b');}
   if(v==='snake')for(let j=0;j<5;j++){oval(xx-26+j*13,yy+Math.sin(j)*8,9,4,'#84c18c93');}
   if(v==='bone'){ctx.fillStyle='#b086664d';ctx.fillRect(o.x+5,o.y+6,o.w-10,41);themeGlyph(v,xx,yy,1.1,d.tone+'cb')}
   if(v==='mirror'){line(xx-31,yy+11,xx+25,yy-14,'#bde7ff70',2);themeGlyph(v,xx,yy,.95,d.tone+'ce')}
@@ -2419,15 +2428,15 @@ const gardens=[
 ];
 for(const [x,y,w,h] of gardens) for(let i=0;i<4;i++)cover.push({x:x+22+i*(w-43)/3,y:y+18+(i%2)*(h-35),w:17,h:17,c:i%2?'#719374':'#60886f',kind:'tree'});
 function outerDistrict(){
- ctx.fillStyle='#415e59';ctx.fillRect(bounds.l,bounds.u,bounds.r-bounds.l,bounds.d-bounds.u);
+ ctx.fillStyle='#415e59';ctx.fillRect(bounds.l,bounds.u,bounds.r-bounds.l,bounds.d-bounds.u);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"lawn",bounds.l,bounds.u,bounds.r-bounds.l,bounds.d-bounds.u);
  for(const [x,y,w,h] of gardens){
-  ctx.fillStyle='#577568';ctx.fillRect(x,y,w,h);ctx.strokeStyle='#8b9d84';ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
+  ctx.fillStyle='#577568';ctx.fillRect(x,y,w,h);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"lawn",x,y,w,h);ctx.strokeStyle='#8b9d84';ctx.lineWidth=2;if(!globalThis.NightmareEnvironment?.city()?.gardenEdge(ctx,x,y,w,h))ctx.strokeRect(x,y,w,h);
   line(x+14,y+h*.54,x+w-14,y+h*.54,'#a79984',8);
-  for(let i=0;i<14;i++)oval(x+8+(i*31.31)%(w-16),y+8+(i*47.13)%(h-16),3,2,i%4?'#78967b':'#d1be8e');
+  for(let i=0;i<14;i++){const X=x+8+(i*31.31)%(w-16),Y=y+8+(i*47.13)%(h-16);if(!globalThis.NightmareEnvironment?.city()?.gardenSpot(ctx,X,Y,10+(i%4)*4,i))oval(X,Y,3,2,i%4?'#78967b':'#d1be8e');}
  }
  ctx.fillStyle='#797887';
- for(const x of [-274,550])ctx.fillRect(x,bounds.u,53,bounds.d-bounds.u);
- for(const y of [-499,750,1052])ctx.fillRect(bounds.l,y,bounds.r-bounds.l,56);
+ for(const x of [-274,550]){ctx.fillRect(x,bounds.u,53,bounds.d-bounds.u);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"asphalt",x,bounds.u,53,bounds.d-bounds.u);}
+ for(const y of [-499,750,1052]){ctx.fillRect(bounds.l,y,bounds.r-bounds.l,56);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"asphalt",bounds.l,y,bounds.r-bounds.l,56);}
  for(let x=bounds.l+18;x<bounds.r;x+=50)for(const y of [-474,776,1079])line(x,y,x+13,y,'#b3a498',1.8);
  for(let y=bounds.u+20;y<bounds.d;y+=45)for(const x of [-247,576])line(x,y,x,y+13,'#b3a498',1.8);
  for(const [x,y,txt] of [[60,-548,'СЕВЕРНЫЙ САД'],[-424,580,'ЗАПАДНЫЙ СКВЕР'],[733,550,'БЕРЁЗОВАЯ'],[98,1109,'ЮЖНЫЕ ДВОРЫ']]){
@@ -2651,9 +2660,9 @@ function playFixture(o){
 }
 function gardenBeds(){
  for(const [x,y,w,h] of [[53,29,87,136],[64,-211,77,136],[452,-200,77,123],[467,74,61,99],[50,313,88,111],[458,314,72,110],[56,553,84,138]]){
-  ctx.fillStyle='#637f6d';ctx.fillRect(x,y,w,h);
-  ctx.strokeStyle='#889b82';ctx.lineWidth=2.5;ctx.strokeRect(x,y,w,h);
-  for(let i=0;i<15;i++){const a=x+4+(i*23.69)%(w-8),b=y+5+(i*34.27)%(h-10);oval(a,b,2.8,1.6,i%4?'#789277':'#aebe8e')}
+  ctx.fillStyle='#637f6d';ctx.fillRect(x,y,w,h);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"soil",x,y,w,h);
+  if(!globalThis.NightmareEnvironment?.city()?.gardenEdge(ctx,x,y,w,h)){ctx.strokeStyle='#889b82';ctx.lineWidth=2.5;ctx.strokeRect(x,y,w,h);}
+  for(let i=0;i<15;i++){const a=x+4+(i*23.69)%(w-8),b=y+5+(i*34.27)%(h-10);if(!globalThis.NightmareEnvironment?.city()?.gardenSpot(ctx,a,b,7+(i%4)*3,i))oval(a,b,2.8,1.6,i%4?'#789277':'#aebe8e')}
  }
 }
 
@@ -2686,6 +2695,7 @@ function buildingAt(x,y){if(inSchool())return null;
 function threshold(o){
  for(const [which,cx] of Object.entries(o.doors)){
   const cy=which==='south'?o.y+o.h-4:o.y+4;
+  if(globalThis.NightmareEnvironment?.city()?.threshold(ctx,cx,cy,o.doors.width))continue;
   ctx.fillStyle='#c9ab87';ctx.fillRect(cx-o.doors.width/2,cy-7,o.doors.width,14);
   ctx.fillStyle='#76627a';ctx.fillRect(cx-o.doors.width/2,cy-7,4,14);ctx.fillRect(cx+o.doors.width/2-4,cy-7,4,14);
   line(cx-o.doors.width/2+4,cy+(which==='south'?7:-7),cx+o.doors.width/2-4,cy+(which==='south'?7:-7),'#e4b787',2.2);
@@ -2694,10 +2704,11 @@ function threshold(o){
 function roomInterior(o){
  const {x,y,w,h,type}=o,pal={hall:['#9c867a','#b99282'],living:['#a89585','#bf9299'],books:['#928497','#a99aba'],work:['#8e8985','#9ba0a1'],tea:['#a59879','#a7ae91'],bed:['#8b889f','#b7a1b1']}[type];
  ctx.fillStyle=pal[0];ctx.fillRect(x,y,w,h);ctx.fillStyle=pal[1];ctx.fillRect(x+w*.52,y,w*.48,h);
- ctx.save();ctx.globalAlpha=.24;for(let i=13;i<h;i+=10)line(x+8,y+i,x+w-8,y+i,'#4d4253',1);ctx.restore();
+ if(!globalThis.NightmareEnvironment?.city()?.roomFloor(ctx,o)){ctx.save();ctx.globalAlpha=.24;for(let i=13;i<h;i+=10)line(x+8,y+i,x+w-8,y+i,'#4d4253',1);ctx.restore();}
  const rw=w*.30,rp=x+w*.59,ry=y+h*.48;
- ctx.fillStyle=type==='tea'?'#758a81':'#9e697f';ctx.fillRect(rp,ry,rw,h*.25);ctx.strokeStyle='#ead3ac';ctx.lineWidth=1.2;ctx.strokeRect(rp+4,ry+4,rw-8,h*.25-8);
+ if(!globalThis.NightmareEnvironment?.city()?.roomRug(ctx,type,rp,ry,rw,h*.25)){ctx.fillStyle=type==='tea'?'#758a81':'#9e697f';ctx.fillRect(rp,ry,rw,h*.25);ctx.strokeStyle='#ead3ac';ctx.lineWidth=1.2;ctx.strokeRect(rp+4,ry+4,rw-8,h*.25-8);}
  for(const p of [...o.shell,...o.partition]){
+  if(globalThis.NightmareEnvironment?.city()?.roomWall(ctx,p))continue;
   ctx.fillStyle=p.kind==='south'?'#6e60766f':'#50495f';
   if(p.kind==='south') ctx.fillRect(p.x,p.y+p.h-3,p.w,3);
   else {ctx.fillRect(p.x,p.y,p.w,p.h);ctx.fillStyle='#847586';ctx.fillRect(p.x,p.y,p.w,Math.min(p.h,3));}
@@ -2705,6 +2716,7 @@ function roomInterior(o){
  threshold(o);
  for(const p of o.furniture){
   if(p.kind==='sleeper')continue;
+  if(globalThis.NightmareEnvironment?.city()?.roomFurniture(ctx,p,type))continue;
   ctx.fillStyle='#45384665';ctx.fillRect(p.x+3,p.y+4,p.w,p.h);
   const palette=p.kind==='sofa'?['#607884','#879ba7']:p.kind==='bed'?['#776d9c','#bfaac6']:p.kind==='table'?['#785757','#ba8e69']:['#6d534f','#a7816c'];
   ctx.fillStyle=palette[0];ctx.fillRect(p.x,p.y,p.w,p.h);ctx.fillStyle=palette[1];ctx.fillRect(p.x+2,p.y+2,p.w-4,p.h-5);
@@ -2917,28 +2929,30 @@ function wavePoint(side){
  const all=[fallback[side],...fallback].filter(p=>dist(...p,px,py)>100);return all[0]??[x,y]
 }
 function cityGround(){
- outerDistrict();ctx.fillStyle=mode==='win'?'#99a371':'#3e5a56';ctx.fillRect(-180,-245,720,980);
+ outerDistrict();ctx.fillStyle=mode==='win'?'#99a371':'#3e5a56';ctx.fillRect(-180,-245,720,980);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"lawn",-180,-245,720,980);
  // Two main streets intersect; side lanes loop behind the buildings.
- ctx.fillStyle=mode==='win'?'#beb29d':'#777786';ctx.fillRect(145,bounds.u,70,bounds.d-bounds.u);ctx.fillRect(bounds.l,211,bounds.r-bounds.l,68);
- ctx.fillStyle=mode==='win'?'#c9bb9f':'#8b828a';ctx.fillRect(bounds.l,-51,720,34);ctx.fillRect(bounds.l,470,720,36);ctx.fillRect(214,bounds.u,25,980);ctx.fillRect(139,bounds.u,7,980);
+ ctx.fillStyle=mode==='win'?'#beb29d':'#777786';ctx.fillRect(145,bounds.u,70,bounds.d-bounds.u);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"asphalt",145,bounds.u,70,bounds.d-bounds.u);ctx.fillRect(bounds.l,211,bounds.r-bounds.l,68);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"asphalt",bounds.l,211,bounds.r-bounds.l,68);
+ ctx.fillStyle=mode==='win'?'#c9bb9f':'#8b828a';ctx.fillRect(bounds.l,-51,720,34);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"pavers",bounds.l,-51,720,34);ctx.fillRect(bounds.l,470,720,36);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"pavers",bounds.l,470,720,36);ctx.fillRect(214,bounds.u,25,980);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"pavers",214,bounds.u,25,980);ctx.fillRect(139,bounds.u,7,980);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().ground(ctx,"pavers",139,bounds.u,7,980);if(globalThis.NightmareEnvironment?.city())globalThis.NightmareEnvironment?.city().curbs(ctx);
  for(let y=bounds.u+16;y<bounds.d;y+=36){if(Math.abs(y-245)>50)line(180,y,180,y+13,'#c7ae93',1.8)}
  for(let x=bounds.l+16;x<bounds.r;x+=36){if(Math.abs(x-180)>55)line(x,245,x+13,245,'#c7ae93',1.8)}
  for(let i=0;i<5;i++){line(154+i*13,193,154+i*13,209,'#cbbec3',4);line(154+i*13,282,154+i*13,299,'#cbbec3',4);line(123,218+i*13,141,218+i*13,'#cbbec3',4);line(217,218+i*13,231,218+i*13,'#cbbec3',4)}
- gardenBeds();for(let i=0;i<146;i++){let x=bounds.l+((i*99.87)%720),y=bounds.u+((i*149.13)%970);if(blocked(x,y,12)||Math.abs(x-180)<60||Math.abs(y-245)<43)continue;oval(x,y,5+i%7,3+i%4,i%3?'#5c7970':'#6d8b72');if(i%4===0)oval(x+3,y-3,2,2,'#d0ab9e')}
+ gardenBeds();for(let i=0;i<146;i++){let x=bounds.l+((i*99.87)%720),y=bounds.u+((i*149.13)%970);if(blocked(x,y,12)||Math.abs(x-180)<60||Math.abs(y-245)<43)continue;if(!globalThis.NightmareEnvironment?.city()?.gardenSpot(ctx,x,y,10+(i%7)*2,i)){oval(x,y,5+i%7,3+i%4,i%3?'#5c7970':'#6d8b72');if(i%4===0)oval(x+3,y-3,2,2,'#d0ab9e')}}
  for(const [x,y] of [[-45,185],[99,185],[254,185],[434,185],[-41,301],[97,303],[250,305],[442,305],[102,-68],[256,-72],[100,511],[255,516],[179,-214],[179,701]]){
+  if(globalThis.NightmareEnvironment?.city()?.lamp(ctx,x,y))continue;
   const g=ctx.createRadialGradient(x,y,1,x,y,44);g.addColorStop(0,'#ffd28064');g.addColorStop(1,'#ffd28000');oval(x,y,44,44,g);line(x,y+7,x,y-9,'#354554',3);oval(x,y-10,5,5,'#ffdea3');
  }
 }
-let groundCanvas=null,groundWin=null;
+let groundCanvas=null,groundWin=null,groundArt=null;
 function roomArt(){
  const win=mode==='win';
  // Paint the unchanged ground once, not all roads, lamps and grass every frame.
- if(!groundCanvas||groundWin!==win){
+ const envReady=!!globalThis.NightmareEnvironment?.city();
+ if(!groundCanvas||groundWin!==win||groundArt!==envReady){
   const layer=document.createElement('canvas'), g=layer.getContext?.('2d');
   if(g&&typeof g.setTransform==='function'){
    layer.width=bounds.r-bounds.l;layer.height=bounds.d-bounds.u;
    const save=ctx;ctx=g;
-   try{ctx.setTransform(1,0,0,1,-bounds.l,-bounds.u);cityGround();groundCanvas=layer;groundWin=win;}finally{ctx=save;}
+   try{ctx.setTransform(1,0,0,1,-bounds.l,-bounds.u);cityGround();groundCanvas=layer;groundWin=win;groundArt=envReady;}finally{ctx=save;}
   }
  }
  if(groundCanvas)ctx.drawImage(groundCanvas,bounds.l,bounds.u);else cityGround();
@@ -2947,16 +2961,18 @@ function roomArt(){
  for(const o of cover){
   if(o.doorClear)continue;const {x,y,w,h,c,kind}=o;if(kind==='house'&&o===inside){roomInterior(o);continue}
   if(!visible(x,y,w,h))continue;
+  if(globalThis.NightmareEnvironment?.city()?.cover(ctx,o))continue;
   if(['sand','swing','rock'].includes(kind)){playFixture(o);continue}
   if(kind==='tree'){const a=x+w/2,b=y+h/2;oval(a+7,b+8,29,14,'#233d3e86');line(a,b-17,a,b+8,'#594652',6);oval(a,b-10,26,23,'#314f4d');oval(a-8,b-19,20,18,c);oval(a+10,b-16,18,16,c);oval(a-8,b-24,12,8,'#8ca483');continue}
   if(kind==='hedge'){ctx.fillStyle='#385956';ctx.fillRect(x,y+3,w,h);for(let i=4;i<w;i+=10){oval(x+i,y+h*.47,8,8,c);oval(x+i-2,y+h*.3,4,4,'#95a680')}continue}
   if(kind==='fence'){line(x,y+h/2,x+w,y+h/2+1,'#624e59',7);line(x,y+2,x+w,y+2,c,3);for(let i=2;i<w;i+=15){line(x+i,y-2,x+i,y+h+2,'#594858',4);oval(x+i,y-2,2.5,2.5,'#c49e7e')}continue}
+  if(kind==='planter'&&globalThis.NightmareEnvironment?.city()?.planter(ctx,o))continue;
   ctx.fillStyle='#19243966';ctx.fillRect(x+6,y+9,w,h);
   if(kind==='planter'){ctx.fillStyle='#a89f97';ctx.fillRect(x,y,w,h);for(let i=6;i<w;i+=10)oval(x+i,y+9,6,6,'#52695c');continue}
   ctx.fillStyle='#4b4d65';ctx.fillRect(x,y,w,h);ctx.fillStyle=c;ctx.fillRect(x+2,y+2,w-4,h-16);
   line(x+6,y+h*.45,x+w-6,y+h*.45,'#e1ccca82',2.6);
   line(x+5,y+h-15,x+w-5,y+h-15,'#2d384c',2);
-  if(kind==='house'){ctx.save();ctx.globalAlpha=.29;for(let j=10;j<h-FRONT_DOOR_H-10;j+=10)line(x+6,y+j,x+w-7,y+j,'#e0c5c4',.8);ctx.restore();facade(o)}
+  if(kind==='house'){if(globalThis.NightmareEnvironment?.city()?.architecture(ctx,o))continue;ctx.save();ctx.globalAlpha=.29;for(let j=10;j<h-FRONT_DOOR_H-10;j+=10)line(x+6,y+j,x+w-7,y+j,'#e0c5c4',.8);ctx.restore();facade(o)}
  }
  ctx.strokeStyle='#94a492';ctx.lineWidth=4;ctx.strokeRect(bounds.l+1,bounds.u+1,bounds.r-bounds.l-2,bounds.d-bounds.u-2)
 }
@@ -3252,7 +3268,7 @@ function draw(){const r=viewSize||(viewSize=c.getBoundingClientRect()),dpr=Math.
   }
  }else if(inHolidayTown()){ctx.save();paintHolidayTown();ctx.restore();}
  else roomArt();
-if(!school&&twilight&&dreamLook()!=='city'){ctx.fillStyle=dreamInfo().wash;ctx.fillRect(cam.x,cam.y,cam.span,cam.high);if(dreamInfo().i!==0)paintDreamWorld(dreamInfo());else for(const [x,y,flip] of [[-148,-192,1],[450,-178,-1],[-151,316,1],[433,330,-1],[-139,529,1],[512,553,-1]]){const a=[0,.35,.70,1.08,1.48];for(const z of a)line(x,y,x+flip*Math.cos(z)*49,y+Math.sin(z)*49,'#bdc5ed90',1);for(const r of [14,26,37])for(let j=1;j<a.length;j++)line(x+flip*Math.cos(a[j-1])*r,y+Math.sin(a[j-1])*r,x+flip*Math.cos(a[j])*r,y+Math.sin(a[j])*r,'#bdc5edaa',1)}}
+if(!school&&twilight&&dreamLook()!=='city'){ctx.fillStyle=dreamInfo().wash;ctx.fillRect(cam.x,cam.y,cam.span,cam.high);if(dreamInfo().i!==0)paintDreamWorld(dreamInfo());else paintSpiderWebs()}
 if(!school)paintGraves();
 paintSpawnWarnings();
 for(const m of marks){oval(m.x,m.y,m.r,m.r,m.earth?'#95e7884d':'#73deff4d');ring(m.x,m.y,m.r,m.earth?'#c5f298':'#97efff',2);ctx.fillStyle='#b9f6ff';ctx.font='25px system-ui';ctx.textAlign='center';ctx.fillText(m.earth?'✿':'❄',m.x,m.y+8)}
@@ -5291,4 +5307,5 @@ function flame(x,y,size,phase){
 setupProfile();
 
 loadout();maker();bindSlots();panel();screenState();requestAnimationFrame(frame);
-</script></html>
+
+function paintSpiderWebs(){for(const [x,y,flip] of [[-148,-192,1],[450,-178,-1],[-151,316,1],[433,330,-1],[-139,529,1],[512,553,-1]]){if(globalThis.NightmareEnvironment?.city()?.web(ctx,x,y,flip,cam))continue;const a=[0,.35,.70,1.08,1.48];for(const z of a)line(x,y,x+flip*Math.cos(z)*49,y+Math.sin(z)*49,'#bdc5ed90',1);for(const r of [14,26,37])for(let j=1;j<a.length;j++)line(x+flip*Math.cos(a[j-1])*r,y+Math.sin(a[j-1])*r,x+flip*Math.cos(a[j])*r,y+Math.sin(a[j])*r,'#bdc5edaa',1)}}</script></html>

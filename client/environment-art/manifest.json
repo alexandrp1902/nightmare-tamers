@@ -1,0 +1,7174 @@
+{
+  "version": 1,
+  "engineBase": "74786c181f37891ebd9bb82de025b8b2a5f26e80",
+  "pixelScale": 2,
+  "pages": [
+    {
+      "file": "nightmare-environment-combined-01-04.png",
+      "width": 1024,
+      "height": 806,
+      "count": 44,
+      "sha256": "114d08848ce2692aa89c785bfb9f9f4264396e42b87e747f5f99a7664e92822b"
+    },
+    {
+      "file": "nightmare-school-combined-05-06.png",
+      "width": 1024,
+      "height": 576,
+      "count": 36,
+      "sha256": "02c2f6b8ee1080c92735ab30550241e24c9a5bdf54f5edaeb2db0df057de35cc"
+    },
+    {
+      "file": "cemetery-focus.png",
+      "width": 512,
+      "height": 200,
+      "count": 9,
+      "sha256": "6f67acac2dce7644f9b2666a55ec95d77eef5b0f30930639d98864d51a6599aa"
+    },
+    {
+      "file": "night-themes-08.png",
+      "width": 512,
+      "height": 208,
+      "count": 13,
+      "sha256": "61fae277641aedfc617e7cc1228808372a67f93adfb3261bfb9ed952e5b6f04d"
+    },
+    {
+      "file": "snake-fire-room-09.png",
+      "width": 512,
+      "height": 532,
+      "count": 34,
+      "sha256": "d154b28b3a8aaa0b93fad6e04bb9e183439b88bd9360ab0d73f6602afa78403c"
+    },
+    {
+      "file": "city-rooms-and-gardens-10.png",
+      "width": 512,
+      "height": 556,
+      "count": 26,
+      "sha256": "919d49016037487bb5b7007efafea2425c75cd846162334031e8f6b98e2a9264"
+    },
+    {
+      "file": "holiday-town-decor-11.png",
+      "width": 512,
+      "height": 960,
+      "count": 32,
+      "sha256": "cd7820251c4a31479524fde8ca4f511fc9f90b2c509499a9b7f69fbb5567a4bb"
+    },
+    {
+      "file": "holiday-town-entries-11.png",
+      "width": 512,
+      "height": 158,
+      "count": 5,
+      "sha256": "76a7a37367c952a978d699fe5689dc0c79d7e32bb0005e08d2a8017914c5b55e"
+    }
+  ],
+  "assets": [
+    {
+      "id": "shared.fence.wood.h.01",
+      "source": "fence.png",
+      "sourceCrop": {
+        "x": 53,
+        "y": 139,
+        "w": 402,
+        "h": 174
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "w": 90,
+        "h": 38
+      },
+      "worldW": 45,
+      "worldH": 19,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.8
+      },
+      "footprint": {
+        "w": 45,
+        "h": 11
+      },
+      "map": "shared-city",
+      "renderLayer": "lowCover",
+      "tiling": "none in v1",
+      "padding": 8,
+      "diagnostics": {
+        "opaque": 78,
+        "partialAlpha": 50950,
+        "saturatedEdgePixels": 0
+      },
+      "batch": "environment-batch-01-v2",
+      "originalRect": {
+        "x": 8,
+        "y": 8,
+        "w": 90,
+        "h": 38
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.fence.wood.h.02",
+      "source": "fence.png",
+      "sourceCrop": {
+        "x": 591,
+        "y": 135,
+        "w": 671,
+        "h": 179
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 106,
+        "y": 8,
+        "w": 180,
+        "h": 42
+      },
+      "worldW": 90,
+      "worldH": 21,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.8
+      },
+      "footprint": {
+        "w": 90,
+        "h": 11
+      },
+      "map": "shared-city",
+      "renderLayer": "lowCover",
+      "tiling": "none in v1",
+      "padding": 8,
+      "diagnostics": {
+        "opaque": 175,
+        "partialAlpha": 89295,
+        "saturatedEdgePixels": 0
+      },
+      "batch": "environment-batch-01-v2",
+      "originalRect": {
+        "x": 106,
+        "y": 8,
+        "w": 180,
+        "h": 42
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.fence.wood.v.01",
+      "source": "fence-v2.png",
+      "sourceCrop": {
+        "x": 487,
+        "y": 370,
+        "w": 93,
+        "h": 449
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 294,
+        "y": 8,
+        "w": 22,
+        "h": 90
+      },
+      "worldW": 11,
+      "worldH": 45,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "footprint": "preview-only",
+      "map": "shared-city",
+      "renderLayer": "lowCover",
+      "tiling": "none in v1",
+      "padding": 8,
+      "diagnostics": {
+        "sourceAlphaPixels": 21950,
+        "trimmedAspect": 4.827956989247312,
+        "padded": 8,
+        "rotation": 0
+      },
+      "projection": "edge-on",
+      "batch": "environment-batch-01-v2",
+      "originalRect": {
+        "x": 294,
+        "y": 8,
+        "w": 22,
+        "h": 90
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.fence.wood.v.02",
+      "source": "fence-v2.png",
+      "sourceCrop": {
+        "x": 1161,
+        "y": 92,
+        "w": 93,
+        "h": 732
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 324,
+        "y": 8,
+        "w": 26,
+        "h": 120
+      },
+      "worldW": 13,
+      "worldH": 60,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "footprint": "preview-only",
+      "map": "shared-city",
+      "renderLayer": "lowCover",
+      "tiling": "none in v1",
+      "padding": 8,
+      "diagnostics": {
+        "sourceAlphaPixels": 33582,
+        "trimmedAspect": 7.870967741935484,
+        "padded": 8,
+        "rotation": 0
+      },
+      "projection": "edge-on",
+      "batch": "environment-batch-01-v2",
+      "originalRect": {
+        "x": 324,
+        "y": 8,
+        "w": 26,
+        "h": 120
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.hedge.h.01",
+      "source": "hedge.png",
+      "sourceCrop": {
+        "x": 44,
+        "y": 187,
+        "w": 356,
+        "h": 155
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 358,
+        "y": 8,
+        "w": 74,
+        "h": 42
+      },
+      "worldW": 37,
+      "worldH": 21,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.8
+      },
+      "footprint": {
+        "w": 37,
+        "h": 12
+      },
+      "map": "shared-city",
+      "renderLayer": "lowCover",
+      "tiling": "none in v1",
+      "padding": 8,
+      "diagnostics": {
+        "opaque": 15,
+        "partialAlpha": 42123,
+        "saturatedEdgePixels": 0
+      },
+      "batch": "environment-batch-01-v2",
+      "originalRect": {
+        "x": 358,
+        "y": 8,
+        "w": 74,
+        "h": 42
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.hedge.h.02",
+      "source": "hedge.png",
+      "sourceCrop": {
+        "x": 455,
+        "y": 169,
+        "w": 812,
+        "h": 174
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 8,
+        "y": 136,
+        "w": 122,
+        "h": 48
+      },
+      "worldW": 61,
+      "worldH": 24,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.8
+      },
+      "footprint": {
+        "w": 61,
+        "h": 16
+      },
+      "map": "shared-city",
+      "renderLayer": "lowCover",
+      "tiling": "none in v1",
+      "padding": 8,
+      "diagnostics": {
+        "opaque": 40,
+        "partialAlpha": 108578,
+        "saturatedEdgePixels": 0
+      },
+      "batch": "environment-batch-01-v2",
+      "originalRect": {
+        "x": 8,
+        "y": 136,
+        "w": 122,
+        "h": 48
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.hedge.v.01",
+      "source": "hedge.png",
+      "sourceCrop": {
+        "x": 270,
+        "y": 634,
+        "w": 224,
+        "h": 325
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 138,
+        "y": 136,
+        "w": 58,
+        "h": 84
+      },
+      "worldW": 29,
+      "worldH": 42,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.8
+      },
+      "footprint": {
+        "w": 29,
+        "h": 42
+      },
+      "map": "shared-city",
+      "renderLayer": "lowCover",
+      "tiling": "none in v1",
+      "padding": 8,
+      "diagnostics": {
+        "opaque": 7,
+        "partialAlpha": 55453,
+        "saturatedEdgePixels": 0
+      },
+      "batch": "environment-batch-01-v2",
+      "originalRect": {
+        "x": 138,
+        "y": 136,
+        "w": 58,
+        "h": 84
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.hedge.v.02",
+      "source": "hedge.png",
+      "sourceCrop": {
+        "x": 768,
+        "y": 489,
+        "w": 242,
+        "h": 561
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 204,
+        "y": 136,
+        "w": 58,
+        "h": 128
+      },
+      "worldW": 29,
+      "worldH": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "footprint": "preview-only",
+      "map": "shared-city",
+      "renderLayer": "lowCover",
+      "tiling": "none in v1",
+      "padding": 8,
+      "diagnostics": {
+        "opaque": 23,
+        "partialAlpha": 104485,
+        "saturatedEdgePixels": 0
+      },
+      "batch": "environment-batch-01-v2",
+      "originalRect": {
+        "x": 204,
+        "y": 136,
+        "w": 58,
+        "h": 128
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "alien.residue.h.01",
+      "source": "residue.png",
+      "sourceCrop": {
+        "x": 55,
+        "y": 549,
+        "w": 747,
+        "h": 206
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 270,
+        "y": 136,
+        "w": 76,
+        "h": 32
+      },
+      "worldW": 38,
+      "worldH": 16,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "footprint": "none",
+      "map": "alien-dream",
+      "renderLayer": "groundDecor",
+      "tiling": "none in v1",
+      "padding": 8,
+      "diagnostics": {
+        "opaque": 0,
+        "partialAlpha": 82284,
+        "saturatedEdgePixels": 0
+      },
+      "batch": "environment-batch-01-v2",
+      "originalRect": {
+        "x": 270,
+        "y": 136,
+        "w": 76,
+        "h": 32
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "alien.residue.v.01",
+      "source": "residue.png",
+      "sourceCrop": {
+        "x": 917,
+        "y": 129,
+        "w": 259,
+        "h": 930
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 354,
+        "y": 136,
+        "w": 32,
+        "h": 76
+      },
+      "worldW": 16,
+      "worldH": 38,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "footprint": "none",
+      "map": "alien-dream",
+      "renderLayer": "groundDecor",
+      "tiling": "none in v1",
+      "padding": 8,
+      "diagnostics": {
+        "opaque": 0,
+        "partialAlpha": 138356,
+        "saturatedEdgePixels": 0
+      },
+      "batch": "environment-batch-01-v2",
+      "originalRect": {
+        "x": 354,
+        "y": 136,
+        "w": 32,
+        "h": 76
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.stone.01",
+      "label": "Камень · гранит",
+      "source": "stones-sheet.png",
+      "sourceCrop": {
+        "x": 67,
+        "y": 244,
+        "w": 571,
+        "h": 310
+      },
+      "orientation": "top-three-quarter",
+      "rect": {
+        "x": 520,
+        "y": 8,
+        "w": 62,
+        "h": 44
+      },
+      "worldW": 31,
+      "worldH": 22,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.83
+      },
+      "footprint": "existing cover only",
+      "map": "shared-city",
+      "depth": "foot anchor",
+      "padding": 8,
+      "batch": "town-yard-batch-02",
+      "originalRect": {
+        "x": 8,
+        "y": 8,
+        "w": 62,
+        "h": 44
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.stone.02",
+      "label": "Камень · сланец",
+      "source": "stones-sheet.png",
+      "sourceCrop": {
+        "x": 782,
+        "y": 175,
+        "w": 599,
+        "h": 374
+      },
+      "orientation": "top-three-quarter",
+      "rect": {
+        "x": 590,
+        "y": 8,
+        "w": 48,
+        "h": 38
+      },
+      "worldW": 24,
+      "worldH": 19,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.83
+      },
+      "footprint": "existing cover only",
+      "map": "shared-city",
+      "depth": "foot anchor",
+      "padding": 8,
+      "batch": "town-yard-batch-02",
+      "originalRect": {
+        "x": 78,
+        "y": 8,
+        "w": 48,
+        "h": 38
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.stone.03",
+      "label": "Камень со мхом",
+      "source": "stones-sheet.png",
+      "sourceCrop": {
+        "x": 1537,
+        "y": 222,
+        "w": 568,
+        "h": 330
+      },
+      "orientation": "top-three-quarter",
+      "rect": {
+        "x": 646,
+        "y": 8,
+        "w": 50,
+        "h": 40
+      },
+      "worldW": 25,
+      "worldH": 20,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.83
+      },
+      "footprint": "existing cover only",
+      "map": "shared-city",
+      "depth": "foot anchor",
+      "padding": 8,
+      "batch": "town-yard-batch-02",
+      "originalRect": {
+        "x": 134,
+        "y": 8,
+        "w": 50,
+        "h": 40
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.sandbox.01",
+      "label": "Песочница",
+      "source": "fixtures-sheet.png",
+      "sourceCrop": {
+        "x": 67,
+        "y": 355,
+        "w": 903,
+        "h": 387
+      },
+      "orientation": "top-three-quarter",
+      "rect": {
+        "x": 704,
+        "y": 8,
+        "w": 136,
+        "h": 80
+      },
+      "worldW": 68,
+      "worldH": 40,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "footprint": "existing cover only",
+      "map": "shared-city",
+      "depth": "foot anchor",
+      "padding": 8,
+      "batch": "town-yard-batch-02",
+      "originalRect": {
+        "x": 192,
+        "y": 8,
+        "w": 136,
+        "h": 80
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.swing.01",
+      "label": "Качели",
+      "source": "fixtures-sheet.png",
+      "sourceCrop": {
+        "x": 1081,
+        "y": 217,
+        "w": 633,
+        "h": 518
+      },
+      "orientation": "top-three-quarter",
+      "rect": {
+        "x": 848,
+        "y": 8,
+        "w": 92,
+        "h": 78
+      },
+      "worldW": 46,
+      "worldH": 39,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.88
+      },
+      "footprint": "existing cover only",
+      "map": "shared-city",
+      "depth": "foot anchor",
+      "padding": 8,
+      "batch": "town-yard-batch-02",
+      "originalRect": {
+        "x": 336,
+        "y": 8,
+        "w": 92,
+        "h": 78
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.tree.birch",
+      "label": "Берёза",
+      "source": "trees-sheet.png",
+      "sourceCrop": {
+        "x": 81,
+        "y": 2,
+        "w": 509,
+        "h": 567
+      },
+      "orientation": "top-three-quarter",
+      "rect": {
+        "x": 520,
+        "y": 96,
+        "w": 116,
+        "h": 126
+      },
+      "worldW": 58,
+      "worldH": 63,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.91
+      },
+      "footprint": "existing cover only",
+      "map": "shared-city",
+      "depth": "foot anchor",
+      "padding": 8,
+      "batch": "town-yard-batch-02",
+      "originalRect": {
+        "x": 8,
+        "y": 96,
+        "w": 116,
+        "h": 126
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.tree.linden",
+      "label": "Липа",
+      "source": "trees-sheet.png",
+      "sourceCrop": {
+        "x": 697,
+        "y": 2,
+        "w": 547,
+        "h": 566
+      },
+      "orientation": "top-three-quarter",
+      "rect": {
+        "x": 644,
+        "y": 96,
+        "w": 116,
+        "h": 124
+      },
+      "worldW": 58,
+      "worldH": 62,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.91
+      },
+      "footprint": "existing cover only",
+      "map": "shared-city",
+      "depth": "foot anchor",
+      "padding": 8,
+      "batch": "town-yard-batch-02",
+      "originalRect": {
+        "x": 132,
+        "y": 96,
+        "w": 116,
+        "h": 124
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.tree.alder",
+      "label": "Ольха",
+      "source": "trees-sheet.png",
+      "sourceCrop": {
+        "x": 39,
+        "y": 675,
+        "w": 594,
+        "h": 473
+      },
+      "orientation": "top-three-quarter",
+      "rect": {
+        "x": 768,
+        "y": 96,
+        "w": 122,
+        "h": 118
+      },
+      "worldW": 61,
+      "worldH": 59,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.91
+      },
+      "footprint": "existing cover only",
+      "map": "shared-city",
+      "depth": "foot anchor",
+      "padding": 8,
+      "batch": "town-yard-batch-02",
+      "originalRect": {
+        "x": 256,
+        "y": 96,
+        "w": 122,
+        "h": 118
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.tree.oak",
+      "label": "Дуб",
+      "source": "trees-sheet.png",
+      "sourceCrop": {
+        "x": 673,
+        "y": 584,
+        "w": 575,
+        "h": 569
+      },
+      "orientation": "top-three-quarter",
+      "rect": {
+        "x": 520,
+        "y": 230,
+        "w": 126,
+        "h": 130
+      },
+      "worldW": 63,
+      "worldH": 65,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.91
+      },
+      "footprint": "existing cover only",
+      "map": "shared-city",
+      "depth": "foot anchor",
+      "padding": 8,
+      "batch": "town-yard-batch-02",
+      "originalRect": {
+        "x": 8,
+        "y": 230,
+        "w": 126,
+        "h": 130
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.roof.slate-violet",
+      "label": "Кровля · сланец",
+      "source": "materials.png",
+      "sourceCrop": {
+        "x": 8,
+        "y": 8,
+        "w": 871,
+        "h": 427
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 8,
+        "y": 376,
+        "w": 168,
+        "h": 84
+      },
+      "worldW": 84,
+      "worldH": 42,
+      "map": "shared-city",
+      "renderLayer": "clipped-existing-material-plane",
+      "footprint": "none: existing house geometry",
+      "tileMode": "finite clip, not claimed seamless",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 371917,
+        "outerAlpha": 2592
+      },
+      "aperture": null,
+      "batch": "architecture-batch-03",
+      "originalRect": {
+        "x": 8,
+        "y": 8,
+        "w": 168,
+        "h": 84
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.roof.slate-green",
+      "label": "Кровля · тёмно-зелёная",
+      "source": "materials.png",
+      "sourceCrop": {
+        "x": 895,
+        "y": 8,
+        "w": 871,
+        "h": 427
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 184,
+        "y": 376,
+        "w": 168,
+        "h": 84
+      },
+      "worldW": 84,
+      "worldH": 42,
+      "map": "shared-city",
+      "renderLayer": "clipped-existing-material-plane",
+      "footprint": "none: existing house geometry",
+      "tileMode": "finite clip, not claimed seamless",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 371917,
+        "outerAlpha": 2592
+      },
+      "aperture": null,
+      "batch": "architecture-batch-03",
+      "originalRect": {
+        "x": 184,
+        "y": 8,
+        "w": 168,
+        "h": 84
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.facade.wood-mauve",
+      "label": "Фасад · доска",
+      "source": "materials.png",
+      "sourceCrop": {
+        "x": 8,
+        "y": 451,
+        "w": 871,
+        "h": 428
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 8,
+        "y": 468,
+        "w": 168,
+        "h": 84
+      },
+      "worldW": 84,
+      "worldH": 42,
+      "map": "shared-city",
+      "renderLayer": "clipped-existing-material-plane",
+      "footprint": "none: existing house geometry",
+      "tileMode": "finite clip, not claimed seamless",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 372788,
+        "outerAlpha": 2594
+      },
+      "aperture": null,
+      "batch": "architecture-batch-03",
+      "originalRect": {
+        "x": 8,
+        "y": 100,
+        "w": 168,
+        "h": 84
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.facade.sage-masonry",
+      "label": "Фасад · штукатурка",
+      "source": "materials.png",
+      "sourceCrop": {
+        "x": 895,
+        "y": 451,
+        "w": 871,
+        "h": 428
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 184,
+        "y": 468,
+        "w": 168,
+        "h": 84
+      },
+      "worldW": 84,
+      "worldH": 42,
+      "map": "shared-city",
+      "renderLayer": "clipped-existing-material-plane",
+      "footprint": "none: existing house geometry",
+      "tileMode": "finite clip, not claimed seamless",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 372788,
+        "outerAlpha": 2594
+      },
+      "aperture": null,
+      "batch": "architecture-batch-03",
+      "originalRect": {
+        "x": 184,
+        "y": 100,
+        "w": 168,
+        "h": 84
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.window.narrow",
+      "label": "Узкое окно",
+      "source": "openings.png",
+      "sourceCrop": {
+        "x": 326,
+        "y": 65,
+        "w": 299,
+        "h": 332
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 360,
+        "y": 468,
+        "w": 74,
+        "h": 80
+      },
+      "worldW": 37,
+      "worldH": 40,
+      "map": "shared-city",
+      "renderLayer": "existing-facade-overlay",
+      "footprint": "none: existing house geometry",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 2039,
+        "opaque": 88891,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "architecture-batch-03",
+      "originalRect": {
+        "x": 360,
+        "y": 100,
+        "w": 74,
+        "h": 80
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.window.wide",
+      "label": "Широкое окно",
+      "source": "openings.png",
+      "sourceCrop": {
+        "x": 762,
+        "y": 65,
+        "w": 459,
+        "h": 332
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 8,
+        "y": 560,
+        "w": 104,
+        "h": 72
+      },
+      "worldW": 52,
+      "worldH": 36,
+      "map": "shared-city",
+      "renderLayer": "existing-facade-overlay",
+      "footprint": "none: existing house geometry",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 2753,
+        "opaque": 138934,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "architecture-batch-03",
+      "originalRect": {
+        "x": 8,
+        "y": 192,
+        "w": 104,
+        "h": 72
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.portal.south.open",
+      "label": "Открытая дверь",
+      "source": "openFrame.png",
+      "sourceCrop": {
+        "x": 169,
+        "y": 136,
+        "w": 842,
+        "h": 1075
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 120,
+        "y": 560,
+        "w": 108,
+        "h": 122
+      },
+      "worldW": 54,
+      "worldH": 61,
+      "map": "shared-city",
+      "renderLayer": "existing-facade-overlay",
+      "footprint": "none: existing house geometry",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 10258,
+        "opaque": 338470,
+        "outerAlpha": 0
+      },
+      "aperture": {
+        "left": 0.16945107398568018,
+        "right": 0.8269689737470167,
+        "sourceCenterAlpha": 0
+      },
+      "batch": "architecture-batch-03",
+      "originalRect": {
+        "x": 120,
+        "y": 192,
+        "w": 108,
+        "h": 122
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.portal.south.closed",
+      "label": "Закрытая дверь",
+      "source": "openings.png",
+      "sourceCrop": {
+        "x": 577,
+        "y": 475,
+        "w": 382,
+        "h": 490
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 236,
+        "y": 560,
+        "w": 108,
+        "h": 122
+      },
+      "worldW": 54,
+      "worldH": 61,
+      "map": "shared-city",
+      "renderLayer": "existing-facade-overlay",
+      "footprint": "none: existing house geometry",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 2533,
+        "opaque": 169051,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "architecture-batch-03",
+      "originalRect": {
+        "x": 236,
+        "y": 192,
+        "w": 108,
+        "h": 122
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.portal.north",
+      "label": "Задний проход",
+      "source": "openings.png",
+      "sourceCrop": {
+        "x": 1043,
+        "y": 737,
+        "w": 407,
+        "h": 128
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 352,
+        "y": 560,
+        "w": 108,
+        "h": 32
+      },
+      "worldW": 54,
+      "worldH": 16,
+      "map": "shared-city",
+      "renderLayer": "existing-facade-overlay",
+      "footprint": "none: existing house geometry",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 1839,
+        "opaque": 46404,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "architecture-batch-03",
+      "originalRect": {
+        "x": 352,
+        "y": 192,
+        "w": 108,
+        "h": 32
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.threshold.h",
+      "label": "Порог · H",
+      "source": "thresholds.png",
+      "sourceCrop": {
+        "x": 288,
+        "y": 289,
+        "w": 791,
+        "h": 184
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 8,
+        "y": 690,
+        "w": 108,
+        "h": 24
+      },
+      "worldW": 54,
+      "worldH": 12,
+      "map": "shared-city",
+      "renderLayer": "existing-facade-overlay",
+      "footprint": "none: existing house geometry",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 18904,
+        "opaque": 118487,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "architecture-batch-03",
+      "originalRect": {
+        "x": 8,
+        "y": 322,
+        "w": 108,
+        "h": 24
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.threshold.v",
+      "label": "Порог · V",
+      "source": "thresholds.png",
+      "sourceCrop": {
+        "x": 1587,
+        "y": 26,
+        "w": 200,
+        "h": 682
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 124,
+        "y": 690,
+        "w": 24,
+        "h": 108
+      },
+      "worldW": 12,
+      "worldH": 54,
+      "map": "shared-city",
+      "renderLayer": "existing-facade-overlay",
+      "footprint": "none: existing house geometry",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 15971,
+        "opaque": 113359,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "architecture-batch-03",
+      "originalRect": {
+        "x": 124,
+        "y": 322,
+        "w": 24,
+        "h": 108
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.ground.asphalt",
+      "label": "Асфальт",
+      "source": "ground.png",
+      "sourceCrop": {
+        "x": 6,
+        "y": 6,
+        "w": 613,
+        "h": 613
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 520,
+        "y": 376,
+        "w": 96,
+        "h": 96
+      },
+      "worldW": 48,
+      "worldH": 48,
+      "map": "shared-city",
+      "renderLayer": "ground texture mask",
+      "footprint": "no new physical object",
+      "tileMode": "world-anchored repeat; 6 × 2px wrap blend; equal opposite RGBA borders",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 375769,
+        "outerAlpha": 2448
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 8,
+        "y": 8,
+        "w": 96,
+        "h": 96
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.ground.pavers",
+      "label": "Тротуарная плитка",
+      "source": "ground.png",
+      "sourceCrop": {
+        "x": 628,
+        "y": 1,
+        "w": 625,
+        "h": 625
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 624,
+        "y": 376,
+        "w": 96,
+        "h": 96
+      },
+      "worldW": 48,
+      "worldH": 48,
+      "map": "shared-city",
+      "renderLayer": "ground texture mask",
+      "footprint": "no new physical object",
+      "tileMode": "world-anchored repeat; 6 × 2px wrap blend; equal opposite RGBA borders",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 390625,
+        "outerAlpha": 2496
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 112,
+        "y": 8,
+        "w": 96,
+        "h": 96
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.ground.lawn",
+      "label": "Газон",
+      "source": "ground.png",
+      "sourceCrop": {
+        "x": 6,
+        "y": 634,
+        "w": 613,
+        "h": 614
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 728,
+        "y": 376,
+        "w": 96,
+        "h": 96
+      },
+      "worldW": 48,
+      "worldH": 48,
+      "map": "shared-city",
+      "renderLayer": "ground texture mask",
+      "footprint": "no new physical object",
+      "tileMode": "world-anchored repeat; 6 × 2px wrap blend; equal opposite RGBA borders",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 376382,
+        "outerAlpha": 2450
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 216,
+        "y": 8,
+        "w": 96,
+        "h": 96
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.ground.soil",
+      "label": "Грунт",
+      "source": "ground.png",
+      "sourceCrop": {
+        "x": 634,
+        "y": 634,
+        "w": 614,
+        "h": 614
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 832,
+        "y": 376,
+        "w": 96,
+        "h": 96
+      },
+      "worldW": 48,
+      "worldH": 48,
+      "map": "shared-city",
+      "renderLayer": "ground texture mask",
+      "footprint": "no new physical object",
+      "tileMode": "world-anchored repeat; 6 × 2px wrap blend; equal opposite RGBA borders",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 376996,
+        "outerAlpha": 2452
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 320,
+        "y": 8,
+        "w": 96,
+        "h": 96
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.curb.h.01",
+      "label": "Прямая · H1",
+      "source": "edges.png",
+      "sourceCrop": {
+        "x": 85,
+        "y": 263,
+        "w": 340,
+        "h": 77
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 936,
+        "y": 376,
+        "w": 64,
+        "h": 16
+      },
+      "worldW": 32,
+      "worldH": 8,
+      "map": "shared-city",
+      "renderLayer": "decal along current curb",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 1523,
+        "opaque": 22441,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 424,
+        "y": 8,
+        "w": 64,
+        "h": 16
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.curb.h.02",
+      "label": "Прямая · H2",
+      "source": "edges.png",
+      "sourceCrop": {
+        "x": 573,
+        "y": 263,
+        "w": 639,
+        "h": 77
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 520,
+        "y": 480,
+        "w": 112,
+        "h": 16
+      },
+      "worldW": 56,
+      "worldH": 8,
+      "map": "shared-city",
+      "renderLayer": "decal along current curb",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 2666,
+        "opaque": 42844,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 8,
+        "y": 112,
+        "w": 112,
+        "h": 16
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.curb.v.01",
+      "label": "Прямая · V1",
+      "source": "edges.png",
+      "sourceCrop": {
+        "x": 257,
+        "y": 781,
+        "w": 85,
+        "h": 334
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 640,
+        "y": 480,
+        "w": 16,
+        "h": 64
+      },
+      "worldW": 8,
+      "worldH": 32,
+      "map": "shared-city",
+      "renderLayer": "decal along current curb",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 1481,
+        "opaque": 24818,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 128,
+        "y": 112,
+        "w": 16,
+        "h": 64
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.curb.v.02",
+      "label": "Прямая · V2",
+      "source": "edges.png",
+      "sourceCrop": {
+        "x": 879,
+        "y": 664,
+        "w": 85,
+        "h": 552
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 664,
+        "y": 480,
+        "w": 16,
+        "h": 112
+      },
+      "worldW": 8,
+      "worldH": 56,
+      "map": "shared-city",
+      "renderLayer": "decal along current curb",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 2330,
+        "opaque": 41558,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 152,
+        "y": 112,
+        "w": 16,
+        "h": 112
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.curb.corner.se",
+      "label": "Угол ↘",
+      "source": "connections.png",
+      "sourceCrop": {
+        "x": 128,
+        "y": 149,
+        "w": 316,
+        "h": 303
+      },
+      "orientation": "SE",
+      "rect": {
+        "x": 688,
+        "y": 480,
+        "w": 48,
+        "h": 48
+      },
+      "worldW": 24,
+      "worldH": 24,
+      "map": "shared-city",
+      "renderLayer": "decal along current curb",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 8200,
+        "opaque": 29179,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 176,
+        "y": 112,
+        "w": 48,
+        "h": 48
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.curb.corner.sw",
+      "label": "Угол ↙",
+      "source": "connections.png",
+      "sourceCrop": {
+        "x": 605,
+        "y": 150,
+        "w": 310,
+        "h": 303
+      },
+      "orientation": "SW",
+      "rect": {
+        "x": 744,
+        "y": 480,
+        "w": 48,
+        "h": 48
+      },
+      "worldW": 24,
+      "worldH": 24,
+      "map": "shared-city",
+      "renderLayer": "decal along current curb",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 8009,
+        "opaque": 28617,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 232,
+        "y": 112,
+        "w": 48,
+        "h": 48
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.curb.corner.ne",
+      "label": "Угол ↗",
+      "source": "connections.png",
+      "sourceCrop": {
+        "x": 1116,
+        "y": 103,
+        "w": 323,
+        "h": 314
+      },
+      "orientation": "NE",
+      "rect": {
+        "x": 800,
+        "y": 480,
+        "w": 48,
+        "h": 48
+      },
+      "worldW": 24,
+      "worldH": 24,
+      "map": "shared-city",
+      "renderLayer": "decal along current curb",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 8653,
+        "opaque": 28931,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 288,
+        "y": 112,
+        "w": 48,
+        "h": 48
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.curb.corner.nw",
+      "label": "Угол ↖",
+      "source": "connections.png",
+      "sourceCrop": {
+        "x": 96,
+        "y": 601,
+        "w": 314,
+        "h": 314
+      },
+      "orientation": "NW",
+      "rect": {
+        "x": 856,
+        "y": 480,
+        "w": 48,
+        "h": 48
+      },
+      "worldW": 24,
+      "worldH": 24,
+      "map": "shared-city",
+      "renderLayer": "decal along current curb",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 7868,
+        "opaque": 29577,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 344,
+        "y": 112,
+        "w": 48,
+        "h": 48
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.curb.end.h",
+      "label": "Торец · H",
+      "source": "connections.png",
+      "sourceCrop": {
+        "x": 601,
+        "y": 737,
+        "w": 330,
+        "h": 80
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 912,
+        "y": 480,
+        "w": 48,
+        "h": 14
+      },
+      "worldW": 24,
+      "worldH": 7,
+      "map": "shared-city",
+      "renderLayer": "decal along current curb",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 5439,
+        "opaque": 18196,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 400,
+        "y": 112,
+        "w": 48,
+        "h": 14
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "shared.curb.end.v",
+      "label": "Торец · V",
+      "source": "connections.png",
+      "sourceCrop": {
+        "x": 1238,
+        "y": 592,
+        "w": 75,
+        "h": 328
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 968,
+        "y": 480,
+        "w": 14,
+        "h": 48
+      },
+      "worldW": 7,
+      "worldH": 24,
+      "map": "shared-city",
+      "renderLayer": "decal along current curb",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 4343,
+        "opaque": 17066,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "batch": "city-ground-batch-04",
+      "originalRect": {
+        "x": 456,
+        "y": 112,
+        "w": 14,
+        "h": 48
+      },
+      "page": "nightmare-environment-combined-01-04.png"
+    },
+    {
+      "id": "school.floor.classA",
+      "label": "Класс 7А · доски",
+      "source": "schoolFloors.png",
+      "sourceCrop": {
+        "x": 5,
+        "y": 5,
+        "w": 502,
+        "h": 502
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "w": 136,
+        "h": 136
+      },
+      "worldW": 68,
+      "worldH": 68,
+      "map": "school-dream",
+      "renderLayer": "ground texture mask",
+      "footprint": "no new physical object",
+      "tileMode": "world-anchored repeat; 6 × 2px wrap blend; equal opposite RGBA borders",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 252004,
+        "outerAlpha": 2004
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 8,
+        "w": 136,
+        "h": 136
+      }
+    },
+    {
+      "id": "school.floor.classB",
+      "label": "Класс 7Б · доски",
+      "source": "schoolFloors.png",
+      "sourceCrop": {
+        "x": 518,
+        "y": 5,
+        "w": 500,
+        "h": 502
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 152,
+        "y": 8,
+        "w": 136,
+        "h": 136
+      },
+      "worldW": 68,
+      "worldH": 68,
+      "map": "school-dream",
+      "renderLayer": "ground texture mask",
+      "footprint": "no new physical object",
+      "tileMode": "world-anchored repeat; 6 × 2px wrap blend; equal opposite RGBA borders",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 251000,
+        "outerAlpha": 2000
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 152,
+        "y": 8,
+        "w": 136,
+        "h": 136
+      }
+    },
+    {
+      "id": "school.floor.library",
+      "label": "Библиотека · дерево",
+      "source": "schoolFloors.png",
+      "sourceCrop": {
+        "x": 1029,
+        "y": 5,
+        "w": 502,
+        "h": 502
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 296,
+        "y": 8,
+        "w": 136,
+        "h": 136
+      },
+      "worldW": 68,
+      "worldH": 68,
+      "map": "school-dream",
+      "renderLayer": "ground texture mask",
+      "footprint": "no new physical object",
+      "tileMode": "world-anchored repeat; 6 × 2px wrap blend; equal opposite RGBA borders",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 252004,
+        "outerAlpha": 2004
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 296,
+        "y": 8,
+        "w": 136,
+        "h": 136
+      }
+    },
+    {
+      "id": "school.floor.canteen",
+      "label": "Столовая · плитка",
+      "source": "schoolFloors.png",
+      "sourceCrop": {
+        "x": 1,
+        "y": 513,
+        "w": 510,
+        "h": 510
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 8,
+        "y": 152,
+        "w": 136,
+        "h": 136
+      },
+      "worldW": 68,
+      "worldH": 68,
+      "map": "school-dream",
+      "renderLayer": "ground texture mask",
+      "footprint": "no new physical object",
+      "tileMode": "world-anchored repeat; 6 × 2px wrap blend; equal opposite RGBA borders",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 260100,
+        "outerAlpha": 2036
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 152,
+        "w": 136,
+        "h": 136
+      }
+    },
+    {
+      "id": "school.floor.corridor",
+      "label": "Коридор · вертикальная плитка",
+      "source": "schoolFloors.png",
+      "sourceCrop": {
+        "x": 514,
+        "y": 513,
+        "w": 509,
+        "h": 510
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 152,
+        "y": 152,
+        "w": 148,
+        "h": 148
+      },
+      "worldW": 74,
+      "worldH": 74,
+      "map": "school-dream",
+      "renderLayer": "ground texture mask",
+      "footprint": "no new physical object",
+      "tileMode": "world-anchored repeat; 6 × 2px wrap blend; equal opposite RGBA borders",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 259590,
+        "outerAlpha": 2034
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 152,
+        "y": 152,
+        "w": 148,
+        "h": 148
+      }
+    },
+    {
+      "id": "school.floor.hall",
+      "label": "Актовый зал · паркет",
+      "source": "schoolFloors.png",
+      "sourceCrop": {
+        "x": 1030,
+        "y": 516,
+        "w": 503,
+        "h": 507
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 308,
+        "y": 152,
+        "w": 144,
+        "h": 144
+      },
+      "worldW": 72,
+      "worldH": 72,
+      "map": "school-dream",
+      "renderLayer": "ground texture mask",
+      "footprint": "no new physical object",
+      "tileMode": "world-anchored repeat; 6 × 2px wrap blend; equal opposite RGBA borders",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 255021,
+        "outerAlpha": 2016
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 308,
+        "y": 152,
+        "w": 144,
+        "h": 144
+      }
+    },
+    {
+      "id": "school.wall.h.01",
+      "label": "Стена · H1",
+      "source": "schoolWalls.png",
+      "sourceCrop": {
+        "x": 69,
+        "y": 92,
+        "w": 529,
+        "h": 157
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 8,
+        "y": 308,
+        "w": 68,
+        "h": 20
+      },
+      "worldW": 34,
+      "worldH": 10,
+      "map": "school-dream",
+      "renderLayer": "school wall or threshold art over exact existing geometry",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 2067,
+        "opaque": 77294,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 308,
+        "w": 68,
+        "h": 20
+      }
+    },
+    {
+      "id": "school.wall.h.02",
+      "label": "Стена · H2",
+      "source": "schoolWalls.png",
+      "sourceCrop": {
+        "x": 685,
+        "y": 92,
+        "w": 1027,
+        "h": 157
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 84,
+        "y": 308,
+        "w": 108,
+        "h": 20
+      },
+      "worldW": 54,
+      "worldH": 10,
+      "map": "school-dream",
+      "renderLayer": "school wall or threshold art over exact existing geometry",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 3705,
+        "opaque": 151434,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 84,
+        "y": 308,
+        "w": 108,
+        "h": 20
+      }
+    },
+    {
+      "id": "school.wall.v.01",
+      "label": "Стена · V1",
+      "source": "schoolCorners.png (independently drawn vertical arm)",
+      "sourceCrop": {
+        "x": 117,
+        "y": 245,
+        "w": 87,
+        "h": 308
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 200,
+        "y": 308,
+        "w": 20,
+        "h": 68
+      },
+      "worldW": 10,
+      "worldH": 34,
+      "map": "school-dream",
+      "renderLayer": "continuous V side face, no rotation",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 4243,
+        "opaque": 31164,
+        "outerAlpha": 216
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 200,
+        "y": 308,
+        "w": 20,
+        "h": 68
+      }
+    },
+    {
+      "id": "school.wall.v.02",
+      "label": "Стена · V2",
+      "source": "schoolCorners.png (independently drawn vertical arm)",
+      "sourceCrop": {
+        "x": 117,
+        "y": 704,
+        "w": 88,
+        "h": 343
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 228,
+        "y": 308,
+        "w": 20,
+        "h": 108
+      },
+      "worldW": 10,
+      "worldH": 54,
+      "map": "school-dream",
+      "renderLayer": "continuous V side face, no rotation",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 4632,
+        "opaque": 33801,
+        "outerAlpha": 213
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 228,
+        "y": 308,
+        "w": 20,
+        "h": 108
+      }
+    },
+    {
+      "id": "school.wall.corner.se",
+      "label": "Угол ↘",
+      "source": "schoolCorners.png",
+      "sourceCrop": {
+        "x": 78,
+        "y": 79,
+        "w": 510,
+        "h": 496
+      },
+      "orientation": "SE",
+      "rect": {
+        "x": 256,
+        "y": 308,
+        "w": 56,
+        "h": 56
+      },
+      "worldW": 28,
+      "worldH": 28,
+      "map": "school-dream",
+      "renderLayer": "school wall or threshold art over exact existing geometry",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 14456,
+        "opaque": 92727,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 256,
+        "y": 308,
+        "w": 56,
+        "h": 56
+      }
+    },
+    {
+      "id": "school.wall.corner.sw",
+      "label": "Угол ↙",
+      "source": "schoolCorners.png",
+      "sourceCrop": {
+        "x": 684,
+        "y": 79,
+        "w": 511,
+        "h": 497
+      },
+      "orientation": "SW",
+      "rect": {
+        "x": 320,
+        "y": 308,
+        "w": 56,
+        "h": 56
+      },
+      "worldW": 28,
+      "worldH": 28,
+      "map": "school-dream",
+      "renderLayer": "school wall or threshold art over exact existing geometry",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 14586,
+        "opaque": 92729,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 320,
+        "y": 308,
+        "w": 56,
+        "h": 56
+      }
+    },
+    {
+      "id": "school.wall.corner.ne",
+      "label": "Угол ↗",
+      "source": "schoolCorners.png",
+      "sourceCrop": {
+        "x": 78,
+        "y": 678,
+        "w": 511,
+        "h": 504
+      },
+      "orientation": "NE",
+      "rect": {
+        "x": 384,
+        "y": 308,
+        "w": 56,
+        "h": 56
+      },
+      "worldW": 28,
+      "worldH": 28,
+      "map": "school-dream",
+      "renderLayer": "school wall or threshold art over exact existing geometry",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 14641,
+        "opaque": 91884,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 384,
+        "y": 308,
+        "w": 56,
+        "h": 56
+      }
+    },
+    {
+      "id": "school.wall.corner.nw",
+      "label": "Угол ↖",
+      "source": "schoolCorners.png",
+      "sourceCrop": {
+        "x": 684,
+        "y": 678,
+        "w": 511,
+        "h": 504
+      },
+      "orientation": "NW",
+      "rect": {
+        "x": 448,
+        "y": 308,
+        "w": 56,
+        "h": 56
+      },
+      "worldW": 28,
+      "worldH": 28,
+      "map": "school-dream",
+      "renderLayer": "school wall or threshold art over exact existing geometry",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 15011,
+        "opaque": 91876,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 448,
+        "y": 308,
+        "w": 56,
+        "h": 56
+      }
+    },
+    {
+      "id": "school.threshold.h",
+      "label": "Порог · H",
+      "source": "schoolThresholds.png",
+      "sourceCrop": {
+        "x": 262,
+        "y": 330,
+        "w": 1053,
+        "h": 75
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 8,
+        "y": 424,
+        "w": 144,
+        "h": 18
+      },
+      "worldW": 72,
+      "worldH": 9,
+      "map": "school-dream",
+      "renderLayer": "school wall or threshold art over exact existing geometry",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 4623,
+        "opaque": 69364,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 424,
+        "w": 144,
+        "h": 18
+      }
+    },
+    {
+      "id": "school.threshold.v",
+      "label": "Порог · V",
+      "source": "schoolThresholds.png",
+      "sourceCrop": {
+        "x": 1747,
+        "y": 48,
+        "w": 83,
+        "h": 625
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 160,
+        "y": 424,
+        "w": 18,
+        "h": 144
+      },
+      "worldW": 9,
+      "worldH": 72,
+      "map": "school-dream",
+      "renderLayer": "school wall or threshold art over exact existing geometry",
+      "footprint": "no new physical object",
+      "tileMode": "bounded sprite with 8 px atlas gutters",
+      "padding": 8,
+      "alpha": {
+        "partial": 2110,
+        "opaque": 46523,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 160,
+        "y": 424,
+        "w": 18,
+        "h": 144
+      }
+    },
+    {
+      "id": "school.chalkboard.01",
+      "label": "Доска 7А",
+      "source": "classrooms.png",
+      "sourceCrop": {
+        "x": 21,
+        "y": 169,
+        "w": 538,
+        "h": 125
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 520,
+        "y": 8,
+        "w": 236,
+        "h": 32
+      },
+      "worldW": 118,
+      "worldH": 16,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 2737,
+        "opaque": 53860,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 8,
+        "w": 236,
+        "h": 32
+      }
+    },
+    {
+      "id": "school.chalkboard.02",
+      "label": "Доска 7Б",
+      "source": "classrooms.png",
+      "sourceCrop": {
+        "x": 615,
+        "y": 170,
+        "w": 545,
+        "h": 124
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 764,
+        "y": 8,
+        "w": 240,
+        "h": 32
+      },
+      "worldW": 120,
+      "worldH": 16,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 2692,
+        "opaque": 54829,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 252,
+        "y": 8,
+        "w": 240,
+        "h": 32
+      }
+    },
+    {
+      "id": "school.teacherDesk.01",
+      "label": "Стол учителя 1",
+      "source": "classrooms.png",
+      "sourceCrop": {
+        "x": 1224,
+        "y": 111,
+        "w": 513,
+        "h": 257
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 520,
+        "y": 48,
+        "w": 172,
+        "h": 66
+      },
+      "worldW": 86,
+      "worldH": 33,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 2373,
+        "opaque": 111649,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 48,
+        "w": 172,
+        "h": 66
+      }
+    },
+    {
+      "id": "school.teacherDesk.02",
+      "label": "Стол учителя 2",
+      "source": "classrooms.png",
+      "sourceCrop": {
+        "x": 38,
+        "y": 545,
+        "w": 516,
+        "h": 275
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 700,
+        "y": 48,
+        "w": 172,
+        "h": 66
+      },
+      "worldW": 86,
+      "worldH": 33,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 3022,
+        "opaque": 122458,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 188,
+        "y": 48,
+        "w": 172,
+        "h": 66
+      }
+    },
+    {
+      "id": "school.desk.01",
+      "label": "Парта 1",
+      "source": "classrooms.png",
+      "sourceCrop": {
+        "x": 679,
+        "y": 554,
+        "w": 411,
+        "h": 268
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 880,
+        "y": 48,
+        "w": 80,
+        "h": 46
+      },
+      "worldW": 40,
+      "worldH": 23,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 4229,
+        "opaque": 84243,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 368,
+        "y": 48,
+        "w": 80,
+        "h": 46
+      }
+    },
+    {
+      "id": "school.desk.02",
+      "label": "Парта 2",
+      "source": "classrooms.png",
+      "sourceCrop": {
+        "x": 1273,
+        "y": 552,
+        "w": 417,
+        "h": 270
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 520,
+        "y": 122,
+        "w": 80,
+        "h": 46
+      },
+      "worldW": 40,
+      "worldH": 23,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 4261,
+        "opaque": 85716,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 122,
+        "w": 80,
+        "h": 46
+      }
+    },
+    {
+      "id": "school.desk.03",
+      "label": "Парта 3",
+      "source": "desk3.png",
+      "sourceCrop": {
+        "x": 179,
+        "y": 95,
+        "w": 1499,
+        "h": 682
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 608,
+        "y": 122,
+        "w": 80,
+        "h": 46
+      },
+      "worldW": 40,
+      "worldH": 23,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 10981,
+        "opaque": 863825,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 96,
+        "y": 122,
+        "w": 80,
+        "h": 46
+      }
+    },
+    {
+      "id": "school.shelves.01",
+      "label": "Книжная полка 1",
+      "source": "library.png",
+      "sourceCrop": {
+        "x": 39,
+        "y": 267,
+        "w": 601,
+        "h": 214
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 696,
+        "y": 122,
+        "w": 194,
+        "h": 42
+      },
+      "worldW": 97,
+      "worldH": 21,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 7417,
+        "opaque": 111067,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 184,
+        "y": 122,
+        "w": 194,
+        "h": 42
+      }
+    },
+    {
+      "id": "school.shelves.02",
+      "label": "Книжная полка 2",
+      "source": "library.png",
+      "sourceCrop": {
+        "x": 706,
+        "y": 266,
+        "w": 822,
+        "h": 213
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 520,
+        "y": 176,
+        "w": 224,
+        "h": 42
+      },
+      "worldW": 112,
+      "worldH": 21,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 9965,
+        "opaque": 152364,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 176,
+        "w": 224,
+        "h": 42
+      }
+    },
+    {
+      "id": "school.readingTable.01",
+      "label": "Стол библиотеки",
+      "source": "library.png",
+      "sourceCrop": {
+        "x": 1587,
+        "y": 232,
+        "w": 542,
+        "h": 265
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 752,
+        "y": 176,
+        "w": 160,
+        "h": 60
+      },
+      "worldW": 80,
+      "worldH": 30,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 10628,
+        "opaque": 120087,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 240,
+        "y": 176,
+        "w": 160,
+        "h": 60
+      }
+    },
+    {
+      "id": "school.counter.01",
+      "label": "Стойка столовой",
+      "source": "canteen.png",
+      "sourceCrop": {
+        "x": 18,
+        "y": 170,
+        "w": 773,
+        "h": 258
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 520,
+        "y": 244,
+        "w": 310,
+        "h": 46
+      },
+      "worldW": 155,
+      "worldH": 23,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 4041,
+        "opaque": 175218,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 244,
+        "w": 310,
+        "h": 46
+      }
+    },
+    {
+      "id": "school.lunch.01",
+      "label": "Стол столовой 1",
+      "source": "canteen.png",
+      "sourceCrop": {
+        "x": 849,
+        "y": 147,
+        "w": 407,
+        "h": 281
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 838,
+        "y": 244,
+        "w": 68,
+        "h": 48
+      },
+      "worldW": 34,
+      "worldH": 24,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 2456,
+        "opaque": 88796,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 326,
+        "y": 244,
+        "w": 68,
+        "h": 48
+      }
+    },
+    {
+      "id": "school.lunch.02",
+      "label": "Стол столовой 2",
+      "source": "canteen.png",
+      "sourceCrop": {
+        "x": 1328,
+        "y": 147,
+        "w": 408,
+        "h": 281
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 914,
+        "y": 244,
+        "w": 68,
+        "h": 48
+      },
+      "worldW": 34,
+      "worldH": 24,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 2642,
+        "opaque": 88951,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 402,
+        "y": 244,
+        "w": 68,
+        "h": 48
+      }
+    },
+    {
+      "id": "school.bench.01",
+      "label": "Скамья 1",
+      "source": "canteen.png",
+      "sourceCrop": {
+        "x": 118,
+        "y": 612,
+        "w": 462,
+        "h": 202
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 520,
+        "y": 300,
+        "w": 70,
+        "h": 40
+      },
+      "worldW": 35,
+      "worldH": 20,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 2479,
+        "opaque": 66968,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 300,
+        "w": 70,
+        "h": 40
+      }
+    },
+    {
+      "id": "school.bench.02",
+      "label": "Скамья 2",
+      "source": "canteen.png",
+      "sourceCrop": {
+        "x": 725,
+        "y": 612,
+        "w": 461,
+        "h": 203
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 598,
+        "y": 300,
+        "w": 70,
+        "h": 40
+      },
+      "worldW": 35,
+      "worldH": 20,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 2578,
+        "opaque": 66889,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 86,
+        "y": 300,
+        "w": 70,
+        "h": 40
+      }
+    },
+    {
+      "id": "school.stage.01",
+      "label": "Сцена · бордовый",
+      "source": "stage.png",
+      "sourceCrop": {
+        "x": 14,
+        "y": 127,
+        "w": 2146,
+        "h": 198
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 520,
+        "y": 348,
+        "w": 450,
+        "h": 50
+      },
+      "worldW": 225,
+      "worldH": 25,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 8610,
+        "opaque": 386400,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 348,
+        "w": 450,
+        "h": 50
+      }
+    },
+    {
+      "id": "school.stage.02",
+      "label": "Сцена · тёплый вариант",
+      "source": "stage.png",
+      "sourceCrop": {
+        "x": 13,
+        "y": 455,
+        "w": 2148,
+        "h": 199
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 520,
+        "y": 406,
+        "w": 450,
+        "h": 50
+      },
+      "worldW": 225,
+      "worldH": 25,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 8186,
+        "opaque": 390075,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 406,
+        "w": 450,
+        "h": 50
+      }
+    },
+    {
+      "id": "school.light.h",
+      "label": "Тёплый свет · H",
+      "source": "schoolLight.png",
+      "sourceCrop": {
+        "x": 42,
+        "y": 265,
+        "w": 809,
+        "h": 269
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 520,
+        "y": 464,
+        "w": 92,
+        "h": 40
+      },
+      "worldW": 46,
+      "worldH": 20,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 162777,
+        "opaque": 0,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 8,
+        "y": 464,
+        "w": 92,
+        "h": 40
+      }
+    },
+    {
+      "id": "school.light.v",
+      "label": "Прохладный свет · V",
+      "source": "schoolLight.png",
+      "sourceCrop": {
+        "x": 934,
+        "y": 31,
+        "w": 369,
+        "h": 671
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 620,
+        "y": 464,
+        "w": 40,
+        "h": 92
+      },
+      "worldW": 20,
+      "worldH": 46,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 180617,
+        "opaque": 0,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 108,
+        "y": 464,
+        "w": 40,
+        "h": 92
+      }
+    },
+    {
+      "id": "school.label.backboard",
+      "label": "Подложка таблички",
+      "source": "schoolLight.png",
+      "sourceCrop": {
+        "x": 1448,
+        "y": 263,
+        "w": 629,
+        "h": 255
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 668,
+        "y": 464,
+        "w": 216,
+        "h": 50
+      },
+      "worldW": 108,
+      "worldH": 25,
+      "map": "school-dream",
+      "renderLayer": "existing furniture/lighting slot",
+      "footprint": "existing school collider only; lights and sign remain nonphysical",
+      "tileMode": "no tiling",
+      "padding": 8,
+      "alpha": {
+        "partial": 3159,
+        "opaque": 152556,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "nightmare-school-combined-05-06.png",
+      "originalRect": {
+        "x": 156,
+        "y": 464,
+        "w": 216,
+        "h": 50
+      }
+    },
+    {
+      "id": "bone.street-lamp.01",
+      "label": "Фонарь · литой",
+      "source": "lamps.png",
+      "sourceCrop": {
+        "x": 167,
+        "y": 70,
+        "w": 268,
+        "h": 900
+      },
+      "orientation": "3/4 top-down fixed",
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "w": 34,
+        "h": 64
+      },
+      "worldW": 17,
+      "worldH": 32,
+      "map": "bone-dream",
+      "renderLayer": "existing actor/object layer",
+      "footprint": "Existing original map anchors unchanged.",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 5918,
+        "opaque": 62198,
+        "outerAlpha": 0
+      },
+      "page": "cemetery-focus.png"
+    },
+    {
+      "id": "bone.street-lamp.02",
+      "label": "Фонарь · на кронштейне",
+      "source": "lamps.png",
+      "sourceCrop": {
+        "x": 591,
+        "y": 73,
+        "w": 276,
+        "h": 895
+      },
+      "orientation": "3/4 top-down fixed",
+      "rect": {
+        "x": 50,
+        "y": 8,
+        "w": 34,
+        "h": 62
+      },
+      "worldW": 17,
+      "worldH": 31,
+      "map": "bone-dream",
+      "renderLayer": "existing actor/object layer",
+      "footprint": "Existing original map anchors unchanged.",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 5694,
+        "opaque": 55827,
+        "outerAlpha": 0
+      },
+      "page": "cemetery-focus.png"
+    },
+    {
+      "id": "bone.street-lamp.03",
+      "label": "Фонарь · двойной",
+      "source": "lamps.png",
+      "sourceCrop": {
+        "x": 1061,
+        "y": 37,
+        "w": 393,
+        "h": 933
+      },
+      "orientation": "3/4 top-down fixed",
+      "rect": {
+        "x": 92,
+        "y": 8,
+        "w": 44,
+        "h": 68
+      },
+      "worldW": 22,
+      "worldH": 34,
+      "map": "bone-dream",
+      "renderLayer": "existing actor/object layer",
+      "footprint": "Existing original map anchors unchanged.",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 8459,
+        "opaque": 81530,
+        "outerAlpha": 0
+      },
+      "page": "cemetery-focus.png"
+    },
+    {
+      "id": "bone.grave.01",
+      "label": "Надгробие · арка",
+      "source": "stones.png",
+      "sourceCrop": {
+        "x": 94,
+        "y": 127,
+        "w": 413,
+        "h": 531
+      },
+      "orientation": "3/4 top-down fixed",
+      "rect": {
+        "x": 144,
+        "y": 8,
+        "w": 56,
+        "h": 82
+      },
+      "worldW": 28,
+      "worldH": 41,
+      "map": "bone-dream",
+      "renderLayer": "existing actor/object layer",
+      "footprint": "Existing original map anchors unchanged.",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3130,
+        "opaque": 153817,
+        "outerAlpha": 0
+      },
+      "page": "cemetery-focus.png"
+    },
+    {
+      "id": "bone.grave.02",
+      "label": "Памятник · обелиск",
+      "source": "stones.png",
+      "sourceCrop": {
+        "x": 594,
+        "y": 114,
+        "w": 385,
+        "h": 550
+      },
+      "orientation": "3/4 top-down fixed",
+      "rect": {
+        "x": 208,
+        "y": 8,
+        "w": 54,
+        "h": 88
+      },
+      "worldW": 27,
+      "worldH": 44,
+      "map": "bone-dream",
+      "renderLayer": "existing actor/object layer",
+      "footprint": "Existing original map anchors unchanged.",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2877,
+        "opaque": 104278,
+        "outerAlpha": 0
+      },
+      "page": "cemetery-focus.png"
+    },
+    {
+      "id": "bone.grave.03",
+      "label": "Памятник · с основанием",
+      "source": "stones.png",
+      "sourceCrop": {
+        "x": 26,
+        "y": 792,
+        "w": 491,
+        "h": 507
+      },
+      "orientation": "3/4 top-down fixed",
+      "rect": {
+        "x": 270,
+        "y": 8,
+        "w": 70,
+        "h": 82
+      },
+      "worldW": 35,
+      "worldH": 41,
+      "map": "bone-dream",
+      "renderLayer": "existing actor/object layer",
+      "footprint": "Existing original map anchors unchanged.",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3277,
+        "opaque": 146187,
+        "outerAlpha": 0
+      },
+      "page": "cemetery-focus.png"
+    },
+    {
+      "id": "bone.grave.04",
+      "label": "Надгробие · медальон",
+      "source": "stones.png",
+      "sourceCrop": {
+        "x": 563,
+        "y": 794,
+        "w": 495,
+        "h": 482
+      },
+      "orientation": "3/4 top-down fixed",
+      "rect": {
+        "x": 348,
+        "y": 8,
+        "w": 62,
+        "h": 78
+      },
+      "worldW": 31,
+      "worldH": 39,
+      "map": "bone-dream",
+      "renderLayer": "existing actor/object layer",
+      "footprint": "Existing original map anchors unchanged.",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3570,
+        "opaque": 164812,
+        "outerAlpha": 0
+      },
+      "page": "cemetery-focus.png"
+    },
+    {
+      "id": "bone.lamp-glow.01",
+      "label": "Отсвет · тёплый",
+      "source": "glows.png",
+      "sourceCrop": {
+        "x": 122,
+        "y": 801,
+        "w": 266,
+        "h": 130
+      },
+      "orientation": "3/4 top-down fixed",
+      "rect": {
+        "x": 8,
+        "y": 104,
+        "w": 160,
+        "h": 88
+      },
+      "worldW": 80,
+      "worldH": 44,
+      "map": "bone-dream",
+      "renderLayer": "floor decal, noncolliding",
+      "footprint": "Existing original map anchors unchanged.",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 23809,
+        "opaque": 0,
+        "outerAlpha": 0
+      },
+      "page": "cemetery-focus.png"
+    },
+    {
+      "id": "bone.lamp-glow.02",
+      "label": "Отсвет · янтарный",
+      "source": "glows.png",
+      "sourceCrop": {
+        "x": 621,
+        "y": 822,
+        "w": 305,
+        "h": 98
+      },
+      "orientation": "3/4 top-down fixed",
+      "rect": {
+        "x": 176,
+        "y": 104,
+        "w": 160,
+        "h": 88
+      },
+      "worldW": 80,
+      "worldH": 44,
+      "map": "bone-dream",
+      "renderLayer": "floor decal, noncolliding",
+      "footprint": "Existing original map anchors unchanged.",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 20829,
+        "opaque": 0,
+        "outerAlpha": 0
+      },
+      "page": "cemetery-focus.png"
+    },
+    {
+      "id": "spider.web.left.01",
+      "label": "Паутина · левый угол",
+      "source": "night.png",
+      "sourceCrop": {
+        "x": 28,
+        "y": 50,
+        "w": 537,
+        "h": 545
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "w": 100,
+        "h": 96
+      },
+      "worldW": 50,
+      "worldH": 48,
+      "map": "spider-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 26046,
+        "opaque": 27655,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "spider.web.right.01",
+      "label": "Паутина · правый угол",
+      "source": "night.png",
+      "sourceCrop": {
+        "x": 691,
+        "y": 57,
+        "w": 553,
+        "h": 491
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 116,
+        "y": 8,
+        "w": 100,
+        "h": 96
+      },
+      "worldW": 50,
+      "worldH": 48,
+      "map": "spider-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 36114,
+        "opaque": 39779,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "bat.moon.01",
+      "label": "Лунный серп · серебристый",
+      "source": "night.png",
+      "sourceCrop": {
+        "x": 63,
+        "y": 774,
+        "w": 406,
+        "h": 365
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 224,
+        "y": 8,
+        "w": 60,
+        "h": 54
+      },
+      "worldW": 30,
+      "worldH": 27,
+      "map": "bat-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 34227,
+        "opaque": 28703,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "bat.moon.02",
+      "label": "Лунный серп · пологий",
+      "source": "night.png",
+      "sourceCrop": {
+        "x": 749,
+        "y": 836,
+        "w": 439,
+        "h": 318
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 292,
+        "y": 8,
+        "w": 60,
+        "h": 48
+      },
+      "worldW": 30,
+      "worldH": 24,
+      "map": "bat-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 27131,
+        "opaque": 12801,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "bone.flake.01",
+      "label": "Снежинка · звёздочка",
+      "source": "winter.png",
+      "sourceCrop": {
+        "x": 209,
+        "y": 158,
+        "w": 139,
+        "h": 156
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 360,
+        "y": 8,
+        "w": 16,
+        "h": 16
+      },
+      "worldW": 8,
+      "worldH": 8,
+      "map": "bone-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2580,
+        "opaque": 3310,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "bone.flake.02",
+      "label": "Снежинка · лучи",
+      "source": "winter.png",
+      "sourceCrop": {
+        "x": 686,
+        "y": 155,
+        "w": 162,
+        "h": 152
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 384,
+        "y": 8,
+        "w": 16,
+        "h": 16
+      },
+      "worldW": 8,
+      "worldH": 8,
+      "map": "bone-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2188,
+        "opaque": 3857,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "bone.flake.03",
+      "label": "Снежинка · кристалл",
+      "source": "winter.png",
+      "sourceCrop": {
+        "x": 1177,
+        "y": 162,
+        "w": 161,
+        "h": 156
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 408,
+        "y": 8,
+        "w": 16,
+        "h": 16
+      },
+      "worldW": 8,
+      "worldH": 8,
+      "map": "bone-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2664,
+        "opaque": 2736,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "alien.residue.h.02",
+      "label": "Микрокристаллы · H",
+      "source": "alien.png",
+      "sourceCrop": {
+        "x": 18,
+        "y": 224,
+        "w": 457,
+        "h": 143
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 8,
+        "y": 112,
+        "w": 84,
+        "h": 40
+      },
+      "worldW": 42,
+      "worldH": 20,
+      "map": "alien-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 18497,
+        "opaque": 13161,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "alien.residue.v.02",
+      "label": "Микрокристаллы · V",
+      "source": "alien.png",
+      "sourceCrop": {
+        "x": 694,
+        "y": 34,
+        "w": 138,
+        "h": 468
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 100,
+        "y": 112,
+        "w": 36,
+        "h": 88
+      },
+      "worldW": 18,
+      "worldH": 44,
+      "map": "alien-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 20322,
+        "opaque": 15375,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "alien.residue.compact",
+      "label": "След · компактный",
+      "source": "alien.png",
+      "sourceCrop": {
+        "x": 1113,
+        "y": 120,
+        "w": 360,
+        "h": 313
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 144,
+        "y": 112,
+        "w": 58,
+        "h": 48
+      },
+      "worldW": 29,
+      "worldH": 24,
+      "map": "alien-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 43114,
+        "opaque": 25806,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "alien.roof.saucer.01",
+      "label": "Тарелка · тёмная",
+      "source": "alien.png",
+      "sourceCrop": {
+        "x": 72,
+        "y": 666,
+        "w": 357,
+        "h": 209
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 210,
+        "y": 112,
+        "w": 64,
+        "h": 36
+      },
+      "worldW": 32,
+      "worldH": 18,
+      "map": "alien-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1292,
+        "opaque": 51384,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "alien.roof.saucer.02",
+      "label": "Тарелка · светлая",
+      "source": "alien.png",
+      "sourceCrop": {
+        "x": 586,
+        "y": 670,
+        "w": 359,
+        "h": 213
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 282,
+        "y": 112,
+        "w": 66,
+        "h": 36
+      },
+      "worldW": 33,
+      "worldH": 18,
+      "map": "alien-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1337,
+        "opaque": 49969,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "alien.roof.halo.01",
+      "label": "Мягкий зелёный отсвет",
+      "source": "alien.png",
+      "sourceCrop": {
+        "x": 1058,
+        "y": 667,
+        "w": 424,
+        "h": 222
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 356,
+        "y": 112,
+        "w": 92,
+        "h": 54
+      },
+      "worldW": 46,
+      "worldH": 27,
+      "map": "alien-dream",
+      "renderLayer": "noninteractive theme decoration",
+      "footprint": "none",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 59029,
+        "opaque": 12022,
+        "outerAlpha": 0
+      },
+      "page": "night-themes-08.png"
+    },
+    {
+      "id": "snake.env.flame.01.01",
+      "label": "Очаг · 1 / 1",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 61,
+        "y": 170,
+        "w": 149,
+        "h": 96
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1780,
+        "opaque": 5270,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.01",
+        "frame": 0,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.01.02",
+      "label": "Очаг · 1 / 2",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 333,
+        "y": 148,
+        "w": 149,
+        "h": 118
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 80,
+        "y": 8,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1838,
+        "opaque": 5570,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.01",
+        "frame": 1,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.01.03",
+      "label": "Очаг · 1 / 3",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 604,
+        "y": 138,
+        "w": 149,
+        "h": 128
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 152,
+        "y": 8,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2278,
+        "opaque": 5824,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.01",
+        "frame": 2,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.01.04",
+      "label": "Очаг · 1 / 4",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 876,
+        "y": 119,
+        "w": 150,
+        "h": 147
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 224,
+        "y": 8,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2739,
+        "opaque": 6324,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.01",
+        "frame": 3,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.01.05",
+      "label": "Очаг · 1 / 5",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 1147,
+        "y": 135,
+        "w": 150,
+        "h": 131
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 296,
+        "y": 8,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2733,
+        "opaque": 6570,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.01",
+        "frame": 4,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.01.06",
+      "label": "Очаг · 1 / 6",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 1419,
+        "y": 150,
+        "w": 149,
+        "h": 116
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 368,
+        "y": 8,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2567,
+        "opaque": 6424,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.01",
+        "frame": 5,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.01.07",
+      "label": "Очаг · 1 / 7",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 1690,
+        "y": 156,
+        "w": 149,
+        "h": 110
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 440,
+        "y": 8,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1960,
+        "opaque": 5626,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.01",
+        "frame": 6,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.01.08",
+      "label": "Очаг · 1 / 8",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 1963,
+        "y": 176,
+        "w": 148,
+        "h": 90
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 8,
+        "y": 90,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1793,
+        "opaque": 5366,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.01",
+        "frame": 7,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.02.01",
+      "label": "Очаг · 2 / 1",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 56,
+        "y": 548,
+        "w": 162,
+        "h": 72
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 80,
+        "y": 90,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1964,
+        "opaque": 5448,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.02",
+        "frame": 0,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.02.02",
+      "label": "Очаг · 2 / 2",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 326,
+        "y": 527,
+        "w": 164,
+        "h": 93
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 152,
+        "y": 90,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2769,
+        "opaque": 6302,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.02",
+        "frame": 1,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.02.03",
+      "label": "Очаг · 2 / 3",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 597,
+        "y": 517,
+        "w": 164,
+        "h": 103
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 224,
+        "y": 90,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3084,
+        "opaque": 6923,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.02",
+        "frame": 2,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.02.04",
+      "label": "Очаг · 2 / 4",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 868,
+        "y": 502,
+        "w": 165,
+        "h": 118
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 296,
+        "y": 90,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3692,
+        "opaque": 7975,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.02",
+        "frame": 3,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.02.05",
+      "label": "Очаг · 2 / 5",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 1139,
+        "y": 502,
+        "w": 174,
+        "h": 118
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 368,
+        "y": 90,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3856,
+        "opaque": 7984,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.02",
+        "frame": 4,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.02.06",
+      "label": "Очаг · 2 / 6",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 1411,
+        "y": 525,
+        "w": 165,
+        "h": 95
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 440,
+        "y": 90,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2818,
+        "opaque": 7475,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.02",
+        "frame": 5,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.02.07",
+      "label": "Очаг · 2 / 7",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 1683,
+        "y": 532,
+        "w": 164,
+        "h": 88
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 8,
+        "y": 172,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2621,
+        "opaque": 6553,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.02",
+        "frame": 6,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.flame.02.08",
+      "label": "Очаг · 2 / 8",
+      "source": "flame.png",
+      "sourceCrop": {
+        "x": 1956,
+        "y": 548,
+        "w": 162,
+        "h": 72
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 80,
+        "y": 172,
+        "w": 64,
+        "h": 74
+      },
+      "worldW": 32,
+      "worldH": 37,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1947,
+        "opaque": 5800,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      },
+      "animation": {
+        "family": "flame.02",
+        "frame": 7,
+        "frames": 8,
+        "fps": 9
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.01.01",
+      "label": "Дым · 1 / 1",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 112,
+        "y": 66,
+        "w": 127,
+        "h": 278
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 152,
+        "y": 172,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 22445,
+        "opaque": 277,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.01",
+        "frame": 0,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.01.02",
+      "label": "Дым · 1 / 2",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 473,
+        "y": 63,
+        "w": 141,
+        "h": 281
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 260,
+        "y": 172,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 25148,
+        "opaque": 1067,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.01",
+        "frame": 1,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.01.03",
+      "label": "Дым · 1 / 3",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 825,
+        "y": 60,
+        "w": 172,
+        "h": 284
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 368,
+        "y": 172,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 30510,
+        "opaque": 3032,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.01",
+        "frame": 2,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.01.04",
+      "label": "Дым · 1 / 4",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 1180,
+        "y": 60,
+        "w": 195,
+        "h": 284
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 8,
+        "y": 254,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 32156,
+        "opaque": 2461,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.01",
+        "frame": 3,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.01.05",
+      "label": "Дым · 1 / 5",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 1552,
+        "y": 61,
+        "w": 191,
+        "h": 282
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 116,
+        "y": 254,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 29752,
+        "opaque": 992,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.01",
+        "frame": 4,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.01.06",
+      "label": "Дым · 1 / 6",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 1924,
+        "y": 64,
+        "w": 148,
+        "h": 279
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 224,
+        "y": 254,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 23719,
+        "opaque": 11,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.01",
+        "frame": 5,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.02.01",
+      "label": "Дым · 2 / 1",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 84,
+        "y": 445,
+        "w": 216,
+        "h": 260
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 332,
+        "y": 254,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 29317,
+        "opaque": 540,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.02",
+        "frame": 0,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.02.02",
+      "label": "Дым · 2 / 2",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 422,
+        "y": 431,
+        "w": 271,
+        "h": 274
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 8,
+        "y": 328,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 38465,
+        "opaque": 2439,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.02",
+        "frame": 1,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.02.03",
+      "label": "Дым · 2 / 3",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 768,
+        "y": 425,
+        "w": 298,
+        "h": 279
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 116,
+        "y": 328,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 44247,
+        "opaque": 2836,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.02",
+        "frame": 2,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.02.04",
+      "label": "Дым · 2 / 4",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 1131,
+        "y": 424,
+        "w": 296,
+        "h": 281
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 224,
+        "y": 328,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 46256,
+        "opaque": 1730,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.02",
+        "frame": 3,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.02.05",
+      "label": "Дым · 2 / 5",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 1497,
+        "y": 424,
+        "w": 293,
+        "h": 281
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 332,
+        "y": 328,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 45463,
+        "opaque": 78,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.02",
+        "frame": 4,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.smoke.02.06",
+      "label": "Дым · 2 / 6",
+      "source": "smoke.png",
+      "sourceCrop": {
+        "x": 1867,
+        "y": 429,
+        "w": 283,
+        "h": 276
+      },
+      "orientation": "plane",
+      "rect": {
+        "x": 8,
+        "y": 402,
+        "w": 100,
+        "h": 66
+      },
+      "worldW": 50,
+      "worldH": 33,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 39539,
+        "opaque": 0,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "animation": {
+        "family": "smoke.02",
+        "frame": 5,
+        "frames": 6,
+        "fps": 5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.spark.01",
+      "label": "Искра · 1",
+      "source": "accents.png",
+      "sourceCrop": {
+        "x": 210,
+        "y": 198,
+        "w": 121,
+        "h": 84
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 116,
+        "y": 402,
+        "w": 14,
+        "h": 14
+      },
+      "worldW": 7,
+      "worldH": 7,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2651,
+        "opaque": 963,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.spark.02",
+      "label": "Искра · 2",
+      "source": "accents.png",
+      "sourceCrop": {
+        "x": 742,
+        "y": 198,
+        "w": 109,
+        "h": 77
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 138,
+        "y": 402,
+        "w": 14,
+        "h": 14
+      },
+      "worldW": 7,
+      "worldH": 7,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1583,
+        "opaque": 287,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.spark.03",
+      "label": "Искра · 3",
+      "source": "accents.png",
+      "sourceCrop": {
+        "x": 1367,
+        "y": 213,
+        "w": 86,
+        "h": 65
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 160,
+        "y": 402,
+        "w": 14,
+        "h": 14
+      },
+      "worldW": 7,
+      "worldH": 7,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2663,
+        "opaque": 891,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.spark.04",
+      "label": "Искра · 4",
+      "source": "accents.png",
+      "sourceCrop": {
+        "x": 162,
+        "y": 617,
+        "w": 142,
+        "h": 87
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 182,
+        "y": 402,
+        "w": 14,
+        "h": 14
+      },
+      "worldW": 7,
+      "worldH": 7,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2529,
+        "opaque": 261,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.scorch.01",
+      "label": "Тлеющая полоса · медь",
+      "source": "accents.png",
+      "sourceCrop": {
+        "x": 535,
+        "y": 634,
+        "w": 452,
+        "h": 89
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 204,
+        "y": 402,
+        "w": 184,
+        "h": 42
+      },
+      "worldW": 92,
+      "worldH": 21,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 18270,
+        "opaque": 3423,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "snake.env.scorch.02",
+      "label": "Тлеющая полоса · копоть",
+      "source": "accents.png",
+      "sourceCrop": {
+        "x": 1125,
+        "y": 618,
+        "w": 586,
+        "h": 118
+      },
+      "orientation": "front-or-north",
+      "rect": {
+        "x": 8,
+        "y": 476,
+        "w": 200,
+        "h": 48
+      },
+      "worldW": 100,
+      "worldH": 24,
+      "map": "snake-dream",
+      "renderLayer": "ambient roof, before warnings and actors",
+      "footprint": "none; old fixed environment positions preserved",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 32477,
+        "opaque": 14216,
+        "outerAlpha": 0
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "page": "snake-fire-room-09.png"
+    },
+    {
+      "id": "shared.room.sofa.01",
+      "label": "Синий диван",
+      "source": "furn.png",
+      "sourceCrop": {
+        "x": 12,
+        "y": 79,
+        "w": 420,
+        "h": 263
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "w": 78,
+        "h": 46
+      },
+      "worldW": 39,
+      "worldH": 23,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2280,
+        "opaque": 88202,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.sofa.02",
+      "label": "Рыжий диван",
+      "source": "furn.png",
+      "sourceCrop": {
+        "x": 455,
+        "y": 79,
+        "w": 420,
+        "h": 263
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 94,
+        "y": 8,
+        "w": 78,
+        "h": 46
+      },
+      "worldW": 39,
+      "worldH": 23,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1943,
+        "opaque": 88024,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.bookcase",
+      "label": "Книжный шкаф",
+      "source": "furn.png",
+      "sourceCrop": {
+        "x": 895,
+        "y": 57,
+        "w": 432,
+        "h": 286
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 180,
+        "y": 8,
+        "w": 78,
+        "h": 48
+      },
+      "worldW": 39,
+      "worldH": 24,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 4036,
+        "opaque": 94353,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.table",
+      "label": "Столик",
+      "source": "furn.png",
+      "sourceCrop": {
+        "x": 1359,
+        "y": 68,
+        "w": 392,
+        "h": 281
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 266,
+        "y": 8,
+        "w": 68,
+        "h": 54
+      },
+      "worldW": 34,
+      "worldH": 27,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3686,
+        "opaque": 65458,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.wardrobe.v.01",
+      "label": "Шкаф · V, дуб",
+      "source": "furn.png",
+      "sourceCrop": {
+        "x": 146,
+        "y": 451,
+        "w": 141,
+        "h": 424
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 342,
+        "y": 8,
+        "w": 44,
+        "h": 92
+      },
+      "worldW": 22,
+      "worldH": 46,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1898,
+        "opaque": 47917,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.wardrobe.v.02",
+      "label": "Шкаф · V, тёмный",
+      "source": "furn.png",
+      "sourceCrop": {
+        "x": 563,
+        "y": 451,
+        "w": 199,
+        "h": 425
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 394,
+        "y": 8,
+        "w": 44,
+        "h": 92
+      },
+      "worldW": 22,
+      "worldH": 46,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1883,
+        "opaque": 66156,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.bench.v",
+      "label": "Верстак · V",
+      "source": "furn.png",
+      "sourceCrop": {
+        "x": 1014,
+        "y": 451,
+        "w": 165,
+        "h": 419
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 446,
+        "y": 8,
+        "w": 44,
+        "h": 90
+      },
+      "worldW": 22,
+      "worldH": 45,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2066,
+        "opaque": 55051,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.bed",
+      "label": "Кровать",
+      "source": "furn.png",
+      "sourceCrop": {
+        "x": 1337,
+        "y": 540,
+        "w": 431,
+        "h": 283
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 8,
+        "y": 108,
+        "w": 70,
+        "h": 50
+      },
+      "worldW": 35,
+      "worldH": 25,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2418,
+        "opaque": 92916,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.floor.dark",
+      "label": "Тёмные половицы",
+      "source": "mats.png",
+      "sourceCrop": {
+        "x": 70,
+        "y": 104,
+        "w": 381,
+        "h": 396
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 86,
+        "y": 108,
+        "w": 100,
+        "h": 100
+      },
+      "worldW": 50,
+      "worldH": 50,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "repeat, exact matched opposite edges",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 150876,
+        "outerAlpha": 1550
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.floor.light",
+      "label": "Светлые половицы",
+      "source": "mats.png",
+      "sourceCrop": {
+        "x": 558,
+        "y": 105,
+        "w": 397,
+        "h": 395
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 194,
+        "y": 108,
+        "w": 100,
+        "h": 100
+      },
+      "worldW": 50,
+      "worldH": 50,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "repeat, exact matched opposite edges",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 156815,
+        "outerAlpha": 1580
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.rug.red",
+      "label": "Бордовый ковёр",
+      "source": "mats.png",
+      "sourceCrop": {
+        "x": 1016,
+        "y": 150,
+        "w": 502,
+        "h": 325
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 302,
+        "y": 108,
+        "w": 124,
+        "h": 70
+      },
+      "worldW": 62,
+      "worldH": 35,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 5328,
+        "opaque": 147390,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.rug.green",
+      "label": "Зелёный ковёр",
+      "source": "mats.png",
+      "sourceCrop": {
+        "x": 36,
+        "y": 643,
+        "w": 455,
+        "h": 265
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 8,
+        "y": 216,
+        "w": 124,
+        "h": 70
+      },
+      "worldW": 62,
+      "worldH": 35,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2741,
+        "opaque": 112387,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.wall.h",
+      "label": "Плинтус · H",
+      "source": "mats.png",
+      "sourceCrop": {
+        "x": 528,
+        "y": 730,
+        "w": 547,
+        "h": 97
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 140,
+        "y": 216,
+        "w": 98,
+        "h": 18
+      },
+      "worldW": 49,
+      "worldH": 9,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2255,
+        "opaque": 46136,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.room.wall.v",
+      "label": "Плинтус · V",
+      "source": "mats.png",
+      "sourceCrop": {
+        "x": 1220,
+        "y": 574,
+        "w": 107,
+        "h": 387
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 246,
+        "y": 216,
+        "w": 18,
+        "h": 98
+      },
+      "worldW": 9,
+      "worldH": 49,
+      "map": "shared-city",
+      "renderLayer": "existing room art furniture/floor/wall masks",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1593,
+        "opaque": 35019,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.grass.01",
+      "label": "Дёрн",
+      "source": "garden.png",
+      "sourceCrop": {
+        "x": 18,
+        "y": 186,
+        "w": 338,
+        "h": 160
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 272,
+        "y": 216,
+        "w": 56,
+        "h": 28
+      },
+      "worldW": 28,
+      "worldH": 14,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 8903,
+        "opaque": 26108,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.grass.02",
+      "label": "Трава",
+      "source": "garden.png",
+      "sourceCrop": {
+        "x": 377,
+        "y": 144,
+        "w": 335,
+        "h": 207
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 336,
+        "y": 216,
+        "w": 56,
+        "h": 28
+      },
+      "worldW": 28,
+      "worldH": 14,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 12583,
+        "opaque": 21018,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.grass.03",
+      "label": "Дикие цветы",
+      "source": "garden.png",
+      "sourceCrop": {
+        "x": 740,
+        "y": 161,
+        "w": 320,
+        "h": 186
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 400,
+        "y": 216,
+        "w": 56,
+        "h": 28
+      },
+      "worldW": 28,
+      "worldH": 14,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 11920,
+        "opaque": 24283,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.grass.04",
+      "label": "Лесные цветы",
+      "source": "garden.png",
+      "sourceCrop": {
+        "x": 1088,
+        "y": 164,
+        "w": 332,
+        "h": 170
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 8,
+        "y": 322,
+        "w": 56,
+        "h": 28
+      },
+      "worldW": 28,
+      "worldH": 14,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 12107,
+        "opaque": 24200,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.bedside.h.01",
+      "label": "Бордюр клумбы · H1",
+      "source": "garden.png",
+      "sourceCrop": {
+        "x": 14,
+        "y": 522,
+        "w": 347,
+        "h": 94
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 72,
+        "y": 322,
+        "w": 92,
+        "h": 16
+      },
+      "worldW": 46,
+      "worldH": 8,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3312,
+        "opaque": 20681,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.bedside.h.02",
+      "label": "Бордюр клумбы · H2",
+      "source": "garden.png",
+      "sourceCrop": {
+        "x": 386,
+        "y": 518,
+        "w": 337,
+        "h": 102
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 172,
+        "y": 322,
+        "w": 92,
+        "h": 16
+      },
+      "worldW": 46,
+      "worldH": 8,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3147,
+        "opaque": 22522,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.planter.h.01",
+      "label": "Клумба · H1",
+      "source": "garden.png",
+      "sourceCrop": {
+        "x": 13,
+        "y": 793,
+        "w": 338,
+        "h": 150
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 272,
+        "y": 322,
+        "w": 160,
+        "h": 58
+      },
+      "worldW": 80,
+      "worldH": 29,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 7656,
+        "opaque": 30076,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.planter.h.02",
+      "label": "Клумба · H2",
+      "source": "garden.png",
+      "sourceCrop": {
+        "x": 383,
+        "y": 778,
+        "w": 325,
+        "h": 161
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 8,
+        "y": 388,
+        "w": 160,
+        "h": 58
+      },
+      "worldW": 80,
+      "worldH": 29,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 8014,
+        "opaque": 31970,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.bedside.v.01",
+      "label": "Бордюр клумбы · V1",
+      "source": "vertical.png",
+      "sourceCrop": {
+        "x": 220,
+        "y": 31,
+        "w": 101,
+        "h": 659
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 176,
+        "y": 388,
+        "w": 16,
+        "h": 92
+      },
+      "worldW": 8,
+      "worldH": 46,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 7341,
+        "opaque": 34254,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.bedside.v.02",
+      "label": "Бордюр клумбы · V2",
+      "source": "vertical.png",
+      "sourceCrop": {
+        "x": 767,
+        "y": 36,
+        "w": 91,
+        "h": 654
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 200,
+        "y": 388,
+        "w": 16,
+        "h": 92
+      },
+      "worldW": 8,
+      "worldH": 46,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3077,
+        "opaque": 47544,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.planter.v.01",
+      "label": "Клумба · V1",
+      "source": "vertical.png",
+      "sourceCrop": {
+        "x": 1300,
+        "y": 37,
+        "w": 112,
+        "h": 652
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 224,
+        "y": 388,
+        "w": 58,
+        "h": 160
+      },
+      "worldW": 29,
+      "worldH": 80,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2444,
+        "opaque": 66611,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "shared.garden.planter.v.02",
+      "label": "Клумба · V2",
+      "source": "vertical.png",
+      "sourceCrop": {
+        "x": 1844,
+        "y": 42,
+        "w": 111,
+        "h": 646
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 290,
+        "y": 388,
+        "w": 58,
+        "h": 160
+      },
+      "worldW": 29,
+      "worldH": 80,
+      "map": "shared-city",
+      "renderLayer": "existing garden/cover slots",
+      "footprint": "unchanged existing slots",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2321,
+        "opaque": 65318,
+        "outerAlpha": 0
+      },
+      "page": "city-rooms-and-gardens-10.png"
+    },
+    {
+      "id": "town.barrier.wall.h.01",
+      "label": "wall · H1",
+      "source": "hspan.png",
+      "sourceCrop": {
+        "x": 23,
+        "y": 203,
+        "w": 845,
+        "h": 172
+      },
+      "orientation": "h",
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "w": 118,
+        "h": 34
+      },
+      "worldW": 59,
+      "worldH": 17,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 4076,
+        "opaque": 121473,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.barrier.wall.v.01",
+      "label": "wall · V1",
+      "source": "vspan.png",
+      "sourceCrop": {
+        "x": 147,
+        "y": 5,
+        "w": 151,
+        "h": 877
+      },
+      "orientation": "v",
+      "rect": {
+        "x": 134,
+        "y": 8,
+        "w": 34,
+        "h": 118
+      },
+      "worldW": 17,
+      "worldH": 59,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 4329,
+        "opaque": 109810,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.barrier.wall.h.02",
+      "label": "wall · H2",
+      "source": "hspan.png",
+      "sourceCrop": {
+        "x": 909,
+        "y": 207,
+        "w": 830,
+        "h": 168
+      },
+      "orientation": "h",
+      "rect": {
+        "x": 176,
+        "y": 8,
+        "w": 118,
+        "h": 34
+      },
+      "worldW": 59,
+      "worldH": 17,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3707,
+        "opaque": 117327,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.barrier.wall.v.02",
+      "label": "wall · V2",
+      "source": "vspan.png",
+      "sourceCrop": {
+        "x": 594,
+        "y": 4,
+        "w": 146,
+        "h": 878
+      },
+      "orientation": "v",
+      "rect": {
+        "x": 302,
+        "y": 8,
+        "w": 34,
+        "h": 118
+      },
+      "worldW": 17,
+      "worldH": 59,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 4750,
+        "opaque": 104942,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.barrier.hedge.h.01",
+      "label": "hedge · H1",
+      "source": "hspan.png",
+      "sourceCrop": {
+        "x": 30,
+        "y": 550,
+        "w": 831,
+        "h": 182
+      },
+      "orientation": "h",
+      "rect": {
+        "x": 344,
+        "y": 8,
+        "w": 118,
+        "h": 34
+      },
+      "worldW": 59,
+      "worldH": 17,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 8233,
+        "opaque": 118689,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.barrier.hedge.v.01",
+      "label": "hedge · V1",
+      "source": "vspan.png",
+      "sourceCrop": {
+        "x": 1026,
+        "y": 4,
+        "w": 165,
+        "h": 879
+      },
+      "orientation": "v",
+      "rect": {
+        "x": 470,
+        "y": 8,
+        "w": 34,
+        "h": 118
+      },
+      "worldW": 17,
+      "worldH": 59,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 11664,
+        "opaque": 112633,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.barrier.hedge.h.02",
+      "label": "hedge · H2",
+      "source": "hspan.png",
+      "sourceCrop": {
+        "x": 913,
+        "y": 548,
+        "w": 833,
+        "h": 183
+      },
+      "orientation": "h",
+      "rect": {
+        "x": 8,
+        "y": 134,
+        "w": 118,
+        "h": 34
+      },
+      "worldW": 59,
+      "worldH": 17,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 6737,
+        "opaque": 126158,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.barrier.hedge.v.02",
+      "label": "hedge · V2",
+      "source": "vspan.png",
+      "sourceCrop": {
+        "x": 1473,
+        "y": 4,
+        "w": 162,
+        "h": 879
+      },
+      "orientation": "v",
+      "rect": {
+        "x": 134,
+        "y": 134,
+        "w": 34,
+        "h": 118
+      },
+      "worldW": 17,
+      "worldH": 59,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 7041,
+        "opaque": 111029,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.river.tile",
+      "label": "Тихая тёмная вода",
+      "source": "river.png",
+      "sourceCrop": {
+        "x": 91,
+        "y": 104,
+        "w": 319,
+        "h": 340
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 176,
+        "y": 134,
+        "w": 124,
+        "h": 120
+      },
+      "worldW": 62,
+      "worldH": 60,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "repeat, exact matched opposite edges",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 108460,
+        "outerAlpha": 1314
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.bank.h",
+      "label": "Берег · H",
+      "source": "river.png",
+      "sourceCrop": {
+        "x": 501,
+        "y": 186,
+        "w": 527,
+        "h": 203
+      },
+      "orientation": "h",
+      "rect": {
+        "x": 308,
+        "y": 134,
+        "w": 138,
+        "h": 38
+      },
+      "worldW": 69,
+      "worldH": 19,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 5540,
+        "opaque": 71085,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.bank.v",
+      "label": "Берег · V",
+      "source": "river.png",
+      "sourceCrop": {
+        "x": 1126,
+        "y": 20,
+        "w": 284,
+        "h": 472
+      },
+      "orientation": "v",
+      "rect": {
+        "x": 454,
+        "y": 134,
+        "w": 38,
+        "h": 138
+      },
+      "worldW": 19,
+      "worldH": 69,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 4787,
+        "opaque": 117800,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.bridge.v",
+      "label": "Мост · север–юг",
+      "source": "river.png",
+      "sourceCrop": {
+        "x": 114,
+        "y": 509,
+        "w": 258,
+        "h": 486
+      },
+      "orientation": "v",
+      "rect": {
+        "x": 8,
+        "y": 280,
+        "w": 188,
+        "h": 236
+      },
+      "worldW": 94,
+      "worldH": 118,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2862,
+        "opaque": 102304,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.bridge.h",
+      "label": "Мост · запад–восток",
+      "source": "river.png",
+      "sourceCrop": {
+        "x": 464,
+        "y": 644,
+        "w": 551,
+        "h": 242
+      },
+      "orientation": "h",
+      "rect": {
+        "x": 204,
+        "y": 280,
+        "w": 236,
+        "h": 188
+      },
+      "worldW": 118,
+      "worldH": 94,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 6370,
+        "opaque": 80823,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.rink.tile",
+      "label": "Текстурный лёд",
+      "source": "river.png",
+      "sourceCrop": {
+        "x": 1097,
+        "y": 572,
+        "w": 360,
+        "h": 371
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 8,
+        "y": 524,
+        "w": 110,
+        "h": 110
+      },
+      "worldW": 55,
+      "worldH": 55,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "repeat, exact matched opposite edges",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 133560,
+        "outerAlpha": 1458
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.3.h",
+      "label": "Обочина 1 · h",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 17,
+        "y": 155,
+        "w": 340,
+        "h": 88
+      },
+      "orientation": "h",
+      "rect": {
+        "x": 126,
+        "y": 524,
+        "w": 64,
+        "h": 24
+      },
+      "worldW": 32,
+      "worldH": 12,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3841,
+        "opaque": 14069,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.3.v",
+      "label": "Обочина 1 · v",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 490,
+        "y": 6,
+        "w": 104,
+        "h": 349
+      },
+      "orientation": "v",
+      "rect": {
+        "x": 198,
+        "y": 524,
+        "w": 24,
+        "h": 64
+      },
+      "worldW": 12,
+      "worldH": 32,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 4582,
+        "opaque": 16164,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.3.ne",
+      "label": "Обочина 1 · ne",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 742,
+        "y": 77,
+        "w": 312,
+        "h": 219
+      },
+      "orientation": "ne",
+      "rect": {
+        "x": 230,
+        "y": 524,
+        "w": 64,
+        "h": 44
+      },
+      "worldW": 32,
+      "worldH": 22,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 4478,
+        "opaque": 15836,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.3.se",
+      "label": "Обочина 1 · se",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 1106,
+        "y": 81,
+        "w": 327,
+        "h": 212
+      },
+      "orientation": "se",
+      "rect": {
+        "x": 302,
+        "y": 524,
+        "w": 64,
+        "h": 44
+      },
+      "worldW": 32,
+      "worldH": 22,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 4176,
+        "opaque": 15789,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.4.h",
+      "label": "Обочина 2 · h",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 24,
+        "y": 520,
+        "w": 323,
+        "h": 53
+      },
+      "orientation": "h",
+      "rect": {
+        "x": 374,
+        "y": 524,
+        "w": 48,
+        "h": 12
+      },
+      "worldW": 24,
+      "worldH": 6,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1523,
+        "opaque": 7925,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.4.v",
+      "label": "Обочина 2 · v",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 509,
+        "y": 372,
+        "w": 63,
+        "h": 331
+      },
+      "orientation": "v",
+      "rect": {
+        "x": 430,
+        "y": 524,
+        "w": 12,
+        "h": 48
+      },
+      "worldW": 6,
+      "worldH": 24,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2432,
+        "opaque": 9042,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.4.ne",
+      "label": "Обочина 2 · ne",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 753,
+        "y": 439,
+        "w": 289,
+        "h": 201
+      },
+      "orientation": "ne",
+      "rect": {
+        "x": 450,
+        "y": 524,
+        "w": 48,
+        "h": 32
+      },
+      "worldW": 24,
+      "worldH": 16,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2192,
+        "opaque": 9550,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.4.se",
+      "label": "Обочина 2 · se",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 1103,
+        "y": 456,
+        "w": 320,
+        "h": 161
+      },
+      "orientation": "se",
+      "rect": {
+        "x": 8,
+        "y": 642,
+        "w": 48,
+        "h": 32
+      },
+      "worldW": 24,
+      "worldH": 16,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2035,
+        "opaque": 8767,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.5.h",
+      "label": "Обочина 3 · h",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 7,
+        "y": 851,
+        "w": 350,
+        "h": 121
+      },
+      "orientation": "h",
+      "rect": {
+        "x": 64,
+        "y": 642,
+        "w": 76,
+        "h": 20
+      },
+      "worldW": 38,
+      "worldH": 10,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 2962,
+        "opaque": 27474,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.5.v",
+      "label": "Обочина 3 · v",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 474,
+        "y": 729,
+        "w": 132,
+        "h": 352
+      },
+      "orientation": "v",
+      "rect": {
+        "x": 148,
+        "y": 642,
+        "w": 20,
+        "h": 76
+      },
+      "worldW": 10,
+      "worldH": 38,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3020,
+        "opaque": 30759,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.5.ne",
+      "label": "Обочина 3 · ne",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 729,
+        "y": 796,
+        "w": 336,
+        "h": 224
+      },
+      "orientation": "ne",
+      "rect": {
+        "x": 176,
+        "y": 642,
+        "w": 76,
+        "h": 52
+      },
+      "worldW": 38,
+      "worldH": 26,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3608,
+        "opaque": 33899,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.road.5.se",
+      "label": "Обочина 3 · se",
+      "source": "road.png",
+      "sourceCrop": {
+        "x": 1095,
+        "y": 787,
+        "w": 344,
+        "h": 220
+      },
+      "orientation": "se",
+      "rect": {
+        "x": 260,
+        "y": 642,
+        "w": 76,
+        "h": 52
+      },
+      "worldW": 38,
+      "worldH": 26,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 3046,
+        "opaque": 31304,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.snow.tile.01",
+      "label": "Чистый снег · плитка",
+      "source": "snow.png",
+      "sourceCrop": {
+        "x": 66,
+        "y": 55,
+        "w": 400,
+        "h": 407
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 344,
+        "y": 642,
+        "w": 126,
+        "h": 126
+      },
+      "worldW": 63,
+      "worldH": 63,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "repeat, exact matched opposite edges",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 162800,
+        "outerAlpha": 1610
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.snow.tile.02",
+      "label": "Старый снег · плитка",
+      "source": "snow.png",
+      "sourceCrop": {
+        "x": 551,
+        "y": 52,
+        "w": 413,
+        "h": 409
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 8,
+        "y": 776,
+        "w": 118,
+        "h": 118
+      },
+      "worldW": 59,
+      "worldH": 59,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "repeat, exact matched opposite edges",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 168917,
+        "outerAlpha": 1640
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.plaza.tile",
+      "label": "Камень площади · плитка",
+      "source": "snow.png",
+      "sourceCrop": {
+        "x": 1052,
+        "y": 56,
+        "w": 407,
+        "h": 410
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 134,
+        "y": 776,
+        "w": 112,
+        "h": 104
+      },
+      "worldW": 56,
+      "worldH": 52,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "repeat, exact matched opposite edges",
+      "padding": 8,
+      "alpha": {
+        "partial": 0,
+        "opaque": 166870,
+        "outerAlpha": 1630
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.snow.track.h",
+      "label": "След · H",
+      "source": "snow.png",
+      "sourceCrop": {
+        "x": 24,
+        "y": 645,
+        "w": 490,
+        "h": 229
+      },
+      "orientation": "h",
+      "rect": {
+        "x": 254,
+        "y": 776,
+        "w": 100,
+        "h": 38
+      },
+      "worldW": 50,
+      "worldH": 19,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 18860,
+        "opaque": 63066,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.snow.track.v",
+      "label": "След · V",
+      "source": "snow.png",
+      "sourceCrop": {
+        "x": 632,
+        "y": 536,
+        "w": 385,
+        "h": 470
+      },
+      "orientation": "v",
+      "rect": {
+        "x": 362,
+        "y": 776,
+        "w": 38,
+        "h": 100
+      },
+      "worldW": 19,
+      "worldH": 50,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 21796,
+        "opaque": 63856,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.snow.scuff",
+      "label": "Снежная потёртость",
+      "source": "snow.png",
+      "sourceCrop": {
+        "x": 1029,
+        "y": 581,
+        "w": 481,
+        "h": 375
+      },
+      "orientation": "flat",
+      "rect": {
+        "x": 8,
+        "y": 902,
+        "w": 100,
+        "h": 50
+      },
+      "worldW": 50,
+      "worldH": 25,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing Town terrain/road/prop masks",
+      "footprint": "existing geometry only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 25924,
+        "opaque": 105734,
+        "outerAlpha": 0
+      },
+      "page": "holiday-town-decor-11.png"
+    },
+    {
+      "id": "town.entry.front",
+      "label": "Открытый вход",
+      "source": "front.png",
+      "sourceCrop": {
+        "x": 76,
+        "y": 31,
+        "w": 429,
+        "h": 492
+      },
+      "orientation": "front-or-floor",
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "w": 110,
+        "h": 112
+      },
+      "worldW": 55,
+      "worldH": 56,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing thresholds and keyed building shadows",
+      "footprint": "existing port/ground appearance only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 5870,
+        "opaque": 115271,
+        "outerAlpha": 0
+      },
+      "aperture": {
+        "left": 0.34545454545454546,
+        "right": 0.7636363636363637,
+        "sourceCenterAlpha": 0,
+        "atlasVerifiedY": 62
+      },
+      "page": "holiday-town-entries-11.png"
+    },
+    {
+      "id": "town.entry.threshold.h",
+      "label": "Порог · H",
+      "source": "front.png",
+      "sourceCrop": {
+        "x": 615,
+        "y": 450,
+        "w": 401,
+        "h": 51
+      },
+      "orientation": "H",
+      "rect": {
+        "x": 126,
+        "y": 8,
+        "w": 106,
+        "h": 22
+      },
+      "worldW": 53,
+      "worldH": 11,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing thresholds and keyed building shadows",
+      "footprint": "existing port/ground appearance only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1674,
+        "opaque": 15307,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "holiday-town-entries-11.png"
+    },
+    {
+      "id": "town.entry.threshold.v",
+      "label": "Порог · V",
+      "source": "front.png",
+      "sourceCrop": {
+        "x": 1267,
+        "y": 63,
+        "w": 53,
+        "h": 445
+      },
+      "orientation": "V",
+      "rect": {
+        "x": 240,
+        "y": 8,
+        "w": 22,
+        "h": 106
+      },
+      "worldW": 11,
+      "worldH": 53,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing thresholds and keyed building shadows",
+      "footprint": "existing port/ground appearance only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 1179,
+        "opaque": 19728,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "holiday-town-entries-11.png"
+    },
+    {
+      "id": "town.shadow.house",
+      "label": "Тень дома",
+      "source": "front.png",
+      "sourceCrop": {
+        "x": 66,
+        "y": 740,
+        "w": 482,
+        "h": 150
+      },
+      "orientation": "front-or-floor",
+      "rect": {
+        "x": 270,
+        "y": 8,
+        "w": 224,
+        "h": 46
+      },
+      "worldW": 112,
+      "worldH": 23,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing thresholds and keyed building shadows",
+      "footprint": "existing port/ground appearance only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 48213,
+        "opaque": 0,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "holiday-town-entries-11.png"
+    },
+    {
+      "id": "town.shadow.side",
+      "label": "Тень входа",
+      "source": "front.png",
+      "sourceCrop": {
+        "x": 739,
+        "y": 786,
+        "w": 165,
+        "h": 65
+      },
+      "orientation": "front-or-floor",
+      "rect": {
+        "x": 8,
+        "y": 128,
+        "w": 64,
+        "h": 22
+      },
+      "worldW": 32,
+      "worldH": 11,
+      "map": "holiday-town-v3",
+      "renderLayer": "existing thresholds and keyed building shadows",
+      "footprint": "existing port/ground appearance only",
+      "tileMode": "none",
+      "padding": 8,
+      "alpha": {
+        "partial": 5993,
+        "opaque": 0,
+        "outerAlpha": 0
+      },
+      "aperture": null,
+      "page": "holiday-town-entries-11.png"
+    }
+  ],
+  "count": 199,
+  "sourceBase": {
+    "index.html": "3f3f119e4bf89327c296a9b6f5946241d7f8249016ac366607ed8e6fa648a912",
+    "school-art.js": "8d36e4a317de3e5d1bbaa410168647315aafc9f03e33dcbc468639e5897b7942",
+    "holiday-town-art.js": "4297f9c194c6f8007d0829e954108c7ba35cf0bd0f7ce99e2b1fdcdd14541732"
+  }
+}

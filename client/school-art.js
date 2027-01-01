@@ -982,7 +982,7 @@ const layout={
 };
 const script=document.currentScript;
 const atlas=new Image(),cache=new Map();
-let stage=null;
+let stage=null,stageEnvironment=null;
 const N=112, columns={book:0,ghost:1,teacher:2};
 const colors={
  classA:["#c4a481","#b49a7c","#4a7768","#726585"],classB:["#ab9aa7","#a593a4","#437374","#7b6896"],
@@ -1000,6 +1000,7 @@ function room(c,r){
  const [floor,tile,trimR,accent]=colors[r.tone];
  rect(c,r.x,r.y,r.w,r.h,floor);
  c.save();c.beginPath();c.rect(r.x,r.y,r.w,r.h);c.clip();
+ if(!globalThis.NightmareEnvironment?.school()?.floor(c,r)){
  const board=r.tone.startsWith("class")||r.tone==="library"||r.tone==="hall";
  if(board){
   for(let y=r.y+17;y<r.y+r.h;y+=17){
@@ -1012,6 +1013,7 @@ function room(c,r){
    if((((x-r.x)/step+(y-r.y)/step)|0)%2===0)rect(c,x,y,step,step,tile);
    line(c,x,y,x+step,y,"#5f566a33",1);line(c,x,y,x,y+step,"#5f566a33",1);
   }
+ }
  }
  const glow=c.createLinearGradient(r.x,r.y,r.x+40,r.y+r.h);
  glow.addColorStop(0,"#fff2bb22");glow.addColorStop(.55,"#00000000");glow.addColorStop(1,"#34184c22");
@@ -1028,16 +1030,19 @@ function room(c,r){
  c.textAlign="center";c.textBaseline="middle";
  const mx=r.x+r.w/2, ly=r.tone==="corridor"?r.y+33:r.y+r.h-29;
  const w=Math.min(r.w-20,r.tone==="corridor"?125:245);
- rect(c,mx-w/2,ly-12,w,25,trimR+"d9");rect(c,mx-w/2+2,ly-10,w-4,21,"#1b243c36");
+ if(!globalThis.NightmareEnvironment?.school()?.sign(c,mx-w/2,ly-12,w,25)){ rect(c,mx-w/2,ly-12,w,25,trimR+"d9");rect(c,mx-w/2+2,ly-10,w-4,21,"#1b243c36");
+ }
  c.fillStyle="#fff0cb";c.font=(r.tone==="corridor"?"bold 10":"bold 16")+"px system-ui,sans-serif";c.fillText(r.title,mx,ly);
  if(r.tone!=="corridor"){c.fillStyle="#fff3d6eb";c.font="9px system-ui,sans-serif";c.fillText(r.sub,mx,ly+19);}
  c.restore();
 }
 function prop(c,p){
  const {kind,x,y,w,h}=p;
+ if(kind!=="chalkboard"&&globalThis.NightmareEnvironment?.school()?.prop(c,p))return;
  if(kind==="chalkboard"){
-  rect(c,x-3,y-2,w+6,h+5,"#675260");rect(c,x,y,w,h,"#437365");
+  if(!globalThis.NightmareEnvironment?.school()?.prop(c,p)){  rect(c,x-3,y-2,w+6,h+5,"#675260");rect(c,x,y,w,h,"#437365");
   line(c,x+2,y+h-2,x+w-2,y+h-2,"#b39877",1.2);
+  }
   c.fillStyle="#c7ebba";c.font="7px Georgia";c.textAlign="left";c.fillText("x² + y²     △      2x = 12",x+5,y+7);return;
  }
  if(kind==="stage"){
@@ -1066,9 +1071,10 @@ function bakeStage(){
  rect(c,b.l,b.u,layer.width,layer.height,"#575069");
  for(const r of layout.rooms)room(c,r);
  // Warm threshold plates at the four doors and the door to the exam hall.
- for(const v of [[92,-332,9,86],[92,-114,9,82],[233,-325,10,86],[233,-102,10,86],[111,103,114,9]])rect(c,...v,"#e2ad899c");
+ for(const v of [[92,-332,9,86],[92,-114,9,82],[233,-325,10,86],[233,-102,10,86],[111,103,114,9]]){if(!globalThis.NightmareEnvironment?.school()?.threshold(c,v))rect(c,...v,"#e2ad899c");}
  for(const p of layout.furniture)prop(c,p);
  for(const [x,y,w,h] of layout.walls){
+  if(globalThis.NightmareEnvironment?.school()?.wall(c,x,y,w,h))continue;
   rect(c,x+2,y+3,w+3,h+4,"#30254053");rect(c,x,y,w,h,"#4c3a57");
   rect(c,x,y,w>h?w:3,w>h?3:h,"#82718e");
   if(w>h)line(c,x+2,y+4,x+w-2,y+4,"#b4a7b358",1);
@@ -1078,13 +1084,15 @@ function bakeStage(){
 }
 function paint(ctx,state){
  const b=layout.bounds;
- if(!stage)stage=bakeStage();
+ const env=!!globalThis.NightmareEnvironment?.school();
+ if(!stage||stageEnvironment!==env){stage=bakeStage();stageEnvironment=env;}
  ctx.fillStyle="#202037";ctx.fillRect(b.l-900,b.u-900,b.r-b.l+1800,b.d-b.u+1800);
  ctx.drawImage(stage,b.l,b.u);
  const t=state?.now??0;
  ctx.save();
  ctx.globalAlpha=.055+(1+Math.sin(t*2.35))*.02;
  for(const [x,y] of [[167,-331],[167,-169],[167,6],[166,170],[398,-404],[-80,-403]]){
+  if(globalThis.NightmareEnvironment?.school()?.light(ctx,x,y))continue;
   const g=ctx.createRadialGradient(x,y,2,x,y,59);g.addColorStop(0,"#ffe6a7");g.addColorStop(1,"#fff7af00");rect(ctx,x-59,y-59,118,118,g);
  }
  ctx.restore();

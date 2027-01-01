@@ -169,6 +169,7 @@ function roadLayer(g,c,l){
  }
  for(const r of batch)for(const o of r.details||[]){
   if(!visible(c,o.x,o.y,0,0,28))continue;
+  if(globalThis.NightmareEnvironment?.town()?.road(g,o))continue;
   const a=img('road',o.art);if(!a)continue;
   const W=o.art===4?24:o.art===5?38:32,H=o.art===4?6:o.art===5?10:12;
   g.save();g.translate(o.x,o.y);g.rotate(o.a);if(o.flip<0)g.scale(1,-1);
@@ -177,7 +178,7 @@ function roadLayer(g,c,l){
 }
 function ground(g,c,layout){
  rect(g,c.x-2,c.y-2,c.span+4,c.high+4,'#d6e4ec');
- for(let x=Math.floor(c.x/44)*44;x<c.x+c.span+44;x+=44)for(let y=Math.floor(c.y/42)*42;y<c.y+c.high+42;y+=42){
+ if(!globalThis.NightmareEnvironment?.town()?.snow(g,c))for(let x=Math.floor(c.x/44)*44;x<c.x+c.span+44;x+=44)for(let y=Math.floor(c.y/42)*42;y<c.y+c.high+42;y+=42){
   const n=rawSeed(x,y),m=rawSeed(y,x+17);ellipse(g,x+n*40,y+m*38,8+n*17,2+m*5,n>.5?'#e6eef3':'#cddde6');
  }
  roadLayer(g,c,layout);
@@ -187,7 +188,7 @@ function ground(g,c,layout){
   rect(g,p.x-2,p.y-2,p.w+4,p.h+4,'#b7a9a7');
   rect(g,p.x,p.y,p.w,p.h,'#cbbdba');
   g.save();g.beginPath();g.rect(p.x,p.y,p.w,p.h);g.clip();
-  for(let y=p.y+5;y<p.y+p.h;y+=13)for(let x=p.x+((y-p.y)%2)*10;x<p.x+p.w;x+=22){
+  if(!globalThis.NightmareEnvironment?.town()?.plaza(g,p))for(let y=p.y+5;y<p.y+p.h;y+=13)for(let x=p.x+((y-p.y)%2)*10;x<p.x+p.w;x+=22){
    rect(g,x+1,y+1,20,10,rawSeed(x,y)>.35?'#d6c9c3':'#ded0c9');
   }
   g.restore();
@@ -208,6 +209,7 @@ function walkLoop(g,r){
 function terrain(g,c,l,now){
  for(const a of l.playAreas||[]){
   if(!visible(c,a.x,a.y,a.w,a.h,20))continue;
+  if(globalThis.NightmareEnvironment?.town()?.play(g,a))continue;
   // Just packed snow scuffs: these paths are walkable and render underneath objects.
   g.save();g.globalAlpha=.30;
   for(let k=0;k<9;k++){
@@ -223,6 +225,7 @@ function terrain(g,c,l,now){
  if(wet){
   for(const z of wet.water||[]){
    const [x,y,w,h]=Array.isArray(z)?z:[z.x,z.y,z.w,z.h];if(!visible(c,x,y,w,h,12))continue;
+   if(globalThis.NightmareEnvironment?.town()?.water(g,x,y,w,h))continue;
    const a=g.createLinearGradient(x,y,x+w,y+h);
    a.addColorStop(0,'#3e7189');a.addColorStop(.55,'#73a9ba');a.addColorStop(1,'#4b7f98');
    rect(g,x,y,w,h,a);
@@ -236,6 +239,7 @@ function terrain(g,c,l,now){
   }
   for(const b of wet.banks||[]){
    if(!visible(c,b.x,b.y,b.w,b.h,14))continue;
+   if(globalThis.NightmareEnvironment?.town()?.bank(g,b))continue;
    const {x,y,w,h}=b;
    rect(g,x,y,w,h,'#776d73');rect(g,x+1,y+1,Math.max(2,w-2),Math.max(2,h-3),'#9c96a0');
    if(w>h){rect(g,x,y,w,3,'#e6ebef');rect(g,x,y+4,w,2,'#604f5b');for(let u=4;u<w;u+=19)rect(g,x+u,y-3,3,h*.7,'#596677');}
@@ -243,6 +247,7 @@ function terrain(g,c,l,now){
   }
   for(const b of wet.bridges||[]){
    if(!visible(c,b.x,b.y,b.w,b.h,18))continue;
+   if(globalThis.NightmareEnvironment?.town()?.bridge(g,b))continue;
    const {x,y,w,h}=b,ns=b.axis==='ns';
    rect(g,x-2,y-2,w+4,h+4,'#6f5e5b');rect(g,x,y,w,h,'#ac8f7e');
    for(let d=3;d<(ns?h:w);d+=7){if(ns)rect(g,x,y+d,w,1,'#756761');else rect(g,x+d,y,1,h,'#756761');}
@@ -254,6 +259,7 @@ function terrain(g,c,l,now){
  }
  if(r&&visible(c,r.x,r.y,r.w,r.h,74)){
   walkLoop(g,r);
+  if(!globalThis.NightmareEnvironment?.town()?.rink(g,r)){
   const w=r.w/2,h=r.h/2,x=r.x+w,y=r.y+h;
   ellipse(g,x,y,w+6,h+6,'#c0d4df');ellipse(g,x,y,w+3,h+3,'#eaf1f4');
   const color=g.createLinearGradient(x-w,y-h,x+w,y+h);
@@ -267,11 +273,13 @@ function terrain(g,c,l,now){
    g.beginPath();g.ellipse(x+(k-.5)*w,y+(j-.5)*h,15+k*w*.45,4+j*h*.45,(k-.5)*1.6,Math.PI*j,Math.PI*(.55+k+j));g.stroke();
   }
   g.restore();
+  }
  }
  for(const y of l.yards||[]){
   if(!visible(c,y.x,y.y,y.w,y.h,8))continue;
-  rect(g,y.x+1,y.y+1,y.w-2,y.h-2,'#b9d0d52f');
+  if(!globalThis.NightmareEnvironment?.town()?.yard(g,y))rect(g,y.x+1,y.y+1,y.w-2,y.h-2,'#b9d0d52f');
   for(const d of y.gates||[]){
+   if(globalThis.NightmareEnvironment?.town()?.gate(g,d))continue;
    const cx=d.x+d.w/2, cy=d.y+d.h/2;
    ellipse(g,cx,cy,Math.max(4,d.w*.49),Math.max(4,d.h*.49),'#eee7d99c');
   }
@@ -298,7 +306,7 @@ function sideDoor(g,d,o){
  const i=img('side-profile',0);
  // Pin the jamb to the side wall and its foot to the painted ground line.
  g.save();g.translate(wallX,y);g.scale(dir,1);
- ellipse(g,4,1.5,10,3,'#48576736');
+ if(!globalThis.NightmareEnvironment?.townEntry()?.shadow(g,'side',-6,-1.5,20,6,.49))ellipse(g,4,1.5,10,3,'#48576736');
  if(i){
   const w=h*i.naturalWidth/i.naturalHeight;
   g.drawImage(i,-w*.104,-h,w,h);
@@ -326,6 +334,7 @@ function doorFrame(g,d,o,outside){
  const tx=d.x+d.w/2,ty=d.y+d.h/2,span=vertical?d.h:d.w;
  g.save();
  if(!outside){
+  if(globalThis.NightmareEnvironment?.townEntry()?.threshold(g,tx,ty,span,vertical)){g.restore();return;}
   // On the floor plan, turn only the small threshold strip, never the pictured door.
   g.translate(tx,ty);if(vertical)g.rotate(Math.PI/2);
   rect(g,-span*.49,-4,span*.98,9,'#d0ac85');rect(g,-span*.46,4,span*.92,2,'#e8ded1');
@@ -336,6 +345,7 @@ function doorFrame(g,d,o,outside){
  const index=homeId(o),art=img('house',index),wood=[0,1,4,8].includes(index);
  const w=span*.92,h=Math.max(48,Math.min(67,o.h*.38));
  const l=tx-w/2,r=tx+w/2,b=ty+2,u=b-h;
+ if(globalThis.NightmareEnvironment?.townEntry()?.front(g,l,u,w,h)){g.restore();return;}
  const frame=wood?'#684532':'#846a55',highlight=wood?'#aa8055':'#c6aa87';
  g.fillStyle='#22364640';g.beginPath();g.ellipse(tx,b+4,w*.59,6,0,0,Math.PI*2);g.fill();
  rect(g,l-3,b-1,w+6,6,'#a69380');rect(g,l-3,b+4,w+6,2,'#fff0d340');
@@ -395,7 +405,7 @@ function roofPart(g,f){
 }
 function house(g,o,sortedRoof=false,player){
  const f=facadeLayer(o),{x,y,w,h,index,doors,south,asset,source}=f,base=o.y+o.h;
- ellipse(g,x+w*.5+5,base-3,w*.55,Math.max(8,o.h*.11),'#65758a39');
+ if(!globalThis.NightmareEnvironment?.townEntry()?.shadow(g,'house',x-w*.05,base-3-Math.max(8,o.h*.11),w*1.1,Math.max(16,o.h*.22),.49))ellipse(g,x+w*.5+5,base-3,w*.55,Math.max(8,o.h*.11),'#65758a39');
  if(asset){
   if(sortedRoof){g.save();g.beginPath();g.rect(x,o.y,w,base-o.y);g.clip();}
   g.drawImage(asset,x,y,w,h);
@@ -410,6 +420,7 @@ function house(g,o,sortedRoof=false,player){
  if(!sortedRoof)rearDoorOutline(g,o,player);
 }
 function barrier(g,o){
+ if(globalThis.NightmareEnvironment?.wood(g,o)||globalThis.NightmareEnvironment?.town()?.barrier(g,o))return;
  const {x,y,w,h}=o,vertical=h>w, L=vertical?h:w;
  g.save();g.translate(x,y);if(vertical){g.translate(w,0);g.rotate(Math.PI/2);}
  const q=vertical?w:h, yard=o.kind==='yard-fence';
@@ -442,7 +453,7 @@ function inside(g,o,layout){
  g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
  const scheme={hall:'#bd946f',crossing:'#bc9574',living:'#ca9e7e',shop:'#c6a79d',workshop:'#ae8778'};
  rect(g,x,y,w,h,'#6b4d46');rect(g,x+4,y+6,w-8,h-11,scheme[o.plan]||'#be906e');
- for(let iy=y+11;iy<y+h-4;iy+=10){rect(g,x+5,iy,w-10,1,'#855c5090');for(let ix=x+25+((iy/10|0)%2)*12;ix<x+w-5;ix+=43)rect(g,ix,iy,1,9,'#93685c68');}
+ if(!globalThis.NightmareEnvironment?.townInterior(g,o))for(let iy=y+11;iy<y+h-4;iy+=10){rect(g,x+5,iy,w-10,1,'#855c5090');for(let ix=x+25+((iy/10|0)%2)*12;ix<x+w-5;ix+=43)rect(g,ix,iy,1,9,'#93685c68');}
  rect(g,x+5,y+5,w-10,15,'#82686a');
  const light=g.createRadialGradient(x+w*.5,y+h*.27,0,x+w*.5,y+h*.27,Math.max(w,h)*.8);
  light.addColorStop(0,'#ffd69a7f');light.addColorStop(1,'#ffd69a00');rect(g,x,y,w,h,light);
@@ -463,6 +474,7 @@ function inside(g,o,layout){
  g.restore();
  const shell=o.shell||[], walls=[...shell,...(o.partition||[])];
  for(const [wx,wy,ww,wh] of walls){
+  if(globalThis.NightmareEnvironment?.townWall(g,wx,wy,ww,wh))continue;
   rect(g,wx,wy,ww,wh,'#715661');rect(g,wx+1,wy+1,Math.max(1,ww-2),Math.max(1,Math.min(2,wh-2)),'#ba8e7a');
  }
  for(const door of o.doors||[])doorFrame(g,door,o,false);
@@ -506,7 +518,7 @@ function prop(g,p,now){
  if(p.kind==='playground'){
   const {x,y,artW:w=65,artH:h=52,sprite:id}=p;
   const base=p.base;
-  if(base)ellipse(g,base.x+base.w/2,base.y+base.h/2+1,base.w*.59,Math.max(2,base.h*.44),'#6c809539');
+  if(base&&!globalThis.NightmareEnvironment?.townEntry()?.shadow(g,'side',base.x-base.w*.09,base.y+base.h*.11,base.w*1.18,base.h*.88,.52))ellipse(g,base.x+base.w/2,base.y+base.h/2+1,base.w*.59,Math.max(2,base.h*.44),'#6c809539');
   const f=spriteGeometry(p,now);if(f)g.drawImage(f.asset,f.x,f.y,f.w,f.h);
   return;
  }
@@ -514,14 +526,15 @@ function prop(g,p,now){
  if(p.kind==='shrub'){
   const id=Number.isInteger(p.variant)?p.variant:Number.isInteger(p.sprite)?p.sprite:Math.floor(rawSeed(p.x,p.y)*6);
   const w=p.artW||p.w||47,h=p.artH||p.h||45;
-  ellipse(g,p.x,p.y-1,w*.46,h*.12,'#75899836');sprite(g,'shrub',id,p.x,p.y,w,h);return;
+  if(!globalThis.NightmareEnvironment?.townEntry()?.shadow(g,'side',p.x-w*.46,p.y-1-h*.12,w*.92,h*.24,.46))ellipse(g,p.x,p.y-1,w*.46,h*.12,'#75899836');sprite(g,'shrub',id,p.x,p.y,w,h);return;
  }
 
  const idx=propIndex(p);
  if(idx==null)return;
  let [w,h]=propSize[idx]||[56,56];w=p.artW||w;h=p.artH||h;
  const y=p.y+(p.anchorY||0),x=p.x+(p.anchorX||0);
- ellipse(g,x+4,y-2,Math.min(w*.46,45),Math.min(w*.15,12),'#6c809541');
+ const sw=Math.min(w*.46,45),sh=Math.min(w*.15,12);
+ if(!globalThis.NightmareEnvironment?.townEntry()?.shadow(g,'side',x+4-sw,y-2-sh,2*sw,2*sh,.50))ellipse(g,x+4,y-2,sw,sh,'#6c809541');
  if(!sprite(g,'prop',idx,x,y,w,h))return;
  if(idx===0||idx===1||idx===8){
   const a=idx===8?.27:.13,n=idx===8?1:6,base=idx===8?.76:.50;
