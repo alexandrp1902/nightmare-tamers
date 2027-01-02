@@ -2,7 +2,7 @@ name: Deploy game client to GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ['client/**', '.github/workflows/pages.yml']
+    paths: ['client/**', 'tests/ios-input-release.cjs', 'tests/spell-drag-aim.cjs', 'tests/skill-v3-vfx.cjs', 'tests/skill-v3-raster-files.cjs', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,15 @@ jobs:
         with:
           persist-credentials: false
       - run: test -s client/index.html
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Input and raster regression gate
+        run: |
+          node tests/ios-input-release.cjs
+          node tests/spell-drag-aim.cjs
+          node tests/skill-v3-vfx.cjs
+          node tests/skill-v3-raster-files.cjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: client

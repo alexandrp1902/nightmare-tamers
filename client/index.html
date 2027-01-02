@@ -824,7 +824,7 @@ function updateCamera(w,h,wide){
 const player={x:W/2,y:H*.57,hp:100,face:1}, stick={id:null,touchId:null,ownerPointerId:null,kind:null,x:0,y:0}, key={};
 function nativeFullscreen(){return document.fullscreenElement||document.webkitFullscreenElement}
 function screenState(){const on=!!nativeFullscreen()||focusGame;const b=$('screen'), name=on?'Выйти из полноэкранного режима':'На весь экран';b.textContent=on?'×':'⛶';b.title=name;b.setAttribute('aria-label',name);b.setAttribute('aria-pressed',String(on));gameRoot.classList.toggle('focus-game',focusGame)}
-function stopContacts(){resetInput();finger=null;aim=null;mouseCursor=null}
+function stopContacts(){cancelSlotAim();resetInput();finger=null;aim=null;mouseCursor=null}
 function closeScreenHelp(){$('screenHelp').hidden=true;last=0;$('screen').focus()}
 function onFullscreenChange(){const now=!!nativeFullscreen();if(hadNative&&!now)focusGame=false;hadNative=now;stopContacts();screenState()}
 async function toggleScreen(){if(fullBusy)return;stopContacts();const native=nativeFullscreen(),exit=document.exitFullscreen||document.webkitExitFullscreen;
@@ -906,12 +906,96 @@ for(const event of ['touchend','touchcancel'])document.addEventListener(event,e=
 const DESKTOP_KEYS=Object.freeze(['ЛКМ','ПКМ','E','Q']);
 const DESKTOP_CODES=Object.freeze({['Key'+DESKTOP_KEYS[2]]:2,['Key'+DESKTOP_KEYS[3]]:3});
 const pointerMode=typeof matchMedia==='function'?matchMedia('(hover: hover) and (pointer: fine)'):null;
-let desktopInput=!!pointerMode?.matches, mouseCursor=null, aim=null, finger=null;
+let desktopInput=!!pointerMode?.matches, mouseCursor=null, aim=null, finger=null, slotAimDrag=null;
 function desktopControls(on){if(desktopInput===on)return;desktopInput=on;gameRoot.classList.toggle('desktop-spells',on);}
 gameRoot.classList.toggle('desktop-spells',desktopInput);
 gameRoot.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')desktopControls(true);else if(e.pointerType==='touch'||e.pointerType==='pen')desktopControls(false);},{capture:true});
 function point(e){const r=c.getBoundingClientRect();return{x:cam.x+(e.clientX-r.left)*cam.span/r.width,y:cam.y+(e.clientY-r.top)*cam.high/r.height}}
 function combatInputBlocked(){return mode!=='play'||treeOpen||inventoryOpen||roomPaused()||$('dreamConfirm').open||!$('screenHelp').hidden}
+// Mobile spell-pad aiming is a separate contact from the movement joystick.
+const SLOT_AIM_DEADZONE=9,SLOT_AIM_TRAVEL=96;
+function slotAimGeometry(k){
+ const v=catalog[k],ground=sp[k]?.[3]==='ground';
+ return V3?.nodes[k]?V3.geometry(k,Math.max(1,allocation(k).power),skillGearModifiers()):{mode:v?.mode||sp[k]?.[3],range:v?.range||(ground?160:k==='dash'?92:250),radius:v?.radius||(v?.mode==='blink'?15:k==='ember'?55:59)};
+}
+function slotAimValid(a){
+ return !combatInputBlocked()&&!!twilight&&!rewardPhase()&&player.hp>0&&slots[a.index]===a.k&&a.button.isConnected!==false&&!a.button.disabled&&net===a.session&&net?.room===a.room&&activeDream===a.dream;
+}
+function slotAimReady(a){return slotAimValid(a)&&a.ready&&(cd[a.k]||0)<=t&&(!V3?.nodes[a.k]||allocation(a.k).power>0)}
+function cancelSlotAim(){
+ const a=slotAimDrag;if(!a)return;slotAimDrag=null;
+ if(cast===a.k&&(a.moved||!slotAimValid(a)))cast='';aim=null;
+ if(a.id!==null)try{if(a.button.hasPointerCapture?.(a.id))a.button.releasePointerCapture(a.id)}catch(_){}
+ a.blockClick();
+}
+function startSlotAim(k,index,b,e,id,blockClick,touchId=null){
+ if(slotAimDrag)return false;
+ // An existing map finger owns its selected skill; another pad contact
+ // must not swap it under that finger and attack on its unrelated release.
+ if(finger!==null)return true;
+ // Keep the old tap behavior (including selection toggle) on button down.
+ press(k);
+ if(!['line','ground'].includes(sp[k]?.[3])||V3?.nodes[k]?.passive||combatInputBlocked()||!twilight||rewardPhase()||player.hp<=0||finger!==null)return true;
+ if(!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return true;
+ slotAimDrag={id,touchId,k,index,button:b,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,moved:false,ready:(cd[k]||0)<=t,session:net,room:net?.room,dream:activeDream,blockClick};
+ if(id!==null)try{b.setPointerCapture(id)}catch(_){} // global listeners cover unavailable capture
+ return true;
+}
+function refreshSlotAim(){
+ const a=slotAimDrag;if(!a)return null;
+ if(!slotAimValid(a)||a.ready&&!slotAimReady(a)){cancelSlotAim();return null}
+ const dx=a.x-a.x0,dy=a.y-a.y0,d=Math.hypot(dx,dy);
+ if(d<=SLOT_AIM_DEADZONE){if(a.moved)aim=null;return null}
+ if(!slotAimReady(a)){cancelSlotAim();return null}
+ const r=c.getBoundingClientRect();
+ if(!r.width||!r.height){cancelSlotAim();return null}
+ const wx=dx*cam.span/r.width,wy=dy*cam.high/r.height,n=Math.hypot(wx,wy),g=slotAimGeometry(a.k);
+ if(!(n>0&&g.range>0)){cancelSlotAim();return null}
+ // Relative thumb travel (not its absolute position in the footer).
+ // Shorten full travel near the screen edge so even the outer slot can aim outward.
+ const ux=dx/d,uy=dy/d,viewportW=typeof innerWidth==='number'?innerWidth:SLOT_AIM_TRAVEL*10,viewportH=typeof innerHeight==='number'?innerHeight:SLOT_AIM_TRAVEL*10;
+ const edge=Math.min(ux>0?(viewportW-a.x0)/ux:ux<0?-a.x0/ux:Infinity,uy>0?(viewportH-a.y0)/uy:uy<0?-a.y0/uy:Infinity);
+ const travel=clamp(edge,24,SLOT_AIM_TRAVEL),ratio=clamp((d-SLOT_AIM_DEADZONE)/(travel-SLOT_AIM_DEADZONE),0,1);
+ const directional=sp[a.k][3]==='line'&&g.mode!=='blink';
+ const reach=g.range*(directional?1:ratio);
+ // Keep a tiny margin inside the server's strict distance check.
+ const len=Math.max(0,reach-1e-6);
+ a.moved=true;cast=a.k;tipUntil=0;
+ aim={x:player.x+wx/n*len,y:player.y+wy/n*len};return aim;
+}
+function moveSlotAim(e){
+ const a=slotAimDrag;if(!a)return;
+ if(!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY)){cancelSlotAim();return}
+ a.x=e.clientX;a.y=e.clientY;refreshSlotAim();
+}
+function endSlotAim(e){
+ const a=slotAimDrag;if(!a)return;
+ moveSlotAim(e);if(slotAimDrag!==a)return;
+ const q=aim,ready=slotAimReady(a),moved=a.moved;
+ // Detach the owner before releasing capture, so lostpointercapture cannot double-fire.
+ slotAimDrag=null;
+ if(a.id!==null)try{if(a.button.hasPointerCapture?.(a.id))a.button.releasePointerCapture(a.id)}catch(_){}
+ a.blockClick();
+ if(!moved)return; // already selected on down; tap on the map still works.
+ aim=null;if(!q||!ready){if(cast===a.k)cast='';return}
+ press(a.k,q); // the existing, server-authoritative cast path (or solo runtime)
+}
+addEventListener('pointermove',e=>{if(slotAimDrag?.id===e.pointerId){e.preventDefault();moveSlotAim(e)}},true);
+addEventListener('pointerup',e=>{if(slotAimDrag?.id===e.pointerId){e.preventDefault();endSlotAim(e)}},true);
+for(const event of ['pointercancel','lostpointercapture'])addEventListener(event,e=>{if(slotAimDrag?.id===e.pointerId)cancelSlotAim()},true);
+// Some iOS releases are delivered only as TouchEvents. Match the owner's
+// Touch.identifier on touchstart; a joystick/other finger cannot end the cast.
+document.addEventListener('touchmove',e=>{
+ const a=slotAimDrag;if(!a||a.touchId===null)return;
+ const touch=Array.from(e.touches||[]).find(t=>t.identifier===a.touchId);
+ if(!touch){cancelSlotAim();return}if(e.cancelable)e.preventDefault();moveSlotAim(touch);
+},{capture:true,passive:false});
+for(const event of ['touchend','touchcancel'])document.addEventListener(event,e=>{
+ const a=slotAimDrag;if(!a||a.touchId===null)return;
+ const touch=Array.from(e.changedTouches||[]).find(t=>t.identifier===a.touchId);
+ if(touch){if(event==='touchcancel')cancelSlotAim();else endSlotAim(touch)}
+ else if(!Array.from(e.touches||[]).some(t=>t.identifier===a.touchId))cancelSlotAim();
+},{capture:true,passive:true});
 function mapMob(q){return mobs.filter(m=>!m.gone&&m.hp>0&&dist(m.x,m.y,q.x,q.y)<(m.boss?43:28)+mobHitPad(m)).sort((a,b)=>dist(a.x,a.y,q.x,q.y)-dist(b.x,b.y,q.x,q.y))[0]}
 function allyAt(q,condition=()=>true){
  if(!net||!twilight)return null;
@@ -931,7 +1015,7 @@ function desktopAttack(slot,q){
  press(k,type==="line"||type==="ground"||type==="target"?pos:player);
 }
 c.addEventListener('pointerdown',e=>{
- if(combatInputBlocked())return;
+ if(combatInputBlocked()||slotAimDrag)return;
  if(e.pointerType==='mouse'){
   if(e.button!==0&&e.button!==2)return;
   e.preventDefault();desktopControls(true);mouseCursor={clientX:e.clientX,clientY:e.clientY};
@@ -945,7 +1029,7 @@ c.addEventListener('pointerdown',e=>{
  }
  if(finger!==null)return;e.preventDefault();finger=e.pointerId;aim=point(e);c.setPointerCapture(e.pointerId);
 });
-c.addEventListener('pointermove',e=>{if(mode!=='play')return;if(e.pointerType==='mouse'){desktopControls(true);mouseCursor={clientX:e.clientX,clientY:e.clientY};aim=point(e)}else if(finger===e.pointerId)aim=point(e)});
+c.addEventListener('pointermove',e=>{if(mode!=='play'||slotAimDrag)return;if(e.pointerType==='mouse'){desktopControls(true);mouseCursor={clientX:e.clientX,clientY:e.clientY};aim=point(e)}else if(finger===e.pointerId)aim=point(e)});
 c.addEventListener('pointerup',e=>{if(finger!==e.pointerId)return;finger=null;const q=point(e);if(mode!=='play'||treeOpen||inventoryOpen)return;if(tapGroundItem(q)||(!twilight&&tapStash(q)))return;if(!twilight&&tapDream(q))return;const ally=allyAt(q,p=>catalog[cast]?.mode==='reviveTarget'?p.hp<=0:true);if(ally){allyTarget=ally.id;if(!cast||sp[cast][3]==='line'){hint(ally.hp<=0?'Павший союзник выбран':'Союзник выбран',1.4);return}}if(cast){if((cd[cast]||0)>t){hint('Заклинание ещё отдыхает',.55);return}fire(cast,q);return}const m=mobs.filter(m=>dist(m.x,m.y,q.x,q.y)<(m.boss?43:28)+mobHitPad(m)).sort((a,b)=>dist(a.x,a.y,q.x,q.y)-dist(b.x,b.y,q.x,q.y))[0];target=m?.id??null;if(m)hint(m.boss?dreamInfo().boss+' · цель':dreamInfo().mob+' · цель',1.5)});
 for(const ev of ['pointercancel','lostpointercapture'])addEventListener(ev,e=>{if(finger===e.pointerId){finger=null;aim=null}},true);
 addEventListener('pointerup',e=>{if(finger===e.pointerId&&e.target!==c){finger=null;aim=null}},true);
@@ -960,7 +1044,7 @@ addEventListener('keydown',e=>{
  if(k==='KeyI'&&!e.repeat){e.preventDefault();openInventory();return}
  if(/^(Arrow|Key[WASD]|Digit[1-4])/.test(k))e.preventDefault();key[k]=true;
  if(!e.repeat&&/^Digit[1-4]$/.test(k))press(slots[+k.at(-1)-1]);
- if(!e.repeat&&k==='Escape'){if(cast)cast='';else pause()}
+ if(!e.repeat&&k==='Escape'){if(slotAimDrag)cancelSlotAim();else if(cast)cast='';else pause()}
 });
 const orientation=typeof matchMedia==='function'?matchMedia('(orientation: landscape)'):null;
 orientation?.addEventListener?.('change',stopContacts);
@@ -974,12 +1058,43 @@ function syncSpellButton(button,k){
  button.dataset.spellFacts=key;button.title=sp[k][1]+' · '+spellTargetLabel(k)+' · '+spellFacts(k,true,!!net).text;
  if(V3?.nodes[k]?.passive)button.title+=' · '+(passiveOn(k)?'Включена':'Выключена');button.setAttribute('aria-label',button.title);
 }
-function bindSlots(){globalThis.NightmareSkillV3Solo?.reconcile();buttons.replaceChildren();for(const [i,k] of slots.entries()){const b=document.createElement('button');b.dataset.hotkey=DESKTOP_KEYS[i];if(i>=2)b.setAttribute('aria-keyshortcuts',DESKTOP_KEYS[i]);if(!k){b.disabled=true;const sealed=i===3&&(starterPending()||v3SlotLimit()===3);b.className='spell empty'+(sealed?' starter-slot-locked':'');b.textContent=sealed?'🔒 Позже':'· Пусто';if(sealed)b.setAttribute('aria-label','Четвёртый слот закрыт на время стартового выбора');buttons.append(b);continue}b.type='button';b.className='spell';b.dataset.spell=k;syncSpellButton(b,k);b.innerHTML='<i aria-hidden="true">'+sp[k][0]+'</i><span>'+sp[k][1]+'</span><strong hidden></strong>';// iOS may not dispatch click for a non-primary touch during stick capture.
-let directPointer=false;
-b.addEventListener('pointerdown',e=>{if(e.button>0)return;directPointer=e.pointerType==='touch'||e.pointerType==='pen';if(directPointer){e.preventDefault();press(k)}});
-b.addEventListener('click',e=>{if(e.detail===0||(!directPointer&&!e.sourceCapabilities?.firesTouchEvents))press(k);directPointer=false});
+function bindSlots(){cancelSlotAim();globalThis.NightmareSkillV3Solo?.reconcile();buttons.replaceChildren();for(const [i,k] of slots.entries()){const b=document.createElement('button');b.dataset.hotkey=DESKTOP_KEYS[i];if(i>=2)b.setAttribute('aria-keyshortcuts',DESKTOP_KEYS[i]);if(!k){b.disabled=true;const sealed=i===3&&(starterPending()||v3SlotLimit()===3);b.className='spell empty'+(sealed?' starter-slot-locked':'');b.textContent=sealed?'🔒 Позже':'· Пусто';if(sealed)b.setAttribute('aria-label','Четвёртый слот закрыт на время стартового выбора');buttons.append(b);continue}b.type='button';b.className='spell';b.dataset.spell=k;syncSpellButton(b,k);b.innerHTML='<i aria-hidden="true">'+sp[k][0]+'</i><span>'+sp[k][1]+'</span><strong hidden></strong>';// iOS may not dispatch click for a non-primary touch during stick capture.
+let touchClickUntil=-Infinity,candidate=null;
+const blockClick=()=>{touchClickUntil=performance.now()+1100};
+b.addEventListener('pointerdown',e=>{
+ if(e.button>0)return;
+ if(e.pointerType==='touch'||e.pointerType==='pen'){
+  blockClick();e.preventDefault();
+  const handled=startSlotAim(k,i,b,e,e.pointerId,blockClick);
+  candidate=e.pointerType==='touch'?{id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp,handled}:null;
+ }else{touchClickUntil=-Infinity;candidate=null}
+});
+b.addEventListener('touchstart',e=>{
+ const touch=Array.from(e.changedTouches||[]).find(t=>t.target===b||b.contains(t.target));if(!touch)return;
+ if(e.cancelable)e.preventDefault();blockClick();
+ const prior=candidate;candidate=null;
+ const matched=prior&&Math.abs(e.timeStamp-prior.at)<=500&&Math.hypot(touch.clientX-prior.x,touch.clientY-prior.y)<=12;
+ // If an older Touch.identifier vanished without an end event, a fresh
+ // touchstart proves it is stale. Do not strand input or steal a live owner.
+ if(slotAimDrag?.touchId!=null&&!Array.from(e.touches||[]).some(t=>t.identifier===slotAimDrag.touchId))cancelSlotAim();
+ if(matched){
+  if(slotAimDrag?.id===prior.id&&slotAimDrag.button===b&&slotAimDrag.touchId===null)slotAimDrag.touchId=touch.identifier;
+  else if(!prior.handled&&!slotAimDrag)startSlotAim(k,i,b,touch,prior.id,blockClick,touch.identifier);
+  return; // pointerdown already selected/cast, no duplicate
+ }
+ if(!slotAimDrag)startSlotAim(k,i,b,touch,null,blockClick,touch.identifier);
+},{passive:false});
+for(const event of ['pointerup','pointercancel'])b.addEventListener(event,e=>{if(e.pointerType==='touch'||e.pointerType==='pen')blockClick()});
+for(const event of ['touchend','touchcancel'])b.addEventListener(event,blockClick,{passive:true});
+b.addEventListener('keydown',()=>{touchClickUntil=-Infinity});
+b.addEventListener('click',e=>{
+ if(e.pointerType==='touch'||e.pointerType==='pen'||e.sourceCapabilities?.firesTouchEvents)return;
+ // A real mouse/keyboard down clears suppression. Old Safari can emit
+ // a compatibility mouse click after a long non-primary touch.
+ if(e.detail===0?(!e.isTrusted||performance.now()>touchClickUntil):touchClickUntil===-Infinity||!e.isTrusted&&e.pointerType==='mouse')press(k);
+});
 buttons.append(b)}}
-function press(k,at=null){if(combatInputBlocked()||player.hp<=0||!k||!slots.includes(k))return;if(!twilight||rewardPhase()){if(!twilight)hint('Магия доступна только в кошмаре');return}if(V3?.nodes[k]?.passive){const enabled=!passiveOn(k);if(net){if(networkAction('passiveSet',{spell:k,enabled}))hint(enabled?'Включение пассивки…':'Выключение пассивки…',1)}else if(globalThis.NightmareSkillV3Solo.setPassive(k,enabled))hint(enabled?'Пассивка включена':'Пассивка выключена',1);cast='';aim=null;return}const type=sp[k][3];if(catalog[k]?.mode==='reviveTarget'&&!(cd[k]>t)){if(!net){hint('Воскрешение доступно только в командном бою');return}if(!(net.peers?.get(allyTarget)?.hp<=0)){cast=k;hint('Выбери павшего союзника рядом');return}}if((type==='line'||type==='ground')&&!at){cast=cast===k?'':k;aim=null;tipUntil=0;return}if((cd[k]||0)>t){hint('Заклинание ещё отдыхает');return}fire(k,at||player)}
+function press(k,at=null){if(slotAimDrag)cancelSlotAim();if(combatInputBlocked()||player.hp<=0||!k||!slots.includes(k))return;if(!twilight||rewardPhase()){if(!twilight)hint('Магия доступна только в кошмаре');return}if(V3?.nodes[k]?.passive){const enabled=!passiveOn(k);if(net){if(networkAction('passiveSet',{spell:k,enabled}))hint(enabled?'Включение пассивки…':'Выключение пассивки…',1)}else if(globalThis.NightmareSkillV3Solo.setPassive(k,enabled))hint(enabled?'Пассивка включена':'Пассивка выключена',1);cast='';aim=null;return}const type=sp[k][3];if(catalog[k]?.mode==='reviveTarget'&&!(cd[k]>t)){if(!net){hint('Воскрешение доступно только в командном бою');return}if(!(net.peers?.get(allyTarget)?.hp<=0)){cast=k;hint('Выбери павшего союзника рядом');return}}if((type==='line'||type==='ground')&&!at){cast=cast===k?'':k;aim=null;tipUntil=0;return}if((cd[k]||0)>t){hint('Заклинание ещё отдыхает');return}fire(k,at||player)}
 let audioWorld=null,foleyAt=0,foleyStepAt=0,foleyVoiceAt=0,foleyVariant=0,foleyPositions=new Map(),audioBossCues=new Set();
 function soundAt(event,detail={},x=player.x,y=player.y,range=215,strength=1){
  const audio=globalThis.NightmareAudio;if(!audio?.ready()||!Number.isFinite(x)||!Number.isFinite(y))return;
@@ -3274,7 +3389,8 @@ if(!school)paintGraves();
 paintSpawnWarnings();
 for(const m of marks){oval(m.x,m.y,m.r,m.r,m.earth?'#95e7884d':'#73deff4d');ring(m.x,m.y,m.r,m.earth?'#c5f298':'#97efff',2);ctx.fillStyle='#b9f6ff';ctx.font='25px system-ui';ctx.textAlign='center';ctx.fillText(m.earth?'✿':'❄',m.x,m.y+8)}
 for(const d of drops){oval(d.x,d.y,9,9,'#275e61');ring(d.x,d.y,9,'#a0f5ba');line(d.x-4,d.y,d.x+4,d.y,'#a0f5ba');line(d.x,d.y-4,d.x,d.y+4,'#a0f5ba')}
-if(aim&&cast){const v=catalog[cast],ground=sp[cast][3]==='ground',d=dist(player.x,player.y,aim.x,aim.y),g=V3?.nodes[cast]?V3.geometry(cast,Math.max(1,allocation(cast).power),skillGearModifiers()):null,reach=g?.range??(v.range||(ground?160:250)),col=ground&&(d>reach||g&&!combatSight(player.x,player.y,aim.x,aim.y))?'#ffac92':'#a5f6ff';ctx.setLineDash([6,5]);if(v.mode==='wall'||g?.mode==='stoneWall'||g?.mode==='thornWall'){const wide=Math.abs(aim.y-player.y)>Math.abs(aim.x-player.x),rx=wide?48:7,ry=wide?7:48;ctx.strokeStyle=col;ctx.strokeRect(aim.x-rx,aim.y-ry,rx*2,ry*2)}else if(g?.mode==='firewall'){const wide=Math.abs(aim.x-player.x)<=Math.abs(aim.y-player.y),rx=wide?g.radius:8,ry=wide?8:g.radius;ctx.strokeStyle=col;ctx.strokeRect(aim.x-rx,aim.y-ry,2*rx,2*ry)}else if(g?.mode==='grove'){const h=g.radius;ctx.strokeStyle=col;ctx.strokeRect(aim.x-h,aim.y-h,2*h,8);ctx.strokeRect(aim.x-h,aim.y-h,8,2*h);ctx.strokeRect(aim.x+h-8,aim.y-h,8,2*h)}else if(ground)ring(aim.x,aim.y,g?.radius??(v.radius||(v.mode==='blink'?15:cast==='ember'?55:59)),col);else if(d>4){const dx=(aim.x-player.x)/d,dy=(aim.y-player.y)/d;const [ex,ey]=g?.mode==='line'?spellBeamEnd(player.x,player.y,dx,dy,reach):[player.x+dx*reach,player.y+dy*reach];line(player.x,player.y,ex,ey,col);}ctx.setLineDash([])}
+if(slotAimDrag)refreshSlotAim();
+if(aim&&cast){const v=catalog[cast],ground=sp[cast][3]==='ground',d=dist(player.x,player.y,aim.x,aim.y),g=V3?.nodes[cast]?V3.geometry(cast,Math.max(1,allocation(cast).power),skillGearModifiers()):null,reach=g?.range??(v.range||(ground?160:250)),col=ground&&(d>reach||g&&!combatSight(player.x,player.y,aim.x,aim.y))?'#ffac92':'#a5f6ff';ctx.setLineDash([6,5]);if(v.mode==='wall'||g?.mode==='stoneWall'||g?.mode==='thornWall'){const wide=Math.abs(aim.y-player.y)>Math.abs(aim.x-player.x),rx=wide?48:7,ry=wide?7:48;ctx.strokeStyle=col;ctx.strokeRect(aim.x-rx,aim.y-ry,rx*2,ry*2)}else if(g?.mode==='firewall'||slotAimDrag?.moved&&cast==='fireWall'){const wide=Math.abs(aim.x-player.x)<=Math.abs(aim.y-player.y),half=g?.radius??(v.length||98)/2,rx=wide?half:8,ry=wide?8:half;ctx.strokeStyle=col;ctx.strokeRect(aim.x-rx,aim.y-ry,2*rx,2*ry)}else if(g?.mode==='grove'){const h=g.radius;ctx.strokeStyle=col;ctx.strokeRect(aim.x-h,aim.y-h,2*h,8);ctx.strokeRect(aim.x-h,aim.y-h,8,2*h);ctx.strokeRect(aim.x+h-8,aim.y-h,8,2*h)}else if(ground){const radius=g?.radius??(v.radius||(v.mode==='blink'?15:cast==='ember'?55:59));if(slotAimDrag?.moved){ctx.save();ctx.globalAlpha=.13;oval(aim.x,aim.y,radius,radius,col);ctx.restore()}ring(aim.x,aim.y,radius,col)}else if(d>4){const dx=(aim.x-player.x)/d,dy=(aim.y-player.y)/d,length=slotAimDrag?.moved&&g?.mode==='blink'?Math.min(d,reach):slotAimDrag?.moved&&cast==='dash'?slotAimGeometry(cast).range:reach;const [ex,ey]=g?.mode==='line'||slotAimDrag?.moved&&v.mode==='line'?spellBeamEnd(player.x,player.y,dx,dy,length):[player.x+dx*length,player.y+dy*length];line(player.x,player.y,ex,ey,col);}ctx.setLineDash([])}
 paintGroundHazards();globalThis.NightmareSkillV3Solo?.paint();paintSpellZones();paintSnowstorms();paintBossAttacks();paintRangedMobs();paintGearGround();dreamGuide();const inside=buildingAt(player.x,player.y),visiblePeers=[];const sprites=mobs.filter(m=>{const q=net?.actors.get(m.id)??m;const x=q.sx??q.x,y=q.sy??q.y;if(x<cam.x-80||x>cam.x+cam.span+80||y<cam.y-65||y>cam.y+cam.high+80)return false;const cell=buildingAt(x,y);return !cell||cell===inside}).map(m=>{const q=net?.actors.get(m.id);if(!q)return [m.y,()=>paintControlledEnemy(m)];m.art||={x:q.sx,y:q.sy,dir:'down',until:t};return [q.sy,()=>paintControlledEnemy({...m,x:q.sx,y:q.sy})]});if(net)for(const p of net.peers.values()){if(p.sx<cam.x-60||p.sx>cam.x+cam.span+60||p.sy<cam.y-55||p.sy>cam.y+cam.high+70)continue;const cell=buildingAt(p.sx,p.sy);if(!cell||cell===inside){visiblePeers.push(p);sprites.push([p.sy,()=>paintPeer(p)]);}}sprites.push([player.y,()=>{hero();if(net?.s?.me?.auraBoost)paintBoostHalo(player.x,player.y);if(playerSlowUntil>t){ring(player.x,player.y+3,18,'#b4ebff',2.5);ring(player.x,player.y+3,22,'#8bd4ff88',1.3);}}]);
 const townDepth=inHolidayTown()?globalThis.NightmareHolidayTown?.treeSprites?.(ctx,{cam,now:t,player}):null;
 if(townDepth)sprites.push(...townDepth);
@@ -3350,7 +3466,7 @@ function spellCooldownHud(b,k){
  const timer=b.lastElementChild;timer.hidden=!on;if(timer.textContent!==label)timer.textContent=label;
 }
 function hud(){sharedPauseControls();gearHud();const online=$('onlineTag');online.hidden=!net;if(net){online.textContent=(twilight?'Команда: ':'В городе: ')+(net.peers.size+1);}
- $('skillsToggle').hidden=!skillMenuAllowed();if(progression)$('skillsToggle').textContent='✦ Навыки'+(skillPoints?' · '+skillPoints:'');const v=$('veil'),vs=rewardPhase()?'Вернуться в город':twilight?'Выйти из кошмара':'Войти в сон';v.hidden=mode!=='play'||(!twilight&&!nearDream());if(v.dataset.action!==vs){v.dataset.action=vs;v.innerHTML='<i aria-hidden="true">'+(twilight?'☀':'☾')+'</i> '+vs;v.setAttribute('aria-label',vs);} $('bossBar').hidden=!(boss&&mode==='play');if(boss){$('bossName').textContent=bossLabel();$('bossHp').setAttribute('aria-label','Здоровье: '+bossLabel());$('bossHp').max=boss.max;$('bossHp').value=Math.max(0,boss.hp)}$('clock').textContent=rewardPhase()?'Победа':boss?'Босс':fmt(clock|| (mode==='menu'?300:0));healthHud();$('round').textContent=roomPaused()?'Пауза команды':rewardPhase()?'Кошмар побеждён':boss?'Финал сна':target?'Цель: '+(mobs.find(m=>m.id===target)?.theme==='zombie'?'Зомби':dreamInfo().mob):twilight?'Волна '+wave:(buildingAt(player.x,player.y)?.name??'Город');$('score').textContent=progression?'Ур. '+level+' · опыт '+xpText(xp)+'/'+xpNeed():'Отогнано: '+kills;const s=$('cue').firstElementChild;const inside=buildingAt(player.x,player.y); const near=!twilight?nearDream():null,next=!twilight&&total===300?nextDream():null; const msg=mode==='play'?(tipUntil>t?tip:cast&&sp[cast][3]==='ground'?'Коснись точки':cast?'Коснись в нужном направлении':near?dreamPortalStatus(near)==='complete'?'✓ '+near.child+' · сон пройден, можно повторить':dreamPortalStatus(near)==='next'?'Следующий сон: '+near.child+' · нажми «Войти в сон»':'Нажми «Войти в сон» или коснись круга':inside?inside.name:next?'☾ Следующий сон: '+next.child+' · '+next.where:!twilight&&total===300&&dreamWins.size===dreamSites.length?'✓ Все сны пройдены':''):'';s.textContent=msg;s.hidden=!msg;for(const b of buttons.children){const k=b.dataset.spell;if(!k)continue;syncSpellButton(b,k);spellCooldownHud(b,k)}}
+ $('skillsToggle').hidden=!skillMenuAllowed();if(progression)$('skillsToggle').textContent='✦ Навыки'+(skillPoints?' · '+skillPoints:'');const v=$('veil'),vs=rewardPhase()?'Вернуться в город':twilight?'Выйти из кошмара':'Войти в сон';v.hidden=mode!=='play'||(!twilight&&!nearDream());if(v.dataset.action!==vs){v.dataset.action=vs;v.innerHTML='<i aria-hidden="true">'+(twilight?'☀':'☾')+'</i> '+vs;v.setAttribute('aria-label',vs);} $('bossBar').hidden=!(boss&&mode==='play');if(boss){$('bossName').textContent=bossLabel();$('bossHp').setAttribute('aria-label','Здоровье: '+bossLabel());$('bossHp').max=boss.max;$('bossHp').value=Math.max(0,boss.hp)}$('clock').textContent=rewardPhase()?'Победа':boss?'Босс':fmt(clock|| (mode==='menu'?300:0));healthHud();$('round').textContent=roomPaused()?'Пауза команды':rewardPhase()?'Кошмар побеждён':boss?'Финал сна':target?'Цель: '+(mobs.find(m=>m.id===target)?.theme==='zombie'?'Зомби':dreamInfo().mob):twilight?'Волна '+wave:(buildingAt(player.x,player.y)?.name??'Город');$('score').textContent=progression?'Ур. '+level+' · опыт '+xpText(xp)+'/'+xpNeed():'Отогнано: '+kills;const s=$('cue').firstElementChild;const inside=buildingAt(player.x,player.y); const near=!twilight?nearDream():null,next=!twilight&&total===300?nextDream():null; const msg=mode==='play'?(tipUntil>t?tip:slotAimDrag?.moved?'Отпусти палец для удара':cast&&sp[cast][3]==='ground'?'Коснись точки или удерживай и веди кнопку':cast?'Коснись направления или удерживай и веди кнопку':near?dreamPortalStatus(near)==='complete'?'✓ '+near.child+' · сон пройден, можно повторить':dreamPortalStatus(near)==='next'?'Следующий сон: '+near.child+' · нажми «Войти в сон»':'Нажми «Войти в сон» или коснись круга':inside?inside.name:next?'☾ Следующий сон: '+next.child+' · '+next.where:!twilight&&total===300&&dreamWins.size===dreamSites.length?'✓ Все сны пройдены':''):'';s.textContent=msg;s.hidden=!msg;for(const b of buttons.children){const k=b.dataset.spell;if(!k)continue;syncSpellButton(b,k);spellCooldownHud(b,k)}}
 let hudAt=-Infinity,frameFaults=0,lastFrameFaultAt=-Infinity;
 function showFrameRecovery(){
  if(document.getElementById('frameRecovery'))return;
