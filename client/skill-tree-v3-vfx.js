@@ -290,6 +290,124 @@ function livingWall(c,kind,x,y,w,h,now,quality,age) {
   raster(c,kind,x0,y0-H*.245,W,H,now*(fire?1.08:.85)+i*.119,0,fire?.99:.96);
  }
 }
+// The old shadow bank is deliberately soft smoke. At combat scale a dark
+// cloud alone was barely distinguishable from the night ground. Keep its
+// authored rasters and layer a luminous edge, moving tendrils and embers.
+// These are cosmetic only; the event supplies the real origin, hit and radius.
+const shadowInk = Object.freeze({
+ 'dark:bite':['#b765ff','#f4ceff'],'dark:mark':['#a36dff','#d9d5ff'],
+ 'dark:slice':['#935cff','#e1c2ff'],'dark:black':['#855cff','#eea7ff'],
+ 'dark:sticky':['#8f47d8','#dca0ff'],'dark:dash':['#ad75ff','#e9d6ff'],
+ 'dark:ring':['#bb63f0','#ffc9fd'],'dark:mirror':['#6965ff','#c9d9ff'],
+ 'dark:price':['#cf418f','#ffc1e3'],'dark:draw':['#8450e8','#d7b5ff'],
+ 'dark:double':['#9a71ff','#e2d8ff'],'dark:heart':['#d346b3','#ffc2fa'],
+ 'dark:eclipse':['#9166ff','#f5d9ff'],'dark:debt':['#8c5bdd','#f3d8ff'],
+ 'dark:feast':['#be4ebf','#ffd2fb']
+});
+function shadowColors(d){return shadowInk[d.id]||[d.tone,d.pale]}
+function shadowCloud(c,d,x,y,r,p,a=1){
+ const [ink,pale]=shadowColors(d),t=p*.75;
+ raster(c,'shadow',x,y,r*2.15,r*2.15,t,0,.99*a);
+ c.save();c.globalCompositeOperation='screen';
+ raster(c,'smoke',x,y,r*1.84,r*1.84,t+.11,p*.42,.84*a);
+ const g=c.createRadialGradient?.(x,y,0,x,y,r*.84);
+ if(g?.addColorStop){g.addColorStop(0,pale+'a0');g.addColorStop(.24,ink+'80');g.addColorStop(1,ink+'00');disk(c,x,y,r*.84,g)}
+ else disk(c,x,y,r*.29,pale+'aa');
+ c.restore();
+}
+function shadowRibbon(c,points,ink,pale,width,opacity=1){
+ if(points.length<2)return;
+ c.save();alpha(c,opacity);c.lineCap='round';c.lineJoin='round';
+ const draw=(col,w)=>{c.beginPath();c.moveTo(...points[0]);for(const pt of points.slice(1))c.lineTo(...pt);c.strokeStyle=col;c.lineWidth=w;c.stroke()};
+ draw(ink+'45',width*3.4);draw(ink+'c0',width*1.75);draw(pale,width*.76);c.restore();
+}
+function shadowEmbers(c,d,x,y,r,p,n,reverse=false){
+ const [ink,pale]=shadowColors(d),q=reverse?1-p:p;
+ for(let i=0;i<n;i++){
+  const a=i*TAU/n+noise(hash(d.id),i)*.52,dist=r*(.16+.72*q)*(.68+.32*noise(hash(d.id),i+19)),px=x+Math.cos(a)*dist,py=y+Math.sin(a)*dist;
+  const length=4+5*noise(hash(d.id),i+39),sign=reverse?-1:1;
+  shadowRibbon(c,[[px-sign*Math.cos(a)*length,py-sign*Math.sin(a)*length],[px,py]],ink,pale,1.5,.83*(1-p*.72));
+ }
+}
+function shadowSwirl(c,d,x,y,r,p,count=3,inward=false){
+ const [ink,pale]=shadowColors(d),rad=r*(inward?1-p*.65:.32+.68*p);
+ for(let i=0;i<count;i++){
+  const a=i*TAU/count+p*2.5,pts=[];
+  for(let j=0;j<=10;j++){const u=j/10,k=rad*(.70+.30*u),b=a+u*1.12;pts.push([x+Math.cos(b)*k,y+Math.sin(b)*k]);}
+  shadowRibbon(c,pts,ink,pale,Math.max(1.9,Math.min(4,r*.045)),.91*(1-p*.55));
+ }
+}
+function shadowField(c,d,r,now,quality){
+ // Strictly inside the persistent zone. Phase is derived only from render time.
+ if(d.id==='dark:mirror')r=Math.min(r,24);
+ const p=(now*.7)%1,[ink,pale]=shadowColors(d);
+ shadowCloud(c,d,0,0,r*.76,p,.9);
+ const cells=quality<.7?2:3;
+ for(let i=0;i<cells;i++){const a=i*TAU/cells+now*.8;shadowCloud(c,d,Math.cos(a)*r*.52,Math.sin(a)*r*.52,r*.33,(p+i*.27)%1,.72);}
+ if(d.id==='dark:mirror'){
+  // Stationary decoy: upright plume, not an apparent extra target of damage.
+  raster(c,'smoke',0,-r*.34,r*1.18,r*1.78,now*.9,0,.99);
+  for(let i=0;i<3;i++){const x=(i-1)*r*.23;shadowRibbon(c,[[x-3,r*.20],[x+Math.sin(now*2+i)*4,-r*.18],[x-2,-r*.52]],ink,pale,2.2,.56);}
+ }else shadowSwirl(c,d,0,0,r*.92,p,3,d.id==='dark:sticky');
+}
+function shadowShot(c,d,e,p,radius){
+ if(!Object.hasOwn(shadowInk,d.id))return false;
+ const id=d.id,[ink,pale]=shadowColors(d),x=e.x,y=e.y,ox=e.ox,oy=e.oy,dx=x-ox,dy=y-oy,L=Math.hypot(dx,dy),decay=Math.max(.14,(1-p)**.48);
+ const point=(px,py,r)=>shadowCloud(c,d,px,py,r,p,1),detail=e.budget<7?.65:1,embers=(px,py,r,count,back=false)=>shadowEmbers(c,d,px,py,r,p,Math.max(4,Math.ceil(count*detail)),back);
+ c.save();alpha(c,decay);
+ if(e.phase==='charge'){
+  const r=23+9*Math.sin(p*Math.PI);
+  point(x,y-10,r);shadowSwirl(c,d,x,y-10,r,p,3,true);
+  if(id==='dark:debt')for(let i=0;i<3;i++){const a=(i-1)*11;shadowRibbon(c,[[x+a,y+4],[x+a*.7+3*Math.sin(p*6+i),y-17],[x+a*.35,y-39]],ink,pale,2.7,.81);}
+  embers(x,y-10,r,8,true);
+ }else if((id==='dark:slice'||id==='dark:eclipse')&&e.phase==='cast'&&L>1){
+  // Draw the authored clipped beam width and length, rather than a dim cloud
+  // at the endpoint. The glowing ripples stay inside the reported hit band.
+  const w=clamp(e.halfWidth??18,2,100),n=Math.min(detail<1?6:12,Math.max(2,Math.ceil(L/24))),step=L/n;
+  c.save();c.translate(ox,oy);c.rotate(Math.atan2(dy,dx));
+  c.beginPath();c.rect(0,-w,L,2*w);c.clip();
+  for(let i=0;i<n;i++)raster(c,'shadow',step*(i+.5),0,step*1.9,w*2.16,p*.74+i*.08,0,.95);
+  const pts=[];for(let i=0;i<=Math.max(6,n*2);i++){const u=i/Math.max(6,n*2);pts.push([u*L,Math.sin(u*Math.PI*(id==='dark:eclipse'?7:4)-p*7)*w*.37*Math.sin(Math.PI*u)])}
+  shadowRibbon(c,pts,ink,pale,id==='dark:eclipse'?4.8:3.5,.96);
+  if(id==='dark:eclipse')shadowRibbon(c,pts.map(([u,v])=>[u,-v]),ink,pale,2.8,.78);
+  c.restore();
+  for(const [px,py] of e.points)point(px,py-8,Math.max(15,w*.95));
+ }else if(id==='dark:dash'&&e.phase==='cast'&&L>1){
+  const n=Math.min(8,Math.max(3,Math.ceil(L/12)));
+  for(let i=0;i<n;i++){const u=(i+.5)/n,xx=ox+dx*u,yy=oy+dy*u-10;raster(c,'smoke',xx,yy,30,35,p*.7+i*.1,Math.atan2(dy,dx),.9*(1-u*.46));}
+  shadowRibbon(c,[[ox,oy-10],[x,y-10]],ink,pale,3.8,.9);
+  point(x,y-11,21);embers(x,y-10,23,7);
+ }else if(['dark:ring','dark:draw','dark:feast','dark:sticky','dark:mirror'].includes(id)&&(e.phase==='cast'||e.phase==='tick'||e.phase==='impact')){
+  const r=id==='dark:mirror'?clamp(radius,22,34):clamp(radius,23,480),inward=id==='dark:draw'||id==='dark:feast'||id==='dark:sticky';
+  c.save();c.beginPath();c.arc(x,y,r,0,TAU);c.clip();
+  const cells=detail<1?3:4;for(let i=0;i<cells;i++){const a=i*TAU/cells+p*.85;point(x+Math.cos(a)*r*.45,y+Math.sin(a)*r*.45,r*.50);}
+  shadowSwirl(c,d,x,y,r*.94,p,id==='dark:feast'?5:id==='dark:ring'?4:3,inward);
+  embers(x,y,r*.96,id==='dark:feast'?16:10,inward);
+  c.restore();
+  for(const [px,py] of e.points)point(px,py-10,14);
+ }else if(id==='dark:double'||id==='dark:debt'||e.phase==='activate'||e.phase==='stop'){
+  const r=id==='dark:debt'?28:23;
+  point(x,y-11,r);shadowSwirl(c,d,x,y-11,r,p, id==='dark:double'?2:3,e.phase==='stop');
+  if(id==='dark:double')raster(c,'shadow',x+8,y-17,r*1.55,r*1.85,p*.8+.2,.12,.94);
+  embers(x,y-11,r,8);
+ }else{
+  // Immediate targeted attacks: bright impact at confirmed victim, not a
+  // delayed projectile that makes the hit seem to have no animation.
+  const r=id==='dark:heart'?34:id==='dark:price'?30:id==='dark:black'?26:23;
+  if(L>1&&e.phase==='cast'&&['dark:black','dark:heart','dark:price'].includes(id)){
+   const u=(t)=>[ox+dx*t,oy+dy*t-10],v=[-dy/L,dx/L],pts=[];
+   for(let i=0;i<=12;i++){const f=i/12,z=Math.sin(f*Math.PI*3+p*4)*Math.sin(f*Math.PI)*7,a=u(f);pts.push([a[0]+v[0]*z,a[1]+v[1]*z]);}
+   shadowRibbon(c,pts,ink,pale,id==='dark:black'?3.2:2.7,.93);
+  }
+  point(x,y-12,r*(.80+.20*p));
+  if(id==='dark:bite'){
+   for(const offset of [-5,7]){const pts=[];for(let i=0;i<=6;i++){const u=i/6;pts.push([x-r*.68+u*r*1.25+offset,y-13-r*.55+u*r*.95-Math.sin(u*Math.PI)*r*.31+offset*.35]);}shadowRibbon(c,pts,ink,pale,3.2,.94);}
+  }else if(id==='dark:mark')shadowSwirl(c,d,x,y-13,r*.84,p,2,true);
+  else if(id==='dark:heart'||id==='dark:price')shadowSwirl(c,d,x,y-12,r,p,id==='dark:heart'?4:3,id==='dark:heart');
+  embers(x,y-12,r,id==='dark:heart'?12:7,id==='dark:black');
+ }
+ c.restore();return true;
+}
 function bloom(c,d,e,p,r,phase) {
  const rr=clamp(r*d.scale,8,480),t=Math.max(0,p)*.84;
  c.save();alpha(c,Math.max(.10,(1-p)**.50));
@@ -347,6 +465,7 @@ function field(c,id,data,now,quality=1) {
    raster(c,'light',0,0,1.42*r,1.42*r,now*.65,0,.30);
    c.restore();return true;
   }
+  if(Object.hasOwn(shadowInk,id)){shadowField(c,d,r,now,quality);c.restore();return true;}
   const weather=Object.hasOwn(weatherFields,id)?weatherFields[id]:null;
   if(weather){precip(c,weather,0,0,r,now*(weather==='snowfall'?.77:weather==='rain'?1.15:1),quality,weather==='snowfall'?.93:.92);c.restore();return true;}
   const asset=rasterKind(d),amt=quality<.7?2:4;
@@ -359,7 +478,7 @@ function shot(c,d,e,p) {
  const dx=e.x-e.ox,dy=e.y-e.oy,L=Math.hypot(dx,dy),theta=Math.atan2(dy,dx);
  const radius=clamp(e.radius??(d.count*2.8),8,480), t=p*.84, decay=Math.max(.12,(1-p)**.55);
  if(e.phase==='warning'){c.save();c.fillStyle='rgba(230,45,57,.38)';c.beginPath();c.arc(e.x,e.y,radius,0,TAU);c.fill();c.restore();return;}
- if(mineralShot(c,d,e,p,radius,decay)||weatherShot(c,d,e,p,radius,decay))return;
+ if(shadowShot(c,d,e,p,radius)||mineralShot(c,d,e,p,radius,decay)||weatherShot(c,d,e,p,radius,decay))return;
  if(e.phase==='charge'){raster(c,rasterKind(d),e.x,e.y,20+14*p,20+14*p,t,0,.48+.4*p);return;}
  if(e.phase==='activate'||e.phase==='stop'||e.phase==='impact'||e.phase==='tick'){
   bloom(c,d,e,p,radius,e.phase);return;
