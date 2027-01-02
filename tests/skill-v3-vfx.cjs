@@ -28,4 +28,4 @@ for(const theme of ['spider','candy','vampire','dragon','iceking','mirror','alie
  const plain=calls.slice(n);assert.ok(plain.includes('fill'));assert.ok(!plain.some(x=>['drawImage','stroke','strokeRect','fillText'].includes(x)));assert.equal(depth,0);
  const m=calls.length;assert.ok(V.boss(ctx,z,{theme,impact:true,progress:.7,now:1,rayLength:()=>123}));assert.ok(calls.slice(m).includes('drawImage'));assert.equal(depth,0);
 }
-console.log('PASS exact 88 skills / 11 gear; 31 raster sheets/340 frames; solid warnings and raster impacts for all 8 boss themes');
+console.log('PASS exact 89 skills / 11 gear; 31 raster sheets/340 frames; solid warnings and raster impacts for all 8 boss themes');

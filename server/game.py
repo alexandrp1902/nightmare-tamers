@@ -881,6 +881,9 @@ class Game:
         return self.profiles.create(owner,name,school,look if look is not None else dict.fromkeys(LOOK_OPTIONS,0),data.get('starterUi')==1,3 if data.get('skillTreeV3Ui')==1 else 1, self.inventory.new_character_starter() if data.get('skillTreeV3Ui')==1 else None)
 
     def join(self,data):
+        # All V3 peers must understand the new spell id before any profile takeover.
+        if data.get('skillTreeV3Ui')==1 and data.get('darkSkillsRevision')!=1:
+            return 409,{'error':'update_required'}
         character=None
         owner=None
         if 'profileKey' in data or 'characterId' in data:
@@ -895,6 +898,8 @@ class Game:
             if character['skillTreeVersion']==3 and (data.get('skillTreeV3Ui')!=1 or
                     (any(k in skillv3.NODES and skillv3.NODES[k]['passive'] for k in character['slots'] if isinstance(k,str))
                      and not (type(data.get('passiveSlotsUi')) is int and data['passiveSlotsUi']==1))):
+                return 409,{'error':'update_required'}
+            if character['skillTreeVersion']==3 and data.get('darkSkillsRevision')!=1:
                 return 409,{'error':'update_required'}
             prior=next(((token,q) for token,q in self.players.items() if q.get('character_id')==character['id']),None)
             if prior:
@@ -911,6 +916,7 @@ class Game:
                              seq=0,mx=0,my=0,vx=0,vy=0,message='reconnected')
                     room=self.rooms[p['room']]
                     p['passive_slots_ui']=type(data.get('passiveSlotsUi')) is int and data['passiveSlotsUi']==1
+                    p['dark_skills_revision']=data.get('darkSkillsRevision')==1
                     # An older cached client reconnecting into an active room
                     # cannot display cones/sun geometry. Downgrade safely,
                     # cancel any extended tell, don't hit from unseen shapes.
@@ -956,6 +962,7 @@ class Game:
         p.update(vx=0,vy=0,dream_wins=[],look=sanitize_look(data.get('look')),
                  hazard_ui=type(data.get('hazardUi')) is int and data['hazardUi']==1)
         p['tree_v3']=tree_v3
+        p['dark_skills_revision']=data.get('darkSkillsRevision')==1
         p['passive_slots_ui']=type(data.get('passiveSlotsUi')) is int and data['passiveSlotsUi']==1
         if tree_v3 and progression and character is None:
             p.update(deck=[None]*4,starter_choice=True,points=3,ranks={})
@@ -1038,6 +1045,8 @@ class Game:
             return
         ranks=p['ranks']
         if p.get('tree_v3'):
+            if k in ('dark:black','dark:sticky','dark:stinkbomb') and not p.get('dark_skills_revision'):
+                p['message']='trainingDenied';return
             if stat!='power' or self.starter_pending(p) or not skillv3.can_learn(p,k):return
             rr=skillv3.rank(p,k)+1; deck=(p['deck']+[None]*4)[:4]
             if rr==1 and not skillv3.NODES[k]['passive']:
@@ -1089,6 +1098,8 @@ class Game:
     def loadout(self,p,slots):
         if not p['progression'] or not isinstance(slots,list) or not 1<=len(slots)<=4:
             return
+        if p.get('tree_v3') and not p.get('dark_skills_revision') and any(k in ('dark:black','dark:sticky','dark:stinkbomb') for k in slots):
+            p['message']='trainingDenied';return
         if p.get('tree_v3') and not (PASSIVE_SLOTS_FROM_START or difficulty.slots_from_start()) and not p['dream_wins'] and len(slots)>3 and slots[3] is not None:return
         new=[]
         for k in slots:
@@ -1356,6 +1367,7 @@ class Game:
         snap['dreamWins']=p.get('dream_wins',[])[:]
         if p.get('tree_v3'):
             snap['activePassives']=skillv3.active_passives(p)
+            snap['darkSkillsRevision']=1
             snap['me']['magicModifiers']=gear_magic_modifiers(p,r)
             snap['passiveSwapWait']=max(0,p.get('v3_loadout_ready',0)-now) if r and not r['completed'] else 0
             snap['passiveSlotsFromStart']=PASSIVE_SLOTS_FROM_START or difficulty.slots_from_start()
@@ -2247,6 +2259,8 @@ class Game:
         if not isinstance(k,str) or k not in p['deck'] or p['cd'].get(k,0)>now:
             return
         if p.get('tree_v3'):
+            if k in ('dark:black','dark:sticky','dark:stinkbomb') and (data.get('darkSkillsRevision')!=1 or not p.get('dark_skills_revision')):
+                p['message']='dark_skills_update_required';return
             skillv3.cast(self,r,p,k,data,now);return
         trained=p['ranks'].get(k,{})
         bonus=1+.22*max(0,trained.get('power',1)-1)
@@ -2932,7 +2946,7 @@ def make_http(host,port,origin,g,*,trust_proxy=False):
             if self.path!='/api/health':
                 return self.respond(404,{'error':'not_found'})
             with g.cond:
-                out=dict(ok=True,state='awake' if g.players else 'sleeping',players=len(g.players),rooms=len(g.rooms))
+                out=dict(ok=True,state='awake' if g.players else 'sleeping',players=len(g.players),rooms=len(g.rooms),darkSkillsRevision=1,activeRounds=sum(1 for r in g.rooms.values() if not r['completed']))
             self.respond(200,out)
         def do_OPTIONS(self):
             self.respond(204 if self.path in ('/api/join','/api/step','/api/health','/api/profile','/api/character','/api/register','/api/login','/api/logout') and self.headers.get('Origin')==origin else 403)

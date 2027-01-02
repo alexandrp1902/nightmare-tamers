@@ -10,7 +10,7 @@ d=next(d for d in DREAMS if d['id']=='bone-dream')
 clock=[100.]
 g=Game(clock=lambda:clock[0],rng=random.Random(17))
 with g.cond:
- _,j=g.join(dict(approvedArtUi=1,bossUi=1,expansionUi=1,skillTreeV3Ui=1,extendedBossUi=1,hazardUi=1))
+ _,j=g.join(dict(approvedArtUi=1,bossUi=1,expansionUi=1,skillTreeV3Ui=1,darkSkillsRevision=1,extendedBossUi=1,hazardUi=1))
  p=g.players[j['token']];p.update(x=d['x'],y=d['y'])
  g.enter(p,clock[0]);r=g.rooms[p['room']]
  x,y=next((x,y) for x in range(-380,580,24) for y in range(-500,1020,24) if all(not blocked(x+i,y,30) for i in (0,24,53,80)))

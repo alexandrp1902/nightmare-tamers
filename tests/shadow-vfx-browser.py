@@ -14,7 +14,7 @@ sys.path.insert(0,str(ROOT/'server'))
 from game import Game,DREAMS,arena_sight,arena_block
 import skill_tree_v3 as v
 DARK=[k for k,n in v.NODES.items() if k.startswith('dark:') and not n['passive']]
-assert len(DARK)==15
+assert len(DARK)==16
 PASSIVES=[k for k,n in v.NODES.items() if k.startswith('dark:') and n['passive']]
 assert len(PASSIVES)==5
 
@@ -22,11 +22,11 @@ def fixtures():
  clock=[100.]
  g=Game(clock=lambda:clock[0],rng=random.Random(27),db_path=None)
  with g.cond:
-  _,j=g.join(dict(school='dark',progression=True,skillTreeV3Ui=1,bossUi=1));p=g.players[j['token']]
+  _,j=g.join(dict(school='dark',progression=True,skillTreeV3Ui=1,darkSkillsRevision=1,bossUi=1));p=g.players[j['token']]
   g.select_starter_skills(p,v.roots('dark')[:3])
   d=DREAMS[0];p.update(x=d['x'],y=d['y']);g.enter(p,100.)
   r=g.rooms[p['room']]
-  _,qj=g.join(dict(school='light',progression=True,skillTreeV3Ui=1));q=g.players[qj['token']];q['room']=r['id']
+  _,qj=g.join(dict(school='light',progression=True,skillTreeV3Ui=1,darkSkillsRevision=1));q=g.players[qj['token']];q['room']=r['id']
   sight=arena_sight(r);block=arena_block(r)
   x,y=next((x,y) for x in range(-200,300,25) for y in range(-250,340,25) if not block(x,y,55,[]) and not block(x+65,y,30,[]) and sight(x,y,x+65,y))
   result={}
@@ -45,7 +45,7 @@ def fixtures():
      v.tick(g,r,[p,q],102.9,.1);assert q['hp']==0
      v.tick(g,r,[p,q],103.1,.1);assert q['hp']>0
      impact=v.visuals(r,103.1)[-1];assert impact['spell']==k and impact['vfxPhase']=='impact'
-    elif k=='dark:sticky':
+    elif k in ('dark:sticky','dark:stinkbomb'):
      v.tick(g,r,[p,q],102.1,.1)
      impact=v.visuals(r,102.1)[-1];assert impact['spell']==k and impact['vfxPhase']=='tick'
     elif k=='dark:double':
@@ -178,11 +178,11 @@ def main():
  srv.shutdown()
  (a.out/'records.json').write_text(json.dumps(records,indent=2))
  # real screenshot tiles, without adding any text inside the actual playfield.
- W,H=1240,1000;thumb=(150,190)
+ W,H=1240,1310;thumb=(150,190)
  canvas=Image.new('RGB',(W,H),'#121827');draw=ImageDraw.Draw(canvas)
  font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',17)
  title=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',24)
- draw.text((15,8),'ТЬМА: реальные кадры заклинаний, ранг 5, 15 активных навыков',font=title,fill='#f3e7ff')
+ draw.text((15,8),'ТЬМА: реальные кадры заклинаний, ранг 5, 16 активных навыков',font=title,fill='#f3e7ff')
  for i,k in enumerate(DARK):
   col,row=i%5,i//5;xx=10+col*246;yy=50+row*313
   name=v.NODES[k]['name'];draw.text((xx,yy),name,font=font,fill='#ffeaff')

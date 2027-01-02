@@ -9,7 +9,7 @@ for k,n in v.NODES.items():
  if not n['passive']:continue
  side='dark' if k.startswith('dark:') else 'light';g=Game(clock=lambda:100.,rng=random.Random(21))
  with g.cond:
-  _,a=g.join(dict(school=side,progression=True,skillTreeV3Ui=1,passiveSlotsUi=1));_,b=g.join(dict(school=side,progression=True,skillTreeV3Ui=1,passiveSlotsUi=1));p=g.players[a['token']];q=g.players[b['token']]
+  _,a=g.join(dict(school=side,progression=True,skillTreeV3Ui=1,darkSkillsRevision=1,passiveSlotsUi=1));_,b=g.join(dict(school=side,progression=True,skillTreeV3Ui=1,darkSkillsRevision=1,passiveSlotsUi=1));p=g.players[a['token']];q=g.players[b['token']]
   d=DREAMS[0];p.update(x=d['x'],y=d['y'],starter_choice=False);g.enter(p,100);r=g.rooms[p['room']];q['room']=r['id']
   block=arena_block(r);sight=arena_sight(r)
   x,y=next(( (x,y) for x in range(-200,260,20) for y in range(-250,330,20) if not block(x,y,50,[]) and sight(x,y,x+30,y)))

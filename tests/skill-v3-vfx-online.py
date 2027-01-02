@@ -8,7 +8,7 @@ import skill_tree_v3 as v
 clock=[100.]
 g=Game(clock=lambda:clock[0],rng=random.Random(22))
 with g.cond:
- _,joined=g.join(dict(school='light',progression=True,skillTreeV3Ui=1,bossUi=1))
+ _,joined=g.join(dict(school='light',progression=True,skillTreeV3Ui=1,darkSkillsRevision=1,bossUi=1))
  p=g.players[joined['token']];d=DREAMS[0]
  p.update(x=d['x'],y=d['y'],starter_choice=False);g.enter(p,100.)
  r=g.rooms[p['room']]

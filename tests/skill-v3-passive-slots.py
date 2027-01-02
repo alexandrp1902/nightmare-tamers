@@ -5,7 +5,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
 import game as gm,skill_tree_v3 as v,inventory as inv
 CLOCK=[100.]
 def make(g,side='light',**extra):
- status,j=g.join(dict(school=side,progression=True,skillTreeV3Ui=1,passiveSlotsUi=1,gearV2Ui=1,lootUi=1,gearFxUi=1,**extra));assert status==200
+ status,j=g.join(dict(school=side,progression=True,skillTreeV3Ui=1,darkSkillsRevision=1,passiveSlotsUi=1,gearV2Ui=1,lootUi=1,gearFxUi=1,**extra));assert status==200
  p=g.players[j['token']]
  if g.starter_pending(p):g.select_starter_skills(p,v.roots(side)[:3])
  return j['token'],p
@@ -84,8 +84,8 @@ with tempfile.TemporaryDirectory() as d:
  db=str(Path(d)/'author-fixture.sqlite3');g=gm.Game(clock=lambda:CLOCK[0],rng=random.Random(5),db_path=db)
  with g.cond:
   _,profile=g.profile({});key=profile['profileKey']
-  _,created=g.create_character(dict(profileKey=key,name='Fixture only',school='light',starterUi=1,skillTreeV3Ui=1));cid=created['character']['id']
-  _,j=g.join(dict(profileKey=key,characterId=cid,skillTreeV3Ui=1,passiveSlotsUi=1,inventoryUi=1,gearV2Ui=1,lootUi=1))
+  _,created=g.create_character(dict(profileKey=key,name='Fixture only',school='light',starterUi=1,skillTreeV3Ui=1,darkSkillsRevision=1));cid=created['character']['id']
+  _,j=g.join(dict(profileKey=key,characterId=cid,skillTreeV3Ui=1,darkSkillsRevision=1,passiveSlotsUi=1,inventoryUi=1,gearV2Ui=1,lootUi=1))
   token=j['token'];p=g.players[token]
   rr=alloc(p,K+['light:spark'])
   assert g.save_progress(p,level=40,xp=23,points=17,ranks=rr,deck=['light:spark',None,None,None],dream_wins=['spider-dream'])
@@ -103,8 +103,8 @@ with tempfile.TemporaryDirectory() as d:
   g.disconnect(token,p);g.profiles.conn.close()
  g=gm.Game(clock=lambda:CLOCK[0],rng=random.Random(5),db_path=db)
  with g.cond:
-  code,error=g.join(dict(profileKey=key,characterId=cid,skillTreeV3Ui=1));assert code==409 and error['error']=='update_required'
-  code,j=g.join(dict(profileKey=key,characterId=cid,skillTreeV3Ui=1,passiveSlotsUi=1,inventoryUi=1,gearV2Ui=1,lootUi=1));assert code==200
+  code,error=g.join(dict(profileKey=key,characterId=cid,skillTreeV3Ui=1,darkSkillsRevision=1));assert code==409 and error['error']=='update_required'
+  code,j=g.join(dict(profileKey=key,characterId=cid,skillTreeV3Ui=1,darkSkillsRevision=1,passiveSlotsUi=1,inventoryUi=1,gearV2Ui=1,lootUi=1));assert code==200
   p=g.players[j['token']]
   assert j['slots']==K and j['activePassives']==[] and j['skillPoints']==17 and j['me']['level']==40 and j['me']['xp']==23 and j['dreamWins']==['spider-dream']
   assert g.profiles.conn.execute('pragma integrity_check').fetchone()[0]=='ok'

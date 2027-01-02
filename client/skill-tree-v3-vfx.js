@@ -81,7 +81,8 @@ dark:mark glyph seal eye d298f7 .52 .81 6
 dark:slice beam rift fracture c393ec .48 .96 10
 dark:black tether filament drain b988f6 .53 .82 8
 dark:pulse glyph heart pulse d5a2ec .55 .84 7
-dark:sticky field stain shade b586d6 .63 1.12 10
+dark:sticky strike stain poison 9ddd68 .63 1.12 10
+dark:stinkbomb field stain poison 91d65e .72 1.12 12
 dark:dash blink smoke afterimage c19afe .49 .92 9
 dark:ring pulse tooth drain d8a0ff .58 1.08 11
 dark:mirror duplicate mirror shatter c4b0ef .62 1.08 8
@@ -155,10 +156,21 @@ function scheduleWeatherDecode(){
  else if(typeof root.setTimeout==='function')root.setTimeout(one,32);
 }
 scheduleWeatherDecode();
+let tintedSmoke=null;
+function greenSmoke(){
+ if(tintedSmoke)return tintedSmoke;
+ const src=images.get('smoke'),meta=sheets.smoke;
+ if(!src||!meta||!src.complete||!src.naturalWidth||!root.document?.createElement)return null;
+ try{
+  const canvas=root.document.createElement('canvas');canvas.width=src.naturalWidth;canvas.height=src.naturalHeight;
+  const c=canvas.getContext('2d');c.drawImage(src,0,0);c.globalCompositeOperation='source-in';c.fillStyle='#a1d64e';c.fillRect(0,0,canvas.width,canvas.height);tintedSmoke=canvas;return canvas;
+ }catch{return null}
+}
 function raster(c,kind,x,y,w,h,time,angle=0,opacity=1) {
  if(![x,y,w,h,time,angle,opacity].every(finite)||w<=0||h<=0||opacity<=0)return;
  c.save();c.translate(x,y);c.rotate(angle);alpha(c,opacity);
- const s=sheets[kind],img=images.get(kind),frame=s?((Math.floor(Math.max(0,time)*12)%s.frames+s.frames)%s.frames):0;
+ const tint=kind==='greenSmoke'?greenSmoke():null;
+  const s=tint?sheets.smoke:sheets[kind==='greenSmoke'?'poison':kind],img=tint||images.get(kind==='greenSmoke'?'poison':kind),frame=s?((Math.floor(Math.max(0,time)*12)%s.frames+s.frames)%s.frames):0;
  let ready=img&&(img.complete===undefined||img.complete||img.width>0);
  if(s&&ready&&typeof c.drawImage==='function'){
   try{c.drawImage(img,(frame%s.cols)*s.w,Math.floor(frame/s.cols)*s.h,s.w,s.h,-w/2,-h/2,w,h);c.restore();return;}catch{}
@@ -297,7 +309,7 @@ function livingWall(c,kind,x,y,w,h,now,quality,age) {
 const shadowInk = Object.freeze({
  'dark:bite':['#b765ff','#f4ceff'],'dark:mark':['#a36dff','#d9d5ff'],
  'dark:slice':['#935cff','#e1c2ff'],'dark:black':['#855cff','#eea7ff'],
- 'dark:sticky':['#8f47d8','#dca0ff'],'dark:dash':['#ad75ff','#e9d6ff'],
+ 'dark:sticky':['#86bb36','#deff9c'],'dark:stinkbomb':['#77ae31','#e3ff9a'],'dark:dash':['#ad75ff','#e9d6ff'],
  'dark:ring':['#bb63f0','#ffc9fd'],'dark:mirror':['#6965ff','#c9d9ff'],
  'dark:price':['#cf418f','#ffc1e3'],'dark:draw':['#8450e8','#d7b5ff'],
  'dark:double':['#9a71ff','#e2d8ff'],'dark:heart':['#d346b3','#ffc2fa'],
@@ -350,12 +362,44 @@ function shadowField(c,d,r,now,quality){
   for(let i=0;i<3;i++){const x=(i-1)*r*.23;shadowRibbon(c,[[x-3,r*.20],[x+Math.sin(now*2+i)*4,-r*.18],[x-2,-r*.52]],ink,pale,2.2,.56);}
  }else shadowSwirl(c,d,0,0,r*.92,p,3,d.id==='dark:sticky');
 }
+function greenPoison(c,x,y,r,t,opacity=1,field=false){
+ const n=field?7:3;
+ c.save();alpha(c,opacity);
+ for(let i=0;i<n;i++){
+  const a=i*TAU/n+t*.65,dist=r*(field?.43:.18),w=r*(field?1.3:1.85);
+  raster(c,'greenSmoke',x+Math.cos(a)*dist,y+Math.sin(a)*dist-r*.15,w,w*.88,t+i*.12,a*.22,field?.85:.95);
+ }
+ const g=c.createRadialGradient?.(x,y,0,x,y,r*.88);
+ if(g?.addColorStop){g.addColorStop(0,'#a7ff4655');g.addColorStop(.45,'#82c52d44');g.addColorStop(1,'#79b62b00');disk(c,x,y,r*.88,g)}
+ c.restore();
+}
 function shadowShot(c,d,e,p,radius){
  if(!Object.hasOwn(shadowInk,d.id))return false;
  const id=d.id,[ink,pale]=shadowColors(d),x=e.x,y=e.y,ox=e.ox,oy=e.oy,dx=x-ox,dy=y-oy,L=Math.hypot(dx,dy),decay=Math.max(.14,(1-p)**.48);
  const point=(px,py,r)=>shadowCloud(c,d,px,py,r,p,1),detail=e.budget<7?.65:1,embers=(px,py,r,count,back=false)=>shadowEmbers(c,d,px,py,r,p,Math.max(4,Math.ceil(count*detail)),back);
  c.save();alpha(c,decay);
- if(e.phase==='charge'){
+ if(id==='dark:sticky'||id==='dark:stinkbomb'){
+  if(id==='dark:stinkbomb'&&e.phase==='charge'){
+   // A visible fictional green projectile flies across the existing cast path.
+   const u=p,px=ox+dx*u,py=oy+dy*u-Math.sin(u*Math.PI)*35;
+   greenPoison(c,px,py-7,14,p,1);
+   for(let i=1;i<=4;i++){const f=Math.max(0,u-i*.07);raster(c,'greenSmoke',ox+dx*f,oy+dy*f-Math.sin(f*Math.PI)*35-7,18,18,p+i*.13,0,.8-i*.11)}
+  }else{
+   const r=id==='dark:stinkbomb'&&e.phase==='impact'?radius:22;
+   greenPoison(c,x,y-(r>25?0:9),r,p,1,r>25);
+   embers(x,y-8,Math.min(r,27),8,true);
+  }
+ }else if(id==='dark:black'&&e.phase==='cast'){
+  // Exact BFS tree links supplied by the cast, not a fabricated linear path.
+  const links=e.links.length?e.links:[[ox,oy,x,y]];
+  for(const [ax,ay,bx,by] of links){
+   const length=Math.hypot(bx-ax,by-ay),pts=[];
+   if(length>1)for(let i=0;i<=8;i++){const u=i/8,w=Math.sin(u*Math.PI)*Math.sin(u*9-p*7)*7;pts.push([ax+(bx-ax)*u-(by-ay)/length*w,ay+(by-ay)*u+(bx-ax)/length*w-10]);}
+   shadowRibbon(c,pts,ink,pale,2.8,.85);
+   raster(c,'shadow',bx,by-9,34,34,p+.08,0,.9);
+   point(bx,by-9,17);
+  }
+ }else if(e.phase==='charge'){
   const r=23+9*Math.sin(p*Math.PI);
   point(x,y-10,r);shadowSwirl(c,d,x,y-10,r,p,3,true);
   if(id==='dark:debt')for(let i=0;i<3;i++){const a=(i-1)*11;shadowRibbon(c,[[x+a,y+4],[x+a*.7+3*Math.sin(p*6+i),y-17],[x+a*.35,y-39]],ink,pale,2.7,.81);}
@@ -377,7 +421,7 @@ function shadowShot(c,d,e,p,radius){
   for(let i=0;i<n;i++){const u=(i+.5)/n,xx=ox+dx*u,yy=oy+dy*u-10;raster(c,'smoke',xx,yy,30,35,p*.7+i*.1,Math.atan2(dy,dx),.9*(1-u*.46));}
   shadowRibbon(c,[[ox,oy-10],[x,y-10]],ink,pale,3.8,.9);
   point(x,y-11,21);embers(x,y-10,23,7);
- }else if(['dark:ring','dark:draw','dark:feast','dark:sticky','dark:mirror'].includes(id)&&(e.phase==='cast'||e.phase==='tick'||e.phase==='impact')){
+ }else if(['dark:ring','dark:draw','dark:feast','dark:mirror'].includes(id)&&(e.phase==='cast'||e.phase==='tick'||e.phase==='impact')){
   const r=id==='dark:mirror'?clamp(radius,22,34):clamp(radius,23,480),inward=id==='dark:draw'||id==='dark:feast'||id==='dark:sticky';
   c.save();c.beginPath();c.arc(x,y,r,0,TAU);c.clip();
   const cells=detail<1?3:4;for(let i=0;i<cells;i++){const a=i*TAU/cells+p*.85;point(x+Math.cos(a)*r*.45,y+Math.sin(a)*r*.45,r*.50);}
@@ -465,6 +509,7 @@ function field(c,id,data,now,quality=1) {
    raster(c,'light',0,0,1.42*r,1.42*r,now*.65,0,.30);
    c.restore();return true;
   }
+  if(data.kind==='poison'||data.kind==='poisonCloud'){greenPoison(c,0,0,r,now,1,data.kind==='poisonCloud');c.restore();return true;}
   if(Object.hasOwn(shadowInk,id)){shadowField(c,d,r,now,quality);c.restore();return true;}
   const weather=Object.hasOwn(weatherFields,id)?weatherFields[id]:null;
   if(weather){precip(c,weather,0,0,r,now*(weather==='snowfall'?.77:weather==='rain'?1.15:1),quality,weather==='snowfall'?.93:.92);c.restore();return true;}
@@ -520,8 +565,9 @@ function makeLayer({limit=85}={}) {
     const phase=["cast","travel","charge","warning","impact","tick","activate","stop"].includes(args.phase)?args.phase:"cast";
     const life=clamp(finite(args.life)?args.life:d.life,.10,8);
     const points=Array.isArray(args.points)?args.points.slice(0,5).filter(z=>Array.isArray(z)&&valid(z[0])&&valid(z[1])).map(z=>[z[0],z[1]]):[];
+    const links=id==='dark:black'&&Array.isArray(args.links)?args.links.slice(0,256).filter(z=>Array.isArray(z)&&z.length===4&&z.every(valid)).map(z=>z.slice()):[];
     if(queued.length>=cap){const i=queued.findIndex(q=>q.phase!=="warning"&&q.phase!=="charge");if(i<0)return false;queued.splice(i,1);}
-    queued.push({id,owner:args.owner,x,y,at,end:at+life,life,phase,ox:valid(args.ox)?args.ox:x,oy:valid(args.oy)?args.oy:y,radius:finite(args.radius)?clamp(args.radius,3,480):undefined,halfWidth:finite(args.halfWidth)?clamp(args.halfWidth,1,100):undefined,points,seed:hash(id)^++ordinal});
+    queued.push({id,owner:args.owner,x,y,at,end:at+life,life,phase,ox:valid(args.ox)?args.ox:x,oy:valid(args.oy)?args.oy:y,radius:finite(args.radius)?clamp(args.radius,3,480):undefined,halfWidth:finite(args.halfWidth)?clamp(args.halfWidth,1,100):undefined,points,links,seed:hash(id)^++ordinal});
     return true;
   }
   function paint(c,now,viewport=null) {
@@ -530,12 +576,12 @@ function makeLayer({limit=85}={}) {
     for(let i=queued.length-1;i>=0;i--)if(queued[i].end<=now)queued.splice(i,1);
     for(const e of queued) {
       if(now<e.at)continue;
-      const m=(e.radius??24)+52;
+      const m=(e.radius??24)+52,points=e.points.concat(e.links.flatMap(z=>[[z[0],z[1]],[z[2],z[3]]]));
       if(viewport&&[viewport.x,viewport.y,viewport.span,viewport.high].every(finite)&&(
-        Math.max(e.x,e.ox,...e.points.map(p=>p[0]))+m<viewport.x||
-        Math.min(e.x,e.ox,...e.points.map(p=>p[0]))-m>viewport.x+viewport.span||
-        Math.max(e.y,e.oy,...e.points.map(p=>p[1]))+m<viewport.y||
-        Math.min(e.y,e.oy,...e.points.map(p=>p[1]))-m>viewport.y+viewport.high))continue;
+        Math.max(e.x,e.ox,...points.map(p=>p[0]))+m<viewport.x||
+        Math.min(e.x,e.ox,...points.map(p=>p[0]))-m>viewport.x+viewport.span||
+        Math.max(e.y,e.oy,...points.map(p=>p[1]))+m<viewport.y||
+        Math.min(e.y,e.oy,...points.map(p=>p[1]))-m>viewport.y+viewport.high))continue;
       const d=pick(e.id),v=queued.length>34?Math.min(d.count,6):d.count;
       shot(c,d,{...e,budget:v},clamp((now-e.at)/e.life),e.phase);n++;
     }

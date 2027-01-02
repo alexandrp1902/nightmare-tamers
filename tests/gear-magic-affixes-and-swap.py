@@ -12,7 +12,7 @@ assert all('magicAffixes' not in x for x in data['items'] if x['slot']=='legs')
 clock=[100.]
 g=gm.Game(clock=lambda:clock[0],rng=random.Random(27),db_path=None)
 with g.cond:
- _,j=g.join(dict(school='light',progression=True,skillTreeV3Ui=1,passiveSlotsUi=1,lootUi=1,gearV2Ui=1,gearFxUi=1));token=j['token'];p=g.players[token]
+ _,j=g.join(dict(school='light',progression=True,skillTreeV3Ui=1,darkSkillsRevision=1,passiveSlotsUi=1,lootUi=1,gearV2Ui=1,gearFxUi=1));token=j['token'];p=g.players[token]
  g.select_starter_skills(p,v.roots('light')[:3]);p.update(inventory_ui=True,item_inventory=inv._empty(),dream_wins=['spider-dream'])
  d=gm.DREAMS[0];p.update(x=d['x'],y=d['y']);g.enter(p,100.);r=g.rooms[p['room']]
  block,sight=gm.arena_block(r),gm.arena_sight(r)

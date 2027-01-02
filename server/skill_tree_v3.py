@@ -20,7 +20,7 @@ define(ICE,dict(frost=cfg('target',slow=.25,slowTime=1.4),lash=cfg('target',dama
 define(VOLT,dict(spark=cfg('target',damage=10),jump=cfg('chain',ratios=[1,.65,.4]),snap=cfg('target'),wire=cfg('line',range=250,width=10,falloff=.65),fan=cfg('selfArea',radius=2.4,damage=22),rhythm=cfg('targetTicks',damage=48,duration=1.2,ticks=3),step=cfg('weaponProc',interval=3),rod=cfg('areaTicks',radius=1.8,duration=4),flash=cfg('target'),ring=cfg('pulse',damage=7,interval=2,count=2),cloud=cfg('pulse',damage=9,interval=2.4),storm=cfg('chain',ratios=[1,.8,.65,.55,.45])))
 define(EARTH,dict(flint=cfg('target'),root=cfg('target',damage=15,immobilize=.8),split=cfg('line',range=200,width=20),moss=cfg('selfHeal',quiet=3),wall=cfg('stoneWall',duration=4),thorns=cfg('thornWall',duration=4,damage=16,cap=32),flower=cfg('healAreaTicks',heal=12,duration=4),shift=cfg('line',range=180,width=40,push=1.5),sap=cfg('rotate',interval=1.6,radius=2.8,slow=.2,slowTime=1),tree=cfg('healAreaTicks',radius=2.7,duration=6),meteor=cfg('golem',interval=2.6,radius=4),grove=cfg('grove',duration=5,heal=18)))
 define(LIGHT,dict(palm=cfg('healTarget'),sign=cfg('shieldTarget',duration=3),spark=cfg('target'),thread=cfg('healTargetTicks',heal=28,duration=2),lightness=cfg('bonusHeal'),chime=cfg('cleanse',radius=2.4),seal=cfg('target',delay=.3),wash=cfg('healAreaTicks',heal=19,duration=4),door=cfg('resistArea',duration=3,radius=2.4),ray=cfg('line',range=250,width=18,falloff=.6),presence=cfg('healAura',radius=2.6),well=cfg('healAreaTicks',radius=2.4,duration=5),ward=cfg('shieldArea',radius=2.6,duration=4,cleanse=True),arrow=cfg('target',damage=72),roof=cfg('teamWard',shield=10,interval=8),sun=cfg('area',radius=2.5),spear=cfg('target',delay=.7),harbor=cfg('teamHealBonus',bonusHeal=10),banner=cfg('teamDamage',radius=3)))
-define(DARK,dict(bite=cfg('target',life=.2,lifeCap=5),mark=cfg('target',damage=12,mark=5,markHits=2),slice=cfg('line',range=132,width=18,falloff=.5),black=cfg('target',life=.25,lifeCap=12),pulse=cfg('lowHpDamage'),sticky=cfg('areaTicks',damage=20,duration=3,slow=.35,slowTime=1),dash=cfg('blink',range=2),ring=cfg('selfArea',damage=27,life=.25,lifeCap=12),mirror=cfg('decoy',duration=2.5),price=cfg('target',healthCost=8),hunger=cfg('lifePassive',life=.15,interval=3),draw=cfg('selfArea',radius=2.2,pull=1.8),double=cfg('echo'),heart=cfg('target',life=.3,lifeCap=24),eclipse=cfg('line',range=240,width=20,falloff=.6,slow=.2,slowTime=2),debt=cfg('revive',delay=2,teamCD=60,healthCost=20),silent=cfg('pulse',damage=9,interval=2,count=3),oath=cfg('teamLowHpDamage',bonusDmg=8),feast=cfg('selfArea',radius=2.5,life=.25,lifeCap=24),promise=cfg('teamPromise',shield=14,duration=3,interval=18)))
+define(DARK,dict(bite=cfg('target',life=.2,lifeCap=5),mark=cfg('target',damage=12,mark=5,markHits=2),slice=cfg('line',range=132,width=18,falloff=.5),black=cfg('curseChain',jumpRange=90,falloff=.7,minRatio=.25),pulse=cfg('lowHpDamage'),sticky=cfg('poison',duration=5,ticks=5),stinkbomb=cfg('poisonCloud',radius=1.8,delay=.55,duration=4.5,poisonDuration=5,ticks=5),dash=cfg('blink',range=2),ring=cfg('selfArea',damage=27,life=.25,lifeCap=12),mirror=cfg('decoy',duration=2.5),price=cfg('target',healthCost=8),hunger=cfg('lifePassive',life=.15,interval=3),draw=cfg('selfArea',radius=2.2,pull=1.8),double=cfg('echo'),heart=cfg('target',life=.3,lifeCap=24),eclipse=cfg('line',range=240,width=20,falloff=.6,slow=.2,slowTime=2),debt=cfg('revive',delay=2,teamCD=60,healthCost=20),silent=cfg('pulse',damage=9,interval=2,count=3),oath=cfg('teamLowHpDamage',bonusDmg=8),feast=cfg('selfArea',radius=2.5,life=.25,lifeCap=24),promise=cfg('teamPromise',shield=14,duration=3,interval=18)))
 R['light:raise']=cfg('revive',delay=2,teamCD=60)
 assert set(R)==set(NODES)
 
@@ -105,9 +105,9 @@ def radial(x,y,qx,qy,r):return math.hypot(x-qx,y-qy)<=r
 def _distance(a,b):return math.hypot(a['x']-b['x'],a['y']-b['y'])
 def _unit(dx,dy):
  d=math.hypot(dx,dy);return (dx/d,dy/d) if d>1e-9 else (0.,0.)
-def _mobs(r,p,now,x=None,y=None,radius=180,sight=None):
+def _mobs(r,p,now,x=None,y=None,radius=180,sight=None,exclude=None):
  x=p['x'] if x is None else x;y=p['y'] if y is None else y
- return sorted([m for m in r['mobs'] if m['hp']>0 and now>=m.get('emerge_until',0) and radial(x,y,m['x'],m['y'],radius+mob_hit_pad(m)) and (sight is None or sight(x,y,m['x'],m['y']))],key=lambda m:(math.hypot(m['x']-x,m['y']-y),m['id']))
+ return sorted([m for m in r['mobs'] if m['hp']>0 and (exclude is None or m['id'] not in exclude) and now>=m.get('emerge_until',0) and radial(x,y,m['x'],m['y'],radius+mob_hit_pad(m)) and (sight is None or sight(x,y,m['x'],m['y']))],key=lambda m:(math.hypot(m['x']-x,m['y']-y),m['id']))
 def _peers(g,r,p,x,y,radius):return [q for q in g.members(r) if q['hp']>0 and radial(x,y,q['x'],q['y'],radius)]
 def _vfx_points(targets):
  return [[round(q['x'],2),round(q['y'],2)] for q in targets[:5]]
@@ -212,9 +212,35 @@ def _damage(g,r,p,k,s,targets,now,ratios=None):
  removed=sum(max(0,min(b,b-max(0,m['hp']))) for b,m in zip(before,targets))*HP_UNIT
  if s.get('life') and not s.get('echoScale'):_heal(g,r,p,p,min(removed*s['life'],s.get('lifeCap',0)),now,False)
  if s.get('mark') and targets[0]['hp']>0:targets[0].setdefault('v3_marks',{})[p['id']]=[s['mark']/HP_UNIT,s['markHits']]
- if p.get('v3_echo',0)>0 and not s.get('echoScale') and damage>0 and not s.get('passive'):
+ if p.get('v3_echo',0)>0 and not s.get('noEcho') and not s.get('echoScale') and damage>0 and not s.get('passive'):
   echo=p.pop('v3_echo')/100
   _schedule(r,owner=p['id'],k=k,kind='echo',at=now+.22,ids=[m['id'] for m in targets],ratios=ratios,spec={**s,'echoScale':echo,'slow':0,'freeze':0,'freezeTime':0,'push':0,'pull':0,'life':0,'mark':0})
+
+def _poison(r,p,k,m,now,s,*,refresh=False):
+ # Status is bounded by actual live mob × room member, independent of the
+ # generic 400-event queue. One timer per caster and target for both skills.
+ owner=p['id'];statuses=m.setdefault('v3_poison',{})
+ active=statuses.get(owner)
+ if active and active['end']>now and not refresh:return False
+ duration=s.get('poisonDuration',s['duration'])
+ statuses[owner]=dict(k=k,at=now+1,end=now+duration,spec={**s,'damage':s['damage']/s['ticks'],'noEcho':True})
+ return True
+
+def _tick_poison(g,r,owners,now):
+ for m in list(r['mobs']):
+  statuses=m.get('v3_poison')
+  if not statuses:continue
+  for owner,z in sorted(list(statuses.items())):
+   p=owners.get(owner)
+   if p is None or p['hp']<=0 or m['hp']<=0:
+    statuses.pop(owner,None);continue
+   while z['at']<=now+1e-6 and z['at']<=z['end']+1e-6 and m['hp']>0:
+    _damage(g,r,p,z['k'],z['spec'],[m],now)
+    _visual(r,p,z['k'],m['x'],m['y'],now,[m],phase='tick',radius=18)
+    z['at']+=1
+    if r.get('completed'):return
+   if z['at']>z['end']+1e-6 or m['hp']<=0:statuses.pop(owner,None)
+  if not statuses:m.pop('v3_poison',None)
 
 def cast(g,r,p,k,data,now):
  from game import arena_bounds,arena_block,arena_sight,number
@@ -222,9 +248,33 @@ def cast(g,r,p,k,data,now):
  if not allowed(p['side'],k) or not rank(p,k) or NODES[k]['passive'] or k not in p['deck'] or p['hp']<=0 or p['cd'].get(k,0)>now:return False
  s=effective_stats(p,k,rank(p,k),r);mode=s['mode'];B=arena_bounds(r);sight=arena_sight(r);block=arena_block(r);vfx_origin=(p['x'],p['y'])
  proj_sight=lambda ax,ay,bx,by:sight(ax,ay,bx,by,sustained.projectile_walls(r))
- x=number(data,'x',B['l']-800,B['r']+800,p['x']);y=number(data,'y',B['u']-800,B['d']+800,p['y']);d=math.hypot(x-p['x'],y-p['y']);targets=[];radius=s.get('radius',1.8*s['_radiusFactor'])*METRE
+ x=number(data,'x',B['l']-800,B['r']+800,p['x']);y=number(data,'y',B['u']-800,B['d']+800,p['y']);d=math.hypot(x-p['x'],y-p['y']);targets=[];links=[];radius=s.get('radius',1.8*s['_radiusFactor'])*METRE
  if s.get('healthCost',0)>=p['hp']:return False
- if mode in ('target','chain','targetTicks'):
+ if mode in ('curseChain','poison'):
+  available=_mobs(r,p,now,radius=180*s['_rangeFactor'],sight=proj_sight)
+  if not available:return False
+  m=available[0] if mode=='curseChain' else next((m for m in available if m['id']==data.get('target')),available[0])
+  targets=[m];x,y=m['x'],m['y']
+  if mode=='curseChain':
+   # BFS visits every eligible connected target once, with deterministic nearest/id order.
+   seen={m['id']};depths=[0];jump=s['jumpRange']*s['_radiusFactor'];links=[(p['x'],p['y'],x,y)]
+   for parent,depth in zip(targets,depths):
+    for q in _mobs(r,p,now,parent['x'],parent['y'],jump,proj_sight,seen):
+     if q['id'] in seen:continue
+     seen.add(q['id']);targets.append(q);depths.append(depth+1);links.append((parent['x'],parent['y'],q['x'],q['y']))
+   _damage(g,r,p,k,s,targets,now,[max(s['minRatio'],s['falloff']**d) for d in depths])
+  else:
+   # One independent schedule per caster/target. Already landed poison follows its target.
+   echo=p.get('v3_echo',0)/100
+   if not _poison(r,p,k,m,now,{**s,'damage':s['damage']*(1+echo)},refresh=True):return False
+   if echo:p.pop('v3_echo',None)
+ elif mode=='poisonCloud':
+  if d>192*s['_rangeFactor'] or not proj_sight(p['x'],p['y'],x,y):return False
+  echo=p.get('v3_echo',0)/100
+  land=now+s['delay']
+  if not _schedule(r,owner=p['id'],k=k,kind='poisonCloud',at=land,end=land+s['duration'],interval=.1,x=x,y=y,radius=radius,born=land,spec={**s,'damage':s['damage']*(1+echo),'noEcho':True},hit=set(),landed=False):return False
+  if echo:p.pop('v3_echo',None)
+ elif mode in ('target','chain','targetTicks'):
   available=_mobs(r,p,now,radius=180*s['_rangeFactor'],sight=proj_sight)
   if not available:return False
   m=next((m for m in available if m['id']==data.get('target')),available[0]);targets=[m];x,y=m['x'],m['y']
@@ -300,7 +350,7 @@ def cast(g,r,p,k,data,now):
  else:raise AssertionError('unhandled active V3 mode '+mode)
  p['hp']-=s.get('healthCost',0);p['cd'][k]=now+s['cd']
  vfx_life=s.get('delay',.24 if mode=='targetTicks' else 0)
- _effect(g,r,p,k,x,y,now,targets,radius=radius,vfxOrigin=vfx_origin,vfxPhase='charge' if vfx_life else 'cast',vfxLife=vfx_life or None,vfxHalfWidth=s.get('width'))
+ _effect(g,r,p,k,x,y,now,targets,radius=radius,vfxOrigin=vfx_origin,vfxPhase='charge' if vfx_life else 'cast',vfxLife=vfx_life or None,vfxHalfWidth=s.get('width'),**({'vfxLinks':links} if links else {}))
  return True
 
 def damage_context(g,r,p):
@@ -421,13 +471,17 @@ def tick(g,r,live,now,dt):
    elif mode in ('trail','iceTrail') and math.hypot(p.get('vx',0),p.get('vy',0))>5:
     _schedule(r,owner=p['id'],k=k,kind=mode,born=now,at=now,end=now+s.get('duration',s.get('trailTime',2.5)),interval=.2,x=p['x'],y=p['y'],radius=16*s['_radiusFactor'],spec=s,hit=set())
  if r.get('completed'):return
+ _tick_poison(g,r,owners,now)
+ if r.get('completed'):return
  events=r.get('skillv3_events',[]);r['skillv3_events']=[]
  for z in events:
   p=owners.get(z['owner']);k=z['k'];s=z['spec'];kind=z['kind']
   if p is None or (NODES[k]['passive'] and not passive_rank(p,k)):continue
   if z['at']>now:r['skillv3_events'].append(z);continue
   if kind in ('damage','echo','burn'):
-   targets=[m for i in z['ids'] for m in r['mobs'] if m['id']==i and m['hp']>0];_damage(g,r,p,k,s,targets,now,z.get('ratios'))
+   targets=[m for i in z['ids'] for m in r['mobs'] if m['id']==i and m['hp']>0];ratios=z.get('ratios')
+   if k=='dark:black' and ratios:ratios=[ratios[z['ids'].index(m['id'])] for m in targets]
+   _damage(g,r,p,k,s,targets,now,ratios)
    for m in targets[:5]:_visual(r,p,'dark:double' if kind=='echo' else k,m['x'],m['y'],now,[m])
   elif kind=='areaTicks':
    targets=_mobs(r,p,now,z['x'],z['y'],z['radius'],sight);last=z['at']+z.get('interval',1)>z['end'];_damage(g,r,p,k,{**s,'freeze':s.get('freeze',0) if last else 0},targets,now)
@@ -449,6 +503,14 @@ def tick(g,r,live,now,dt):
      if m not in targets:targets.append(m)
    _damage(g,r,p,k,s,targets,now)
    for x,y in z['points']:_visual(r,p,k,x,y,now,radius=z['radius'])
+  elif kind=='poisonCloud':
+   if now>z['end']+1e-6:continue
+   if not z['landed']:
+    z['landed']=True;_visual(r,p,k,z['x'],z['y'],now,phase='impact',radius=z['radius'])
+   for m in _mobs(r,p,now,z['x'],z['y'],z['radius'],sight):
+    if m['id'] in z['hit']:continue
+    z['hit'].add(m['id'])
+    if _poison(r,p,k,m,now,s):_visual(r,p,k,m['x'],m['y'],now,[m],phase='tick',radius=18)
   elif kind=='burnTicks':
    targets=[m for m in r['mobs'] if m['id'] in z['ids'] and m['hp']>0];_damage(g,r,p,k,s,targets,now)
    for m in targets[:5]:_visual(r,p,k,m['x'],m['y'],now,[m],phase='tick')
@@ -478,8 +540,18 @@ def zones(r,now):
  for z in r.get('skillv3_events',[]):
   if z['kind'] in ('trail','iceTrail','firewall','areaTicks','healAreaTicks'):
    result.append(dict(kind=z['kind'],skill=z['k'],owner=z['owner'],x=z['x'],y=z['y'],radius=z['radius'],end=z['end']-r['start'],**({'dx':bool(z['dx'])} if z['kind']=='firewall' else {'start':z.get('born',z['end']-z['spec'].get('trailTime',2.5))-r['start']} if z['kind']=='iceTrail' else {})))
+  elif z['kind']=='poisonCloud' and z['born']<=now<z['end']:
+   result.append(dict(kind='poisonCloud',skill=z['k'],owner=z['owner'],x=z['x'],y=z['y'],radius=z['radius'],end=z['end']-r['start']))
   elif z['kind']=='meteors':
    for x,y in z['points']:result.append(dict(kind='meteorWarning',skill=z['k'],owner=z['owner'],x=x,y=y,radius=z['radius'],end=z['at']-r['start']))
+ # Authoritative per-mob status snapshot survives reconnect and never inherits
+ # five-point visual packet truncation. Merge only visuals across casters.
+ for m in r['mobs']:
+  if m['hp']<=0:continue
+  statuses=[(owner,z) for owner,z in m.get('v3_poison',{}).items() if z['end']>now]
+  if statuses:
+   owner,z=max(statuses,key=lambda pair:(pair[1]['end'],-pair[0]))
+   result.append(dict(kind='poison',skill=z['k'],owner=owner,mob=m['id'],x=m['x'],y=m['y'],radius=18,end=z['end']-r['start']))
  for q in r.get('v3_decoys',()):
   if q['end']>now:result.append(dict(kind='decoy',skill='dark:mirror',owner=q['owner'],x=q['x'],y=q['y'],radius=24,end=q['end']-r['start']))
  return result

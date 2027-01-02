@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as d:
  with g.cond:
   for cid in (a,b,c):
    status,_=g.join(dict(profileKey=key,characterId=cid));assert status==409
-   status,j=g.join(dict(profileKey=key,characterId=cid,skillTreeV3Ui=1));assert status==200 and j['skillTreeVersion']==3
+   status,j=g.join(dict(profileKey=key,characterId=cid,skillTreeV3Ui=1,darkSkillsRevision=1));assert status==200 and j['skillTreeVersion']==3
   _,p=g.profile(dict(profileKey=key));assert len(p['characters'])==3
   g.profiles.conn.close()
  with sqlite3.connect(backup) as x:assert x.execute('select count(*) from skill_migrations').fetchone()[0]==1;assert x.execute('pragma integrity_check').fetchone()[0]=='ok'

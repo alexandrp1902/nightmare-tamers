@@ -23,7 +23,7 @@ assert all(abs(b-a*.76)<1e-8 for a,b in zip(old[0][0][2],new[0][0][2]))
 clock=[100.]
 game=g.Game(clock=lambda:clock[0],rng=random.Random(42),db_path=None)
 with game.cond:
- _,j=game.join(dict(school='light',progression=True,skillTreeV3Ui=1,passiveSlotsUi=1))
+ _,j=game.join(dict(school='light',progression=True,skillTreeV3Ui=1,darkSkillsRevision=1,passiveSlotsUi=1))
  assert j['starterChoice'] and j['skillPoints']==3 and j['slots']==[None]*4
  assert j['passiveSlotsFromStart'] is True
  p=game.players[j['token']];roots=v.roots('light')[:4];game.select_starter_skills(p,roots[:3])
@@ -47,11 +47,11 @@ with tempfile.TemporaryDirectory() as d:
  with game.cond:
   _,prof=game.profile({});key=prof['profileKey']
   def create(name):
-   code,x=game.create_character(dict(name=name,school='light',profileKey=key,skillTreeV3Ui=1,starterUi=1))
+   code,x=game.create_character(dict(name=name,school='light',profileKey=key,skillTreeV3Ui=1,darkSkillsRevision=1,starterUi=1))
    assert code==201
    return x['character']['id']
   def connect(cid):
-   code,j=game.join(dict(profileKey=key,characterId=cid,skillTreeV3Ui=1,passiveSlotsUi=1,inventoryUi=1));assert code==200
+   code,j=game.join(dict(profileKey=key,characterId=cid,skillTreeV3Ui=1,darkSkillsRevision=1,passiveSlotsUi=1,inventoryUi=1));assert code==200
    return game.players[j['token']]
   def row(cid): return conn.execute('select contents from character_inventory where character_id=?',(cid,)).fetchone()
   conn=game.profiles.conn

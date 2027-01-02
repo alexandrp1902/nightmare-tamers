@@ -421,14 +421,14 @@ header{grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto auto auto}
 <script src="./nightmare-sfx.js?v=3" defer></script>
 <script src="./nightmare-audio.js?v=4" defer></script>
 <style id="skill-tree-v3-style">#treeScroll{overflow-anchor:none}.talent-details.v3-detail-card{position:relative}.talent-details.v3-detail-card>h3{padding-right:44px;min-height:36px}.v3-detail-close{position:absolute;right:4px;top:4px;width:44px;height:44px;border:1px solid #7777a2;border-radius:10px;background:#30395e;color:#fff;font-size:28px;line-height:1;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}.v3-detail-close:focus-visible{outline:2px solid #fff;outline-offset:2px}.v3-tree-scroll{overflow-x:auto;max-width:100%;padding-bottom:8px}.v3-tree-grid{position:relative;display:grid;grid-template-columns:repeat(var(--v3-cols),minmax(84px,1fr));grid-template-rows:repeat(var(--v3-rows),minmax(105px,auto));gap:22px 5px;min-width:calc(var(--v3-cols)*89px);padding:5px}.v3-tree-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.v3-talent{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:space-between;text-align:center;gap:5px;border:1px solid #79718a;border-radius:8px;padding:6px;color:#faf6ff;background:#29243c;white-space:normal;min-width:0;font-size:12px}.v3-talent.locked{background:#282337b0;opacity:.77}.v3-talent.selected{border-color:var(--v3-tone);box-shadow:0 0 0 1px var(--v3-tone)}.v3-cardstats{border-top:1px solid #666075;padding-top:4px;font-size:11px}.v3-rank-table{display:flex;flex-wrap:wrap;gap:6px}.v3-rank-table span{padding:5px 9px;border:1px solid #665b79;border-radius:6px}.v3-rank-table .active{border-color:var(--tone);color:var(--tone)}.v3-radii{display:flex;align-items:center;gap:12px}.v3-radii svg{width:90px;height:90px}.v3-passive-list{display:flex;flex-wrap:wrap;gap:4px}</style>
-<script src="./skill-tree-v3-data.js"></script>
-<script src="./skill-tree-v3-rules.js"></script>
+<script src="./skill-tree-v3-data.js?v=dark-curse-poison-1"></script>
+<script src="./skill-tree-v3-rules.js?v=dark-curse-poison-1"></script>
 <script src="./passive-balance-v1.js"></script>
 <script src="./difficulty-candidate-v1.js?v=t1-20270101-3"></script>
-<script src="./skill-tree-v3-runtime.js?v=passive-slots-v1"></script>
+<script src="./skill-tree-v3-runtime.js?v=dark-curse-poison-1"></script>
 <script src="./skill-tree-v3-vfx-atlas.js?v=natural-1"></script>
-<script src="./skill-tree-v3-vfx.js?v=shadow-impact-1"></script>
-<script src="./skill-tree-v3-solo.js?v=unified-3"></script>
+<script src="./skill-tree-v3-vfx.js?v=dark-curse-poison-1"></script>
+<script src="./skill-tree-v3-solo.js?v=dark-curse-poison-1"></script>
 <script src="./avatar-appearance-v2.js?v=2"></script>
 <script>
 'use strict';
@@ -1044,7 +1044,7 @@ function gameplayAudio(now){
 document.addEventListener('DOMContentLoaded',()=>globalThis.NightmareAudio?.attach($('sound'),$('homeSound')));
 
 function hit(m,damage,knock=0){if(emergeProgress(m)<1)return;m.hp-=damage;m.flash=t+.15;if(knock&&!m.boss){let a=Math.atan2(m.y-player.y,m.x-player.x);moveWorld(m,Math.cos(a)*knock,Math.sin(a)*knock,mobBodyRadius(m))}if(m.hp<=0&&!m.gone){m.gone=true;kills++;if(progression)essence.push({x:m.x,y:m.y,ready:t+.42});fx.push({kind:'pop',x:m.x,y:m.y,end:t+.45});if(kills%10===0)drops.push({x:m.x,y:m.y,end:t+16});if(target===m.id)target=null}}
-function fire(k,q){if(player.hp<=0||(cd[k]||0)>t||V3?.nodes[k]?.passive)return;if(!net&&V3?.nodes[k]){globalThis.NightmareSkillV3Solo.cast(k,q);return;}if(net){if(player.hp>0&&twilight){const enemyId=target!=null&&mobs.some(m=>m.id===target&&!m.gone&&m.hp>0)?target:null;if(enemyId==null)target=null;const revive=catalog[k]?.mode==='reviveTarget';if(revive&&!(net.peers?.get(allyTarget)?.hp<=0)){cast=k;hint('Выбери павшего союзника рядом');return}if(networkAction('cast',{spell:k,x:q.x,y:q.y,target:enemyId,ally:allyTarget})&&revive)cast='';aim=null;}return;}const spellStart=k==='glacier'?activateSnowstorm(q):activateSustained(k,q),upgraded=spellStart===null?newMagic(k,q):spellStart,extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){spellSound(k);cd[k]=t+cooldown(k);if(!catalog[k]?.lifesteal)tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59+mobHitPad(m)&&sight(q.x,q.y,m.x,m.y)){slowEnemy(m,k);if(k==='ice')hit(m,spellDirectDamage(k));}aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
+function fire(k,q){if(player.hp<=0||(cd[k]||0)>t||V3?.nodes[k]?.passive)return;if(!net&&V3?.nodes[k]){globalThis.NightmareSkillV3Solo.cast(k,q);return;}if(net){if(player.hp>0&&twilight){if(['dark:black','dark:sticky','dark:stinkbomb'].includes(k)&&net.s?.darkSkillsRevision!==1){hint('Новые навыки Тьмы ещё обновляются на сервере');return}const enemyId=target!=null&&mobs.some(m=>m.id===target&&!m.gone&&m.hp>0)?target:null;if(enemyId==null)target=null;const revive=catalog[k]?.mode==='reviveTarget';if(revive&&!(net.peers?.get(allyTarget)?.hp<=0)){cast=k;hint('Выбери павшего союзника рядом');return}if(networkAction('cast',{spell:k,x:q.x,y:q.y,target:enemyId,ally:allyTarget,darkSkillsRevision:1})&&revive)cast='';aim=null;}return;}const spellStart=k==='glacier'?activateSnowstorm(q):activateSustained(k,q),upgraded=spellStart===null?newMagic(k,q):spellStart,extra=upgraded===null?advancedCast(k,q):upgraded;if(extra===false)return;if(extra===true){spellSound(k);cd[k]=t+cooldown(k);if(!catalog[k]?.lifesteal)tipUntil=0;aim=null;mobs=mobs.filter(m=>!m.gone);return}if(k==='ice'||k==='earth'){if(dist(q.x,q.y,player.x,player.y)>160){hint('Слишком далеко. Коснись ближе');return}marks.push({x:q.x,y:q.y,r:59,earth:k==='earth',born:t,end:t+(k==='earth'?5:4)+bonus(k)});for(const m of mobs)if(dist(m.x,m.y,q.x,q.y)<59+mobHitPad(m)&&sight(q.x,q.y,m.x,m.y)){slowEnemy(m,k);if(k==='ice')hit(m,spellDirectDamage(k));}aura(q.x,q.y,k==='ice'?'#9ae7ff':'#b8e889',59);sparkBurst(q.x,q.y,k==='ice'?'#c5f6ff':'#c3ee9c',18,58)}
 if(['ray','shadow','fire','frostline','voltline'].includes(k)){const len=dist(q.x,q.y,player.x,player.y);if(len<10){hint('Покажи направление чуть дальше');return}const dx=(q.x-player.x)/len,dy=(q.y-player.y)/len,[ex,ey]=spellBeamEnd(player.x,player.y,dx,dy,250);if(k==='ray'||k==='shadow')fx.push({kind:'ray',color:k==='shadow'?'#c084fa':'#fff0a8',x:player.x,y:player.y,ex,ey,end:t+.32});elementalBeam(k,player.x,player.y,ex,ey);for(const m of mobs){const x=m.x-player.x,y=m.y-player.y;if(x*dx+y*dy>=-mobHitPad(m)&&x*dx+y*dy<=250+mobHitPad(m)&&Math.abs(x*dy-y*dx)<(m.boss?34:21)+mobHitPad(m)&&combatSight(player.x,player.y,m.x,m.y)){if(k==='frostline')slowEnemy(m,k);hit(m,spellDirectDamage(k));sparkBurst(m.x,m.y,spellText[k][2],6,22)}sparkBurst(player.x,player.y,spellText[k][2],8,21)}}
 if(k==='wave'||k==='mist'){fx.push({kind:'wave',color:k==='mist'?'#ddabff':'#ffdc9f',x:player.x,y:player.y,end:t+.45});for(const m of mobs)if(dist(m.x,m.y,player.x,player.y)<95+mobHitPad(m))hit(m,spellDirectDamage(k),38)}
 if(k==='shield'||k==='veil'){shield=t+3.5+bonus(k)*1.4;aura(player.x,player.y,spellText[k][2],35);sparkBurst(player.x,player.y,spellText[k][2],14,33)}
@@ -3609,7 +3609,7 @@ function purchase(k,field='power'){
  if(starterPending())return false;
  if(v3Mode()&&(field!=='power'||!V3.permitted(mage,k)))return false;
  if(!skillMenuAllowed()||!treeOpen||skillPoints<1||!canStudy(k)||level<(catalog[k].minLevel||1)||a.power+a.haste>=5||!['power','haste'].includes(field)||!a.power&&field==='haste'||!catalog[k].requires.every(p=>allocation(p).power))return false;
- if(net){if(net.q||net.training)return false;net.training=networkAction('upgrade',{spell:k,upgrade:field});return net.training;}
+ if(net){if(['dark:black','dark:sticky','dark:stinkbomb'].includes(k)&&net.s?.darkSkillsRevision!==1){hint('Новые навыки Тьмы ещё обновляются на сервере');return false}if(net.q||net.training)return false;net.training=networkAction('upgrade',{spell:k,upgrade:field});return net.training;}
  ranks[k]={...a,[field]:a[field]+1};skillPoints--;
  if(!a.power&&!catalog[k].passive&&learnedSlots.slice(0,v3SlotLimit()).includes(null)){learnedSlots[learnedSlots.indexOf(null)]=k;slots=[...learnedSlots];bindSlots()}
  return true;
@@ -3950,7 +3950,19 @@ function apiRoot(){
  try{const u=new URL(raw);if(!u.username&&!u.password&&u.pathname==='/'&&(u.protocol==='https:'||u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname)))return u.origin;}catch(_){}
  return API_DEFAULT;
 }
+async function requireDarkRevision(api){
+ const abort=new AbortController(),id=setTimeout(()=>abort.abort(),3500);
+ try{
+  const res=await fetch(api+'/api/health',{method:'GET',cache:'no-store',signal:abort.signal});
+  const health=res.ok?await res.json():null;
+  if(health?.darkSkillsRevision!==1)throw Object.assign(new Error('Server update pending'),{status:409,code:'server_update_pending'});
+ }finally{clearTimeout(id)}
+}
 async function apiPost(api,path,body,keepalive=false){
+ // Fail closed before any online profile/account/join POST against an older
+ // server; offline gameplay never calls this transport. Established revision-1
+ // battle sessions use the normal authenticated step path.
+ if(path!=='step')await requireDarkRevision(api);
  const abort=new AbortController(), id=setTimeout(()=>abort.abort(),3500);
  try{
   const payload=JSON.stringify(body), request=type=>fetch(api+'/api/'+path,{method:'POST',headers:{'Content-Type':type},body:payload,signal:abort.signal,keepalive});
@@ -3975,7 +3987,7 @@ function refreshProfileState(p){
 }
 function profileStatus(msg){$('rosterStatus').textContent=msg}
 function profileError(e){
- const messages={username:'Логин: 3–24 буквы, цифры, точки, дефисы или подчёркивания.',password:'Пароль должен содержать от 8 до 128 символов.',credentials:'Неверный логин или пароль.',username_taken:'Этот логин уже занят. Выбери другой или войди.',profile_linked:'Этот профиль уже привязан к аккаунту. Войди по логину и паролю.',profile_active:'Сначала выйди этим героем из игры на другом устройстве.',merge_conflict:'Не удалось объединить героев: совпадают имена или суммарно больше шести героев. Гостевой профиль не изменился.',rate:'Слишком много попыток. Подожди минуту.',name_taken:'Уже есть герой с таким именем.',name:'Нужен псевдоним: 1–24 буквы или цифры. Можно пробел и дефис.',character_limit:'Уже создано шесть героев.',profile:'Код профиля не найден. Проверь, что он скопирован целиком.',character:'Герой больше не найден.',character_active:'Этот герой уже в игре. Можно продолжить здесь.',full:'Город заполнен. Попробуй чуть позже.'};
+ const messages={server_update_pending:'Сервер обновляется. Попробуй чуть позже. Твой прогресс не изменён.',username:'Логин: 3–24 буквы, цифры, точки, дефисы или подчёркивания.',password:'Пароль должен содержать от 8 до 128 символов.',credentials:'Неверный логин или пароль.',username_taken:'Этот логин уже занят. Выбери другой или войди.',profile_linked:'Этот профиль уже привязан к аккаунту. Войди по логину и паролю.',profile_active:'Сначала выйди этим героем из игры на другом устройстве.',merge_conflict:'Не удалось объединить героев: совпадают имена или суммарно больше шести героев. Гостевой профиль не изменился.',rate:'Слишком много попыток. Подожди минуту.',name_taken:'Уже есть герой с таким именем.',name:'Нужен псевдоним: 1–24 буквы или цифры. Можно пробел и дефис.',character_limit:'Уже создано шесть героев.',profile:'Код профиля не найден. Проверь, что он скопирован целиком.',character:'Герой больше не найден.',character_active:'Этот герой уже в игре. Можно продолжить здесь.',full:'Город заполнен. Попробуй чуть позже.'};
  return messages[e.code]||(e.status===503?'Сохранения временно недоступны. Попробуй позже.':'Не удалось связаться с сервером. Попробуй ещё раз.');
 }
 let accountMode='login';
@@ -4134,7 +4146,7 @@ async function onlineJoin(hero=null,resume=false){
  report('Подключаемся к городу…');
  const api=apiRoot(), side=hero?.school||mageSide(), look=characterLook(hero?.look||creation);
  try{
-  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,reconnectUi:1,hazardUi:1,rangedUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,extendedBossUi:1,approvedArtUi:1,skillTreeV3Ui:V3?1:0,passiveSlotsUi:1,expansionUi:1,schoolUi:1,townUi:holidayTownLayout()?.version||0,gearV2Ui:1}:{school:side,look,progression:true,hazardUi:1,rangedUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,extendedBossUi:1,approvedArtUi:1,skillTreeV3Ui:V3?1:0,passiveSlotsUi:1,expansionUi:1,schoolUi:1,townUi:holidayTownLayout()?.version||0,gearV2Ui:1,slots:sets[side].filter(k=>!catalog[k].mode)};
+  const body=hero?{profileKey:savedProfile.profileKey,characterId:hero.id,resume,reconnectUi:1,hazardUi:1,rangedUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,extendedBossUi:1,approvedArtUi:1,skillTreeV3Ui:V3?1:0,darkSkillsRevision:1,passiveSlotsUi:1,expansionUi:1,schoolUi:1,townUi:holidayTownLayout()?.version||0,gearV2Ui:1}:{school:side,look,progression:true,hazardUi:1,rangedUi:1,inventoryUi:1,rewardUi:1,pauseUi:1,lootUi:1,gearFxUi:1,dragonUi:1,bossUi:1,extendedBossUi:1,approvedArtUi:1,skillTreeV3Ui:V3?1:0,darkSkillsRevision:1,passiveSlotsUi:1,expansionUi:1,schoolUi:1,townUi:holidayTownLayout()?.version||0,gearV2Ui:1,slots:sets[side].filter(k=>!catalog[k].mode)};
   const s=await apiPost(api,'join',body);
   if(mode!==expected){
    // Leaving a roster while the request is in flight must not destroy a resumed battle.
@@ -4321,6 +4333,7 @@ function applySnapshot(s,received=performance.now(),rtt=0){
  if(s.message==='save_failed')hint('Не удалось сохранить изменение. Попробуй ещё раз.',3);
  const reviveHint={revive_invalid:'Выбери павшего союзника поблизости, без преград',revive_wait:'Этого союзника недавно воскрешали',revive_cost:'Нужно больше 12 своего здоровья',revived:'Тебя вернули в бой!'};
  if(reviveHint[s.message])hint(reviveHint[s.message],2.2);
+ if(s.message==='dark_skills_update_required')hint('Обнови страницу для новых навыков Тьмы',4);
  if(s.message==='trainingDenied')hint('Этот навык пока недоступен',1.4);
  if(s.message==='passive_swap_wait'){const msg='Смена пассивок через '+Math.ceil(s.passiveSwapWait||0)+' с';hint(msg,2);if(treeOpen)$('treeStatus').textContent=msg;}
   if(s.message==='outside')hint('Зайди чуть глубже в круг',1.4);
