@@ -136,13 +136,14 @@ function zig(c,x0,y0,x1,y1,ink,w,seed,amp=5,steps=7) {
   c.lineTo(x1,y1);c.strokeStyle=ink;c.lineWidth=w;c.stroke();
 }
 // Transparent, hand-authored, ten-frame raster VFX. No warning ornament.
-const sheets = root.NightmareVfxRasterSheets || {}, images = new Map();
+const darkSheets=root.NightmareDarkVfxRasterSheets||{};
+const sheets={...(root.NightmareVfxRasterSheets||{}),...darkSheets},images=new Map();
 const weatherSprites = new Set(['roots','snowfall','blizzard','rain','cloudbolt','tornado','vines','wallflame','blossoms','healtree','granitefissure','slateshift','cobble','stoneburst','iceground']);
 const weatherFields = Object.freeze({'ice:mist':'snowfall','ice:blizzard':'blizzard','volt:rod':'rain'});
 const pendingWeatherDecode = [];
 if(typeof root.Image === 'function')for(const [key,s] of Object.entries(sheets)){
  try{
-  const img=new root.Image(), weather=weatherSprites.has(key);
+  const img=new root.Image(), weather=weatherSprites.has(key)||Object.hasOwn(darkSheets,key);
   if(weather&&'decoding' in img)img.decoding='async';
   img.src=s.src;images.set(key,img);
   if(weather&&typeof img.decode==='function')pendingWeatherDecode.push(img);
@@ -156,21 +157,10 @@ function scheduleWeatherDecode(){
  else if(typeof root.setTimeout==='function')root.setTimeout(one,32);
 }
 scheduleWeatherDecode();
-let tintedSmoke=null;
-function greenSmoke(){
- if(tintedSmoke)return tintedSmoke;
- const src=images.get('smoke'),meta=sheets.smoke;
- if(!src||!meta||!src.complete||!src.naturalWidth||!root.document?.createElement)return null;
- try{
-  const canvas=root.document.createElement('canvas');canvas.width=src.naturalWidth;canvas.height=src.naturalHeight;
-  const c=canvas.getContext('2d');c.drawImage(src,0,0);c.globalCompositeOperation='source-in';c.fillStyle='#a1d64e';c.fillRect(0,0,canvas.width,canvas.height);tintedSmoke=canvas;return canvas;
- }catch{return null}
-}
 function raster(c,kind,x,y,w,h,time,angle=0,opacity=1) {
  if(![x,y,w,h,time,angle,opacity].every(finite)||w<=0||h<=0||opacity<=0)return;
  c.save();c.translate(x,y);c.rotate(angle);alpha(c,opacity);
- const tint=kind==='greenSmoke'?greenSmoke():null;
-  const s=tint?sheets.smoke:sheets[kind==='greenSmoke'?'poison':kind],img=tint||images.get(kind==='greenSmoke'?'poison':kind),frame=s?((Math.floor(Math.max(0,time)*12)%s.frames+s.frames)%s.frames):0;
+ const s=sheets[kind],img=images.get(kind),frame=s?((Math.floor(Math.max(0,time)*12)%s.frames+s.frames)%s.frames):0;
  let ready=img&&(img.complete===undefined||img.complete||img.width>0);
  if(s&&ready&&typeof c.drawImage==='function'){
   try{c.drawImage(img,(frame%s.cols)*s.w,Math.floor(frame/s.cols)*s.h,s.w,s.h,-w/2,-h/2,w,h);c.restore();return;}catch{}
@@ -362,44 +352,62 @@ function shadowField(c,d,r,now,quality){
   for(let i=0;i<3;i++){const x=(i-1)*r*.23;shadowRibbon(c,[[x-3,r*.20],[x+Math.sin(now*2+i)*4,-r*.18],[x-2,-r*.52]],ink,pale,2.2,.56);}
  }else shadowSwirl(c,d,0,0,r*.92,p,3,d.id==='dark:sticky');
 }
-function greenPoison(c,x,y,r,t,opacity=1,field=false){
- const n=field?7:3;
- c.save();alpha(c,opacity);
- for(let i=0;i<n;i++){
-  const a=i*TAU/n+t*.65,dist=r*(field?.43:.18),w=r*(field?1.3:1.85);
-  raster(c,'greenSmoke',x+Math.cos(a)*dist,y+Math.sin(a)*dist-r*.15,w,w*.88,t+i*.12,a*.22,field?.85:.95);
- }
- const g=c.createRadialGradient?.(x,y,0,x,y,r*.88);
- if(g?.addColorStop){g.addColorStop(0,'#a7ff4655');g.addColorStop(.45,'#82c52d44');g.addColorStop(1,'#79b62b00');disk(c,x,y,r*.88,g)}
- c.restore();
+// Generated dark raster bank. No shape/gradient/stroke fallback for these three
+// skills: on a loading frame, wait for the authored atlas rather than draw UI.
+const authoredDarkIds=new Set(['dark:black','dark:sticky','dark:stinkbomb']);
+function darkMediaLoaded(){
+ return Object.fromEntries(Object.entries(darkSheets).map(([k,s])=>{
+  const img=images.get(k);return [k,!!(img?.complete&&img.naturalWidth===s.cols*s.w&&img.naturalHeight===Math.ceil(s.frames/s.cols)*s.h)];
+ }));
+}
+function authoredDarkFrame(c,key,x,y,w,h,frame,angle=0,opacity=1){
+ const s=darkSheets[key],img=images.get(key);
+ if(!s||!img?.complete||img.naturalWidth!==s.cols*s.w||img.naturalHeight!==Math.ceil(s.frames/s.cols)*s.h||![x,y,w,h,frame,angle,opacity].every(finite)||w<=0||h<=0||opacity<=0)return false;
+ const f=clamp(Math.floor(frame),0,s.frames-1);
+ c.save();c.translate(x,y);c.rotate(angle);alpha(c,clamp(opacity));
+ try{c.drawImage(img,(f%s.cols)*s.w,Math.floor(f/s.cols)*s.h,s.w,s.h,-w/2,-h/2,w,h);return true;}catch{return false;}finally{c.restore();}
+}
+const darkF=p=>clamp(p)*11.999;
+function poisonWisp(c,x,y,r,now,opacity=1,frame=null){
+ const phase=frame??(3+(now*8+noise(Math.round(x*31+y),41)*6)%6);
+ // Keep the infected victim visible; the plume follows the current mob position.
+ authoredDarkFrame(c,'poisonWisp',x,y-r*.75,r*2.24,r*2.82,phase,0,opacity);
+}
+function poisonCloudRaster(c,x,y,r,now,end){
+ const age=finite(end)?4.5-(end-now):1,remain=finite(end)?end-now:4.5;
+ const phase=age<.4?clamp(age/.4)*3:remain<.45?9+clamp(1-remain/.45)*2.999:3+((now*8)%6);
+ // Natural transparent silhouette, not a painted ground disc.
+ authoredDarkFrame(c,'poisonCloud',x,y-r*.05,r*2.05,r*1.79,phase,0,.94);
+}
+function authoredDarkShot(c,d,e,p,radius){
+ if(!authoredDarkIds.has(d.id))return false;
+ const {id}=d,{x,y,ox,oy}=e,dx=x-ox,dy=y-oy,fade=Math.max(.12,(1-p)**.4);
+ if(id==='dark:black'){
+  if(e.phase==='cast'){
+   // Exact server/solo BFS edges, each a full animated organic smoky sprite.
+   const links=e.links.length?e.links:[[ox,oy,x,y]];
+   for(const [ax,ay,bx,by] of links){
+    const lx=bx-ax,ly=by-ay,L=Math.hypot(lx,ly),angle=Math.atan2(ly,lx);
+    if(L>1)authoredDarkFrame(c,'curseArc',(ax+bx)*.5,(ay+by)*.5-9,L+17,Math.min(42,Math.max(27,L*.41)),darkF(p),angle,fade);
+    authoredDarkFrame(c,'curseArc',bx,by-9,29,28,darkF(p),angle+.7,fade*.8);
+   }
+  }else authoredDarkFrame(c,'curseArc',x,y-9,32,26,darkF(p),.4,fade);
+ }else if(id==='dark:stinkbomb'&&e.phase==='charge'){
+  const u=p,px=ox+dx*u,py=oy+dy*u-Math.sin(u*Math.PI)*35;
+  // Illustrated flask tumbles on the existing ballistic visual path.
+  for(let i=3;i>=1;i--){const f=Math.max(0,u-i*.07);poisonWisp(c,ox+dx*f,oy+dy*f-Math.sin(f*Math.PI)*35-7,9,p,.42-i*.07,3+i);}
+  authoredDarkFrame(c,'stinkFlask',px,py-7,42,42,darkF(p),0,.99);
+ }else if(id==='dark:stinkbomb'&&e.phase==='impact'&&radius>25){
+  authoredDarkFrame(c,'poisonCloud',x,y-4,radius*1.75,radius*1.40,darkF(p),0,fade*.52);
+ }else poisonWisp(c,x,y,Math.max(17,Math.min(24,radius)),p,fade,darkF(p));
+ return true;
 }
 function shadowShot(c,d,e,p,radius){
- if(!Object.hasOwn(shadowInk,d.id))return false;
+ if(authoredDarkIds.has(d.id)||!Object.hasOwn(shadowInk,d.id))return false;
  const id=d.id,[ink,pale]=shadowColors(d),x=e.x,y=e.y,ox=e.ox,oy=e.oy,dx=x-ox,dy=y-oy,L=Math.hypot(dx,dy),decay=Math.max(.14,(1-p)**.48);
  const point=(px,py,r)=>shadowCloud(c,d,px,py,r,p,1),detail=e.budget<7?.65:1,embers=(px,py,r,count,back=false)=>shadowEmbers(c,d,px,py,r,p,Math.max(4,Math.ceil(count*detail)),back);
  c.save();alpha(c,decay);
- if(id==='dark:sticky'||id==='dark:stinkbomb'){
-  if(id==='dark:stinkbomb'&&e.phase==='charge'){
-   // A visible fictional green projectile flies across the existing cast path.
-   const u=p,px=ox+dx*u,py=oy+dy*u-Math.sin(u*Math.PI)*35;
-   greenPoison(c,px,py-7,14,p,1);
-   for(let i=1;i<=4;i++){const f=Math.max(0,u-i*.07);raster(c,'greenSmoke',ox+dx*f,oy+dy*f-Math.sin(f*Math.PI)*35-7,18,18,p+i*.13,0,.8-i*.11)}
-  }else{
-   const r=id==='dark:stinkbomb'&&e.phase==='impact'?radius:22;
-   greenPoison(c,x,y-(r>25?0:9),r,p,1,r>25);
-   embers(x,y-8,Math.min(r,27),8,true);
-  }
- }else if(id==='dark:black'&&e.phase==='cast'){
-  // Exact BFS tree links supplied by the cast, not a fabricated linear path.
-  const links=e.links.length?e.links:[[ox,oy,x,y]];
-  for(const [ax,ay,bx,by] of links){
-   const length=Math.hypot(bx-ax,by-ay),pts=[];
-   if(length>1)for(let i=0;i<=8;i++){const u=i/8,w=Math.sin(u*Math.PI)*Math.sin(u*9-p*7)*7;pts.push([ax+(bx-ax)*u-(by-ay)/length*w,ay+(by-ay)*u+(bx-ax)/length*w-10]);}
-   shadowRibbon(c,pts,ink,pale,2.8,.85);
-   raster(c,'shadow',bx,by-9,34,34,p+.08,0,.9);
-   point(bx,by-9,17);
-  }
- }else if(e.phase==='charge'){
+ if(e.phase==='charge'){
   const r=23+9*Math.sin(p*Math.PI);
   point(x,y-10,r);shadowSwirl(c,d,x,y-10,r,p,3,true);
   if(id==='dark:debt')for(let i=0;i<3;i++){const a=(i-1)*11;shadowRibbon(c,[[x+a,y+4],[x+a*.7+3*Math.sin(p*6+i),y-17],[x+a*.35,y-39]],ink,pale,2.7,.81);}
@@ -470,6 +478,11 @@ function field(c,id,data,now,quality=1) {
  if(data.kind==='meteorWarning'){
   c.fillStyle='rgba(230,45,57,.38)';c.beginPath();c.arc(0,0,r,0,TAU);c.fill();c.restore();return true;
  }
+ if(authoredDarkIds.has(id)){
+  if(data.kind==='poisonCloud')poisonCloudRaster(c,0,0,r,now,data.end);
+  else if(data.kind==='poison')poisonWisp(c,0,0,r,now,.85);
+  c.restore();return true;
+ }
  const kind=data.kind||'',rects=data.rects?.length?data.rects:null;
  if(rects||['firewall','thornWall','stoneWall','grove'].includes(kind)){
   const w=finite(data.w)?data.w:kind==='firewall'?(data.dx===false?16:2*r):kind==='grove'?2*r:96;
@@ -509,7 +522,6 @@ function field(c,id,data,now,quality=1) {
    raster(c,'light',0,0,1.42*r,1.42*r,now*.65,0,.30);
    c.restore();return true;
   }
-  if(data.kind==='poison'||data.kind==='poisonCloud'){greenPoison(c,0,0,r,now,1,data.kind==='poisonCloud');c.restore();return true;}
   if(Object.hasOwn(shadowInk,id)){shadowField(c,d,r,now,quality);c.restore();return true;}
   const weather=Object.hasOwn(weatherFields,id)?weatherFields[id]:null;
   if(weather){precip(c,weather,0,0,r,now*(weather==='snowfall'?.77:weather==='rain'?1.15:1),quality,weather==='snowfall'?.93:.92);c.restore();return true;}
@@ -523,7 +535,7 @@ function shot(c,d,e,p) {
  const dx=e.x-e.ox,dy=e.y-e.oy,L=Math.hypot(dx,dy),theta=Math.atan2(dy,dx);
  const radius=clamp(e.radius??(d.count*2.8),8,480), t=p*.84, decay=Math.max(.12,(1-p)**.55);
  if(e.phase==='warning'){c.save();c.fillStyle='rgba(230,45,57,.38)';c.beginPath();c.arc(e.x,e.y,radius,0,TAU);c.fill();c.restore();return;}
- if(shadowShot(c,d,e,p,radius)||mineralShot(c,d,e,p,radius,decay)||weatherShot(c,d,e,p,radius,decay))return;
+ if(authoredDarkShot(c,d,e,p,radius)||shadowShot(c,d,e,p,radius)||mineralShot(c,d,e,p,radius,decay)||weatherShot(c,d,e,p,radius,decay))return;
  if(e.phase==='charge'){raster(c,rasterKind(d),e.x,e.y,20+14*p,20+14*p,t,0,.48+.4*p);return;}
  if(e.phase==='activate'||e.phase==='stop'||e.phase==='impact'||e.phase==='tick'){
   bloom(c,d,e,p,radius,e.phase);return;
@@ -698,5 +710,5 @@ function boss(c,z,{theme="spider",impact=false,progress=0,now=0,rayLength=null,q
  }
  c.restore();return true;
 }
-root.NightmareVfxV3=Object.freeze({descriptors,gearDescriptors,makeLayer,field,boss,bossThemes,weatherFields,spriteCount:rasterCount});
+root.NightmareVfxV3=Object.freeze({descriptors,gearDescriptors,makeLayer,field,boss,bossThemes,weatherFields,spriteCount:rasterCount,darkMediaLoaded});
 })(globalThis);
