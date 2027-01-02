@@ -26,13 +26,24 @@ function drawMob(ctx,key,o){
  const m=items[key];if(!m)return false;
  // No rear-facing cels exist for these approved mob sheets. Reuse the
  // approved front cel for up rather than morphing into another species.
-const sheet=sprite(m.sheet);if(!sheet)return false;
+const sheet=sprite(m.sheet);if(!sheet&&key!=='candy-thief')return false;
  const mode=o.dir==='left'||o.dir==='right'?'side':'front',attack=!!o.attack,p=Number(o.attackProgress)||0,alt=mobPath(key,mode);
  const n=mode==='side'&&key==='marsh-troll'?8:4,cy=(mode==='side'?side[key]:front[key])||4/m.fps;
  let frame=o.moving?Math.floor(frac((o.now||0)/cy)*n):0,row=mode==='side'?1:0,im=sheet;
  if(attack){row=2;frame=Math.min(3,Math.floor(Math.max(0,p)*4))}
- else if(alt){let file=alt;if(key==='marsh-troll'&&mode==='side'&&frame%2)file='mobs/gait-v7/side-marsh-troll-between.png';const a=sprite(file);if(!a)return false;im=a;row=0;if(key==='marsh-troll'&&mode==='side')frame=Math.floor(frame/2)}
+ else if(alt){let file=alt;if(key==='marsh-troll'&&mode==='side'&&frame%2)file='mobs/gait-v7/side-marsh-troll-between.png';const a=sprite(file);if(a){im=a;row=0;if(key==='marsh-troll'&&mode==='side')frame=Math.floor(frame/2)}else if(key!=='candy-thief')return false;}
  else frame%=4;
+ // Candy never falls through to the unrelated polygon renderer. Prefer its
+ // authored gait, then the same directional base cel; the baked idle
+ // raster is independent of PNG decoding/network and also works on resume.
+ if(key==='candy-thief'){
+  if(!im||im.naturalWidth<640||im.naturalHeight<(row+1)*144){
+   const alternate=alt?sprite(alt):null;
+   if(alternate&&alternate.naturalWidth>=640&&alternate.naturalHeight>=144){im=alternate;row=0;frame=0}
+   else if(sheet&&sheet.naturalWidth>=640&&sheet.naturalHeight>=432){im=sheet;row=mode==='side'?1:0;frame=0}
+   else return !!root.NightmareCandyRaster?.draw(ctx,o);
+  }
+ }
  const scale=(o.bossSize ? (key==='candy-thief'?.63:.55) : .34)*m.scale;
  const air=attack?0:key==='beam-pumpkin'?([0,12,25,13][frame%4]||0):key==='wasp-stinger'?6+2.5*Math.sin((o.now||0)*2*Math.PI*1.65):['blackboard-shadow','hallway-ghost'].includes(key)?([5,10,13,8][frame%4]||0):0;
  ctx.save();ctx.translate(o.x,o.y+7-air*scale);if(o.dir==='left')ctx.scale(-1,1);
@@ -104,6 +115,6 @@ function drawBoss(ctx,kind,o){
  else ctx.drawImage(body,frame*160,0,160,144,-80*scale,-131*scale,160*scale,144*scale);
  ctx.restore();return true
 }
-function warm(theme){if(theme==='spider')for(const name of ['spider-front','spider-side','spider-original'])sprite('bosses/'+name+'.png');for(const key of roleArt[theme]||[]){sprite(items[key].sheet);for(const mode of ['front','side']){const p=mobPath(key,mode);if(p)sprite(p)}if(key==='marsh-troll')sprite('mobs/gait-v7/side-marsh-troll-between.png')}}
+function warm(theme){if(theme==='spider')for(const name of ['spider-front','spider-side','spider-original'])sprite('bosses/'+name+'.png');for(const key of [...(roleArt[theme]||[]),...(theme==='bat'?['candy-thief']:[])]){sprite(items[key].sheet);for(const mode of ['front','side']){const p=mobPath(key,mode);if(p)sprite(p)}if(key==='marsh-troll')sprite('mobs/gait-v7/side-marsh-troll-between.png')}}
 root.NightmareApprovedArt={selectMob,drawMob,drawBoss,warm,roleArt};
 })(globalThis);

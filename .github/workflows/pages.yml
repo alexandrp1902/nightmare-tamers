@@ -2,7 +2,7 @@ name: Deploy game client to GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ['client/**', 'tests/ios-input-release.cjs', 'tests/spell-drag-aim.cjs', 'tests/skill-v3-vfx.cjs', 'tests/skill-v3-raster-files.cjs', '.github/workflows/pages.yml']
+    paths: ['client/**', 'tests/ios-input-release.cjs', 'tests/spell-drag-aim.cjs', 'tests/skill-v3-vfx.cjs', 'tests/skill-v3-raster-files.cjs', 'tests/t2-candy-raster.cjs', 'tests/t2-vampire-geometry.py', 'server/game.py', 'server/mob_geometry.py', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,6 +26,8 @@ jobs:
           node tests/spell-drag-aim.cjs
           node tests/skill-v3-vfx.cjs
           node tests/skill-v3-raster-files.cjs
+          node tests/t2-candy-raster.cjs
+          python3 tests/t2-vampire-geometry.py
       - uses: actions/upload-pages-artifact@v4
         with:
           path: client

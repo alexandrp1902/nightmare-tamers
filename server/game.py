@@ -925,6 +925,11 @@ class Game:
                         room['extended_boss_ui']=False
                         room['warnings']=[z for z in room['warnings'] if z['kind'] not in BOSS_EXTENDED and not(z['kind']=='iceFreeze' and z.get('source'))]
                     p['approved_art_ui']=data.get('approvedArtUi')==1
+                    p['vampire_body_ui']=data.get('vampireBodyUi')==1
+                    if room.get('vampire_body_ui') and not p['vampire_body_ui']:
+                        room['vampire_body_ui']=False
+                        for mob in room['mobs']:
+                            mob['vampire_body_ui']=False
                     if room.get('approved_art_ui') and not p['approved_art_ui']:
                         room['approved_art_ui']=False
                         room['shots']=[o for o in room.get('shots',[]) if o.get('kind','bolt')=='bolt']
@@ -977,6 +982,7 @@ class Game:
         p['dragon_ui']=type(data.get('dragonUi')) is int and data['dragonUi']==1
         p['boss_ui']=type(data.get('bossUi')) is int and data['bossUi']==1
         p['approved_art_ui']=data.get('approvedArtUi')==1
+        p['vampire_body_ui']=data.get('vampireBodyUi')==1
         p['extended_boss_ui']=type(data.get('extendedBossUi')) is int and data['extendedBossUi']==1
         p['expansion_ui']=type(data.get('expansionUi')) is int and data['expansionUi']==1
         p['school_ui']=type(data.get('schoolUi')) is int and data['schoolUi']==1
@@ -1263,6 +1269,7 @@ class Game:
                expansion_ui=all(q['expansion_ui'] for q in peers),
                gear_fx_ui=all(q['gear_fx_ui'] for q in peers),boss_ui=all(q['boss_ui'] for q in peers),
                extended_boss_ui=all(q.get('extended_boss_ui') for q in peers),approved_art_ui=all(q.get('approved_art_ui') for q in peers),
+               vampire_body_ui=all(q.get('vampire_body_ui') for q in peers),
                dragon_ui=all(q['dragon_ui'] or q['boss_ui'] for q in peers))
         if d['id']=='school-dream':
             r['arena']=SCHOOL_ARENA
@@ -1337,6 +1344,8 @@ class Game:
                 snapshot['grave']=m['grave']
         if m.get('elite'):
             snapshot['elite']=True
+        if m.get('vampire_body_ui') and mob_body_scale(m)==1.5:
+            snapshot['vampireBodyScale']=1.5
         if (strike:=m.get('elite_aim')) is not None:
             snapshot['eliteAim']=[round(strike[0],1),round(strike[1],1),round(max(0,strike[2]-now),3)]
         if m.get('ranged'):
@@ -1626,6 +1635,7 @@ class Game:
             mob.update(home_x=x,home_y=y,pursuit_role=pursuit_role)
         if not is_boss:
             mob['role']=role
+            mob['vampire_body_ui']=bool(d['theme']=='bat' and r.get('vampire_body_ui'))
             if role=='ranged':
                 mob.update(ranged=True,ranged_ready=now+0.9)
             elif role=='elite':
